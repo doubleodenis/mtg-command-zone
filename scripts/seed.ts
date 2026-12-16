@@ -69,8 +69,6 @@ async function _clearData() {
 
   // Delete in reverse dependency order
   await supabase.from('notifications').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-  await supabase.from('rating_history').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-  await supabase.from('ratings').delete().neq('id', '00000000-0000-0000-0000-000000000000')
   await supabase.from('collection_matches').delete().neq('id', '00000000-0000-0000-0000-000000000000')
   await supabase.from('collection_members').delete().neq('id', '00000000-0000-0000-0000-000000000000')
   await supabase.from('collections').delete().neq('id', '00000000-0000-0000-0000-000000000000')
@@ -365,7 +363,6 @@ async function seedMatches(
           deck_id: deck?.id ?? null,
           is_winner: i === winnerIndex,
           confirmed_at: isCreator ? new Date().toISOString() : null, // Creator auto-confirmed
-          claim_status: 'none',
           participant_data: { format: 'ffa' },
         })
       }
@@ -379,7 +376,6 @@ async function seedMatches(
           deck_id: null,
           is_winner: false,
           confirmed_at: null,
-          claim_status: 'none',
           participant_data: { format: 'ffa' },
         })
       }
@@ -419,45 +415,6 @@ async function seedMatches(
   return data ?? []
 }
 
-async function seedRatings(profileIds: string[], formatIds: string[]) {
-  console.log('Seeding ratings...')
-
-  if (profileIds.length === 0 || formatIds.length === 0) {
-    console.log('No data to seed ratings')
-    return []
-  }
-
-  const ratings: TablesInsert<'ratings'>[] = []
-
-  // Create global ratings for each profile/format combo
-  for (const profileId of profileIds) {
-    for (const formatId of formatIds) {
-      const baseRating = 1000 + Math.floor(Math.random() * 400) - 200 // 800-1200
-      const matchesPlayed = Math.floor(Math.random() * 50) + 5
-      const wins = Math.floor(matchesPlayed * (0.3 + Math.random() * 0.4)) // 30-70% win rate
-
-      ratings.push({
-        user_id: profileId,
-        format_id: formatId,
-        collection_id: null, // Global rating
-        rating: baseRating,
-        matches_played: matchesPlayed,
-        wins,
-      })
-    }
-  }
-
-  const { data, error } = await supabase.from('ratings').insert(ratings).select()
-
-  if (error) {
-    console.error('Error seeding ratings:', error)
-    return []
-  }
-
-  console.log(`Seeded ${data?.length ?? 0} ratings`)
-  return data ?? []
-}
-
 // ============================================
 // Main
 // ============================================
@@ -491,7 +448,7 @@ async function main() {
     const collectionIds = collections.map((c) => c.id)
 
     await seedMatches(profileIds, decksByOwner, formatIds, collectionIds)
-    await seedRatings(profileIds, formatIds)
+    // Pod ratings are rebuilt by the database after each logged match.
 
     console.log('================================')
     console.log('Seed complete!')

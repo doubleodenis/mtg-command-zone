@@ -25,14 +25,12 @@
 | **Public** | | |
 | `/` | — | Dashboard (global view logged out, personal view logged in) |
 | `/login` | — | Login / sign up |
-| `/leaderboards` | — | Global leaderboards overview |
-| `/leaderboards/[format]` | — | Format-specific leaderboard |
 | `/player/[username]` | — | Public player profile |
 | `/player/[username]/matches` | — | Player's match history |
 | `/player/[username]/decks` | — | Player's public decks |
 | `/match/[id]` | — | Match detail view |
 | `/collections/[id]` | — | Public collection view (if `is_public = true`) |
-| `/collections/[id]/leaderboard` | — | Collection leaderboard |
+| `/collections/[id]/leaderboard` | — | Pod leaderboard: combined rating, a tab per format |
 | **Auth Required** | | |
 | `/matches` | ✓ | Personal match history |
 | `/matches/new` | ✓ | Log a new match |
@@ -54,10 +52,10 @@
 ### Route Behaviors
 
 **Home (`/`)** is the dashboard and adapts based on auth state:
-- **Logged out**: Shows global leaderboards, recent platform matches, top commanders, platform stats, sign-up CTA — gives visitors a reason to explore and social proof the platform is active
-- **Logged in**: Shows personal ratings, pending confirmations, recent matches, collections activity, quick actions
+- **Logged out**: Shows recent platform matches, top commanders, platform stats, sign-up CTA — gives visitors a reason to explore and social proof the platform is active
+- **Logged in**: Shows raw stats across pods, pending confirmations, recent matches, collections activity, quick actions
 
-**Player Profile (`/player/[username]`)** is always public — ratings, win rates, and match history are visible to all. The profile owner sees additional editing options.
+**Player Profile (`/player/[username]`)** is always public — raw stats across pods (games, win rate, best commander) and match history are visible to all, plus the player's rating in each pod the viewer can see. The profile owner sees additional editing options.
 
 **Collections (`/collections/[id]`)** respect the `is_public` flag:
 - Public collections are viewable by anyone
@@ -268,40 +266,37 @@ Many-to-many join between collections and matches.
 
 ---
 
-### `ratings`
-Current rating per player, per format. A parallel record scoped to a collection exists for collection ratings. `collection_id = null` denotes the global rating.
+### `pod_ratings`
+Current rating per pod player, per format, per pod (migration 034). Every pod player has rows, guests included. Rebuilt by replaying the pod whenever its matches change.
 
 | Field | Type | Notes |
 |---|---|---|
-| `id` | uuid | |
-| `user_id` | uuid | FK → users.id |
+| `pod_player_id` | uuid | FK → pod_players.id |
+| `collection_id` | uuid | FK → collections.id (the pod) |
 | `format_id` | uuid | FK → formats.id |
-| `collection_id` | uuid | FK → collections.id — `null` for global rating |
 | `rating` | int | Current rating (default: 1000) |
-| `matches_played` | int | Confirmed matches counted toward this rating |
-| `updated_at` | timestamp | |
+| `matches_played` | int | Rated games in this pod and format |
+| `wins` | int | |
+
+The `pod_player_ratings` view gives each pod player's **combined pod rating**: the games-weighted average of their format ratings, with total games and wins.
 
 ---
 
-### `rating_history`
-Immutable append-only log of every rating change, for audit trail and charting. Stores all inputs to the algorithm as snapshots so ratings can be recalculated retroactively without re-deriving inputs.
+### `pod_rating_history`
+One row per rated seat, rebuilt with each replay of the pod.
 
 | Field | Type | Notes |
 |---|---|---|
-| `id` | uuid | |
-| `user_id` | uuid | FK → users.id |
+| `pod_player_id` | uuid | FK → pod_players.id |
+| `collection_id` | uuid | FK → collections.id |
 | `match_id` | uuid | FK → matches.id |
 | `format_id` | uuid | FK → formats.id |
-| `collection_id` | uuid | FK → collections.id — `null` for global changes |
-| `rating_before` | int | Player's rating before this match |
-| `rating_after` | int | Player's rating after this match |
+| `played_at` | timestamp | The match's date |
+| `rating_before` | int | |
+| `rating_after` | int | |
 | `delta` | int | Change (positive or negative) |
-| `player_bracket` | int | Bracket of the deck played — snapshotted at confirmation time |
-| `opponent_avg_rating` | float | Average rating of opponents at match time |
-| `opponent_avg_bracket` | float | Average bracket of opponents at match time |
-| `k_factor` | int | K value used for this calculation (32, 24, or 16) |
-| `algorithm_version` | int | Version of the rating algorithm used — enables audit trail across formula changes |
-| `created_at` | timestamp | Timestamp of confirmation, not match date |
+| `k_factor` | int | K value used (32, 24, or 16) |
+| `is_win` | boolean | |
 
 ---
 
@@ -314,38 +309,18 @@ Immutable append-only log of every rating change, for audit trail and charting. 
 3. They add **participants** — each can be a linked friend (via `user_id`) or a guest/placeholder (name only, `user_id = null`).
 4. For each participant, the reporter selects the **deck/commander** used, or assigns the "Unknown Deck" placeholder if unknown.
 5. They record the **winner** (or winning team). Win/loss is the only required outcome — no placement tracking beyond that.
-6. Match is saved. The reporter's slot is **auto-confirmed**. All other linked participants receive a notification to confirm.
+6. Match is saved in its pod. The reporter's slot always counts. If the pod asks for confirmation, other linked participants receive a notification to confirm; otherwise every seat counts at once.
 
 ---
 
 ### 3.2 Rating Confirmation Model
 
-- **A player's rating only updates when it's appropriate to apply it.** The
-  reporter is always auto-confirmed on creation. Any other real participant
-  who is already an accepted friend of the reporter at that moment is also
-  auto-confirmed and rated immediately -- trust is already established.
-  Everyone else stays pending until they personally confirm, or until they
-  become friends with the reporter (at which point any of their pending
-  matches with that reporter resolve automatically, oldest first).
-- A match can be in a **partially-confirmed state** -- some participants
-  rated, others still pending -- indefinitely. There is no lock window or
-  scheduled job that force-applies a rating for someone who never confirms;
-  this is intentional, not a gap.
-- Rating deltas are calculated against each player's rating **snapshotted at
-  the time the match was played**, not at confirmation time -- so the order
-  in which participants confirm doesn't affect the math. This is
-  reconstructed via `get_rating_before_match()` at the moment each
-  participant's rating is applied, not stored separately.
-- That play-time snapshot only feeds the expected-score/fairness comparison
-  used to calculate the delta -- the resulting delta is then applied on top
-  of the player's LIVE current rating at write time, not replayed from the
-  historical snapshot, so resolving an old backlogged pending match late
-  (e.g. via the friend-acceptance sweep) can never silently erase rating
-  progress from other matches applied in the meantime.
-- When a placeholder slot is claimed and approved, the same friendship rule
-  applies: if the claimant is already a friend of the match's reporter, they
-  auto-confirm immediately; otherwise they confirm themselves afterward,
-  same as any other non-friend participant.
+- **Confirmation is a pod setting** (`collections.require_confirmation`), off by default.
+- When it is off, every registered seat counts as soon as the match is logged, and nobody is asked to confirm.
+- When it is on, the logger's seat counts at once and each other registered player confirms their own seat from the bell. Choosing a deck while confirming is optional. A match can stay partially confirmed indefinitely.
+- Guest seats always count.
+- Turning confirmation off confirms the pod's waiting seats. Friendship no longer affects confirmation.
+- Ratings are not written at confirm time. Any change replays the pod's games in order, so the order in which people confirm never changes the result.
 
 ---
 
@@ -356,78 +331,51 @@ The system uses an **Expected Score Model** — a single consistent calculation 
 **Formula:**
 
 ```
-Δ Rating = K × (Actual − Expected) × BracketModifier
+Δ Rating = round(K × (Actual − Expected))
 ```
 
 **Actual** — `1` if the player won, `0` if they lost.
 
-**Expected Score** — the player's probability of winning given the ratings at the table:
+**Expected Score** — the player's probability of winning given the table:
 
 ```
-Expected = player_rating_factor / sum(all_player_rating_factors)
-where rating_factor = 10 ^ (rating / 400)
+Expected = factor / sum(all factors)
+where factor = 10 ^ (effective_rating / 400)
+effective_rating = rating + 100 × (bracket − 2)
 ```
 
-This is the standard logistic curve used in ELO, extended to N players. A player rated significantly higher than the table will have a high expected score; winning gains them little, losing costs them more.
+This is the standard logistic Elo curve extended to N players. Brackets are folded into the expected score: each bracket above 2 counts as 100 rating points, each below as −100. A bracket 1 deck that beats a bracket 4 table gains a lot; a bracket 4 deck that loses to a bracket 1 table loses a lot. If a deck has no bracket set, it counts as **bracket 2**.
 
-**K Factor** — controls how much a single match can move a player's rating. Decreases as a player accumulates confirmed matches, stabilizing experienced players' ratings:
+**K Factor** — decreases as a player plays more rated games in that pod and format:
 
-| Confirmed Matches | K Value |
+| Rated games | K Value |
 |---|---|
 | 0 – 20 | 32 (calibration phase — rating moves fast) |
 | 21 – 50 | 24 |
 | 51+ | 16 (veteran — rating is stable) |
 
-**Bracket Modifier** — adjusts the delta based on the bracket differential between the player's deck and the average bracket of opponents' decks. The modifier uses a **`|gap|^1.5` curve** — non-linear enough to reflect the real power jumps between brackets (especially 2→3 and 3→4), but without the extreme ceiling of a pure square:
+The same math lives in `src/lib/rating.ts` and in the database replay (`_replay_pod_ratings`, migration 034).
 
-```
-gap = avg_opponent_bracket − player_bracket
-BracketModifier = 1 + sign(gap) × |gap|^1.5 × 0.12
-```
-
-| Bracket Gap | Win Modifier | Loss Modifier |
-|---|---|---|
-| ±1 bracket | ×1.12 | ×0.88 |
-| ±2 brackets | ×1.34 | ×0.66 |
-| ±3 brackets (e.g. bracket 1 vs bracket 4 table) | ×1.62 | ×0.38 |
-
-A bracket 1 deck winning against a bracket 4 table is treated as a meaningful upset. A bracket 4 deck losing to a bracket 1 table incurs a real penalty — the power advantage was not converted.
-
-The `0.12` coefficient and `1.5` exponent are tunable constants stored in backend config, not hardcoded.
-
-If a deck has no bracket set, it is treated as **bracket 2** for this calculation.
-
-**Pentagram bracket modifier note:** All 5 players' brackets are averaged for the modifier — including adjacent non-targets. Although adjacent players share your win condition direction, a high-bracket adjacent player can accelerate the game and eliminate their own targets faster, directly affecting whether you get to execute your win condition. Both the expected score calculation and the bracket modifier therefore use all 5 players.
+**Pentagram:** all 5 players' effective ratings factor into the expected score.
 
 **Raw win rate is intentionally excluded** from the rating formula — it is already implicitly captured by a player's rating over time, and adding it directly would cause double-counting. Win rate is displayed prominently as a separate stat on the dashboard.
 
 ---
 
-### 3.3 Rating Scope — Global vs. Collection
+### 3.3 Rating Scope — Pods Only
 
-Players have two parallel rating tracks:
-
-- **Global Rating** — scoped to a format, across all confirmed matches. One rating per format per player.
-- **Collection Rating** — scoped to both a format and a specific collection. Only matches belonging to that collection count. One rating per format per collection per player.
-
-When a player confirms a match, both tracks update simultaneously — the global rating and the rating for every collection that match belongs to. A match in 3 collections triggers 4 rating updates (1 global + 3 collection-scoped) per confirming player.
+- Ratings exist only inside pods. There are no global ratings or global leaderboards.
+- Each pod player, guests included, has one rating per format in each pod.
+- Each pod player also has a **combined pod rating**: the games-weighted average of their format ratings. The pod leaderboard leads with it and can switch to one format.
+- A game counts in a pod when it belongs to that pod and its approval there is approved. A seat is rated when it is a guest or confirmed.
+- The personal page shows raw stats across pods (games, win rate, best commander) rather than a rating.
 
 ---
 
-### 3.7 Retroactive Rating Recalculation
+### 3.7 Rating Replay
 
-Because `rating_history` stores all algorithm inputs as snapshots (brackets, opponent ratings, K factor), the rating formula can be changed and all historical ratings recalculated without losing any data.
+Ratings are always the result of replaying a pod's games in order (`played_at`, then id) from 1000. The database replays a pod in the same transaction as any change to its matches, seats, approvals or deck brackets, so a formula change only needs a new migration followed by a full replay (`replay_all_pod_ratings`). The Nightly Rating Recalc GitHub Action runs that full replay as a safety net; see `docs/runbooks/rating-recalc.md`.
 
-**Recalculation process:**
-1. Reset all `ratings` rows to the default (1000)
-2. Replay every confirmed match in chronological order (`played_at`), applying the new formula
-3. Rewrite `rating_history` with new deltas, stamped with the new `algorithm_version`
-
-**Partial recalculation** is also possible — if only a coefficient changes (e.g., tuning `0.12`), matches before a cutoff date can be grandfathered and only newer matches recalculated.
-
-**Algorithm versioning** — `algorithm_version` on `rating_history` provides a full audit trail of when the formula changed. Old and new ratings can be compared before committing a recalculation.
-
-**Implementation note:** Recalculation over large match histories is a background job (Supabase Edge Function or queued worker), not a synchronous API call. An admin panel status indicator should reflect when a recalculation is in progress or completed.
 
 ---
 
@@ -486,7 +434,7 @@ Only **win/loss** is recorded per match — no manual stat entry required. All m
 - Deck vs. deck matchup history
 
 ### Pod / Collection Insights
-- Collection-scoped Rating leaderboard (members only, within that collection)
+- Pod leaderboard: combined rating first, a tab per format, guests included
 - Collection activity over time (games per month)
 - Most-played format and most common decks within the collection
 
@@ -501,7 +449,6 @@ The dashboard is **publicly accessible** and displays different content based on
 **Logged Out — Global Dashboard**
 
 Showcases platform activity and provides social proof to visitors:
-- Global leaderboards (top rated players per format)
 - Recent matches across the platform
 - Most played commanders/decks
 - Platform stats (total matches played, active players, etc.)
@@ -510,7 +457,6 @@ Showcases platform activity and provides social proof to visitors:
 
 **Logged In — Personal Dashboard**
 
-- Rating history chart over time 
 - Pending match confirmations
 - Recent matches with rating delta per match
 - Win rate per format
@@ -524,7 +470,7 @@ Both views show:
 - Quick action to log a new match
 
 ### Collection Dashboard
-- Collection-scoped Rating leaderboard among members
+- Pod leaderboard: combined rating first, a tab per format, guests included
 - Collection activity feed and full match history
 - Per-member win rates within the collection
 

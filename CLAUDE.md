@@ -32,7 +32,7 @@ npm run test:coverage    # Coverage report
 
 # Rating scripts (run against real DB via tsx)
 npm run ratings:recalculate          # Full recalculation from scratch
-npm run ratings:recalculate-if-dirty   # Replay only if a match is dirty (manual option; the nightly job does a full replay)
+npm run ratings:recalculate-if-dirty   # Same full replay (the flag is kept for the workflow)
 ```
 
 ---
@@ -51,7 +51,6 @@ src/
 │   ├── collections/        # Collections
 │   ├── match/              # Match detail
 │   ├── matches/            # Match history + new match form
-│   ├── leaderboards/       # Global leaderboards
 │   ├── player/             # Public player profile
 │   ├── login/              # Auth page
 │   ├── join/               # Claim a guest pod player by invite link
@@ -72,7 +71,8 @@ src/
 │   │   ├── matches.ts
 │   │   ├── decks.ts
 │   │   ├── profiles.ts
-│   │   ├── ratings.ts
+│   │   ├── pod-ratings.ts  # Pod leaderboards, standings, match rating changes
+│   │   ├── stats.ts
 │   │   ├── collections.ts
 │   │   ├── formats.ts
 │   │   └── notifications.ts
@@ -103,7 +103,7 @@ scripts/                    # tsx scripts for DB maintenance
 ### Routing
 
 The app uses the Next.js App Router with two route groups:
-- **Public routes** — `/`, `/login`, `/leaderboards`, `/player/[username]`, `/match/[id]`, `/collections/[id]`
+- **Public routes** — `/`, `/login`, `/player/[username]`, `/match/[id]`, `/collections/[id]`
 - **Auth-required routes** — wrapped in `(main)/` group, enforced by `src/middleware.ts`
 
 The `/` root is a dual-purpose dashboard — global view when logged out, personal view when logged in.
@@ -135,25 +135,23 @@ Never hand-edit this file. All snake_case → camelCase mapping happens in `src/
 
 ## Rating System
 
-The rating algorithm lives entirely in `src/lib/rating.ts` as pure functions — no side effects, fully unit-testable.
+Ratings live in pods only. The math is in `src/lib/rating.ts` (pure functions, unit-tested) and is mirrored in SQL by `_replay_pod_ratings` (migration 034); keep the two in step.
 
-**Formula:** `Δ Rating = K × (Actual − Expected) × BracketModifier`
+**Formula:** `Δ = round(K × (Actual − Expected))`
 
-Key components:
-- **Expected Score** — logistic ELO curve extended to N players: `player_factor / sum(all_factors)` where `factor = 10^(rating/400)`
-- **K Factor** — 32 (0–20 matches), 24 (21–50), 16 (51+)
-- **Bracket Modifier** — `1 + sign(gap) × |gap|^1.5 × 0.12` where `gap = avg_opponent_bracket − player_bracket`
-- **Default bracket** — 2 (used when deck has no bracket set)
+- **Expected score** — `factor / sum(all factors)` with `factor = 10^(effective/400)`, the logistic Elo curve extended to N players
+- **Effective rating** — `rating + 100 × (bracket − 2)`; a deck with no bracket counts as 2. Brackets only shift the expected score
+- **K factor** — 32 (0–20 games), 24 (21–50), 16 (51+). Default rating 1000
 
-**Algorithm version** — `ALGORITHM_VERSION` constant in `rating.ts`. Increment when the formula changes; stored in `rating_history.algorithm_version` for audit trail.
+**Scope** — One rating per pod player per format per pod (`pod_ratings`), for every pod player, guests included. Each player also has a combined pod rating: the games-weighted average of their format ratings (`pod_player_ratings` view). The pod leaderboard leads with the combined rating and can switch to one format. There are no global ratings or global leaderboards; the personal page shows raw stats across pods (games, win rate, best commander) and the player's rating in each pod the viewer can see.
 
-**Rating scope** — Ratings live on two parallel tracks:
-- Global rating (per format)
-- Collection-scoped rating (per format × collection, for every collection the match belongs to; members only)
+**What counts** — A game counts in pod P when `matches.pod_id = P` and its `collection_matches` row for P is approved. A seat is rated when it is a guest or has `confirmed_at` set. Games are replayed in `played_at`, then `id`, order.
 
-When a player confirms (self-confirm path), the app writes their global and collection ratings immediately — an approximation. Collection actions (member joins, match added/approved, auto-confirm) write no ratings; they only flag matches. The nightly full replay is canonical and overwrites both tracks.
+**When ratings change** — Triggers replay a whole pod, in the same transaction, whenever its matches, seats, approvals or deck brackets change. Nothing is written at confirm time and there are no dirty flags. `pod_rating_history` holds one row per rated seat with its before, after and delta.
 
-**Nightly replay** — `src/lib/rating-replay.ts` is the canonical rating computation: it replays every confirmed match chronologically (global + membership-aware collection scopes). The **Nightly Rating Recalc** GitHub Action (`.github/workflows/nightly-rating-recalc.yml`, 04:00 UTC) runs `scripts/recalculate-ratings.ts` nightly (full replay) and swaps the result in atomically via `apply_rating_replay` (migration 030). Confirm-time rating updates are an approximation the replay corrects. `matches.is_dirty` is set by deck/bracket edits after confirmation (`mark_match_dirty`) and by collection actions (member joins, match added/approved, auto-confirm; migration 031). The flags mainly record what changed: several changes (self-confirm in a collection, collection removals, deck deletions, members who join unconfirmed) set none, so the scheduled run replays fully regardless; `--if-dirty` is a manual option only. Collection ratings from collection actions appear after the next replay. Local non-dry runs refuse non-local hosts outside GitHub Actions (`--confirm-host` is break-glass). Runbook: `docs/runbooks/rating-recalc.md`.
+**Nightly replay** — The **Nightly Rating Recalc** GitHub Action (`.github/workflows/nightly-rating-recalc.yml`, 04:00 UTC) runs `scripts/recalculate-ratings.ts`, which calls `replay_all_pod_ratings` (service role only) as a safety net. Local non-dry runs refuse non-local hosts outside GitHub Actions (`--confirm-host` is break-glass). Runbook: `docs/runbooks/rating-recalc.md`.
+
+**Confirmation** — A pod setting (`collections.require_confirmation`), off by default. When off, every registered seat counts at once. When on, players other than the logger confirm their own seat from the bell before it counts. Turning it off confirms the pod's waiting seats.
 
 ---
 
@@ -180,11 +178,11 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 
 **Placeholder participant** — A guest slot in a match (`placeholder_name`, `guest_commander_name`), linked to its pod player by `match_participants.pod_player_id`.
 
-**Placeholder deck** — `"Unknown Deck"` sentinel. Any linked participant can retroactively update their slot to the real deck. Triggers dirty match recalculation if already confirmed.
+**Placeholder deck** — `"Unknown Deck"` sentinel. Any linked participant can retroactively update their slot to the real deck; the pod's ratings replay at once.
 
-**Confirmation model** — A player's rating only moves when *they* confirm a match. Reporter is auto-confirmed. Others confirm via notification. Matches can be partially confirmed.
+**Confirmation model** — Per pod (`require_confirmation`, off by default). The logger's seat always counts. With confirmation on, other players confirm from the bell, and a match can be partially confirmed.
 
-**Rating history** — Append-only. Stores all algorithm inputs as snapshots (`player_bracket`, `opponent_avg_rating`, `opponent_avg_bracket`, `k_factor`, `algorithm_version`) enabling full retroactive recalculation.
+**Rating history** — `pod_rating_history` is rebuilt with each pod replay: one row per rated seat with rating before and after, delta, K factor and win.
 
 **Collections** — Named groups of matches (pod, tournament, season, etc.). A match can belong to many collections. Match-add permissions: `owner_only`, `any_member`, `any_member_approval_required`.
 
@@ -206,15 +204,13 @@ Phases 1–10 are complete. Active work:
 - Writing Supabase query helper tests
 - Writing database mapper tests
 - Integration tests for collection membership flow
-- E2E tests with Playwright live in `e2e/` (match logging and confirmation, friend requests, the notification bell, logging in a pod and claiming a guest by invite link); see `e2e/README.md`
+- E2E tests with Playwright live in `e2e/` (match logging, the pod leaderboard, confirmation in pods that ask for it, friend requests, the notification bell, logging in a pod and claiming a guest by invite link); see `e2e/README.md`
 
 **Known issues:**
 - None currently tracked.
 
 **Resolved (previously listed here, verified fixed in code):**
-- Deck bracket update not recalculating ratings correctly — historical: addressed at the time by `accd6a2` ("fixed dirty match rating recalculation"), but the dirty-match recalc it fed never succeeded in production (see the next bullet); superseded by the nightly full replay (see Rating System → Nightly replay), which recomputes bracket changes from the current deck brackets. `/api/debug/recalculate` (dev-only) and `MatchDebugPanel` remain as diagnostic tooling, not evidence of an open bug
-- Nightly dirty-match recalc not running — historical: the `pg_cron` job (024) and its SQL procedure `recalculate_dirty_matches()` (018) never succeeded in production and were retired in migration 030; superseded by the Nightly Rating Recalc GitHub Action (see Rating System → Nightly replay)
-- Full rating recalculation missing `algorithm_version` stamp — `apply_rating_change()` (migration 006) and the nightly replay (`recalculate-ratings.ts` → `apply_rating_replay`, migration 030) stamp `algorithm_version` on every written row
+- Deck bracket update not recalculating ratings, nightly dirty-match recalc not running, missing `algorithm_version` stamps — all historical; the global rating tables, dirty flags, `/api/debug/recalculate` and `MatchDebugPanel` were removed in migration 034, and a bracket change now replays the pod at once
 
 ---
 

@@ -33,8 +33,8 @@ ALTER TABLE collections
 COMMENT ON COLUMN collections.require_confirmation IS
   'When true, players other than the logger confirm their own seat before it counts. Off by default.';
 
-DROP FUNCTION IF EXISTS auto_confirm_collection_members(uuid);
-DROP FUNCTION IF EXISTS mark_collection_matches_dirty(uuid);
+DROP FUNCTION IF EXISTS auto_confirm_collection_members(uuid, uuid);
+DROP FUNCTION IF EXISTS mark_collection_matches_dirty(uuid, uuid, uuid);
 ALTER TABLE collections DROP COLUMN IF EXISTS auto_approve_members;
 
 -- Decks no longer decide whether a seat can be confirmed.

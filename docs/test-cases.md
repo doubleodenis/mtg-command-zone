@@ -16,6 +16,15 @@ is meant to cover.
   have not been applied to the live database yet.
 - `[ ]` — specified, not yet executed.
 - `[deferred]` — consciously not being done; the reason is recorded inline.
+- `[removed]` — the code under test was removed (migration 034 dropped the
+  global `ratings`/`rating_history` tables, their RPCs, dirty flags and the
+  friendship auto-confirm). Kept so the IDs stay stable.
+
+**Migration 034 (pod ratings).** Ratings live in `pod_ratings` per pod player,
+format and pod, and are rebuilt by triggers that replay the whole pod whenever
+its matches, seats, approvals or deck brackets change. Confirmation is a pod
+setting (`collections.require_confirmation`), off by default. Database checks
+for 033 and 034 live in `supabase/tests/*.check.sql`.
 
 **Actors** — `anon` (logged out), `owner` (match creator / resource owner),
 `participant` (in the match, not the creator), `stranger` (signed in,
@@ -43,15 +52,15 @@ Companion spec: `docs/superpowers/specs/2026-09-23-playtest-hardening-design.md`
 
 ## 2. Deck management
 
-**Touches:** `decks`, `match_participants.deck_id`, `matches.is_dirty`, RPC `mark_match_dirty`
+**Touches:** `decks`, `match_participants.deck_id`, trigger `trg_replay_decks_update`
 
 | ID | Case | Expected |
 |---|---|---|
 | TC-DECK-01 | `[ ]` Owner creates/edits/deletes own deck | Succeeds; RLS `auth.uid() = owner_id` |
 | TC-DECK-02 | `[ ]` `stranger` edits someone else's deck | Blocked by RLS, 0 rows |
-| TC-DECK-03 | `[ ]` Change bracket on a deck used in a **rated** match | `mark_match_dirty` sets `matches.is_dirty = true` |
-| TC-DECK-04 | `[ ]` Change bracket on a deck in an **unrated** match | Not marked dirty (`ratings_applied_at IS NULL` guard) |
-| TC-DECK-05 | `[verified]` `stranger` calls `mark_match_dirty` for a match they are not in | Raises `not authorized: caller is not a participant of this match` |
+| TC-DECK-03 | `[ ]` Change bracket on a deck used in a **rated** match | Every pod the deck played in is replayed at once; `pod_ratings` reflect the new bracket |
+| TC-DECK-04 | `[removed]` Change bracket on a deck in an **unrated** match | Dirty flags removed in 034 |
+| TC-DECK-05 | `[removed]` `stranger` calls `mark_match_dirty` | Function dropped in 034 |
 
 ---
 
@@ -61,45 +70,44 @@ The widest operation in the app.
 
 **Touches:** `matches`, `match_participants`, `notifications` (via triggers
 `notify_match_participants`, `check_user_not_already_participant`,
-`check_played_at_limit`), `ratings`, `rating_history`, `collection_matches`;
-RPCs `apply_rating_change`, `mark_ratings_applied`, `get_or_create_rating`,
-`get_rating_before_match`
+`check_played_at_limit`, `trg_auto_confirm_participant`, the pod replay
+triggers), `pod_ratings`, `pod_rating_history`, `collection_matches`
 
 | ID | Case | Expected |
 |---|---|---|
 | TC-LOG-01 | `[ ]` Log a match in each active format (FFA, 1v1, Pentagram) | `matches` + one `match_participants` row per seat |
 | TC-LOG-02 | `[ ]` Submit with no winner | Rejected before write |
 | TC-LOG-03 | `[ ]` Reporter's own slot | Auto-confirmed: `participant_status='confirmed'`, `confirmed_at` set |
-| TC-LOG-04 | `[ ]` Participant who **is** an accepted friend | Auto-confirmed **and rated** at creation (friendship-gated auto-confirm) |
-| TC-LOG-05 | `[ ]` Participant who is **not** a friend | Stays `pending`; no rating applied; receives `match_pending_confirmation` notification |
-| TC-LOG-06 | `[ ]` Placeholder (guest) seat | `user_id IS NULL`, `placeholder_name` set, no notification, no rating |
-| TC-LOG-07 | `[ ]` Stale notification cleanup for auto-confirmed friend | Notification removed — **currently fails, P2-1**: no DELETE policy on `notifications`, delete affects 0 rows silently |
+| TC-LOG-04 | `[verified]` Registered player in a pod that doesn't ask for confirmation | Confirmed at once, rated, no notification (e2e `match-logging.spec.ts`) |
+| TC-LOG-05 | `[verified]` Registered player in a pod that asks for confirmation | Stays `pending`, not rated, receives `match_pending_confirmation` (e2e `match-logging.spec.ts`) |
+| TC-LOG-06 | `[ ]` Guest seat | `user_id IS NULL`, linked to a guest pod player, no notification, **rated** in the pod |
+| TC-LOG-07 | `[ ]` Seat confirmed any way (self, or the pod turning confirmation off) | Its `match_pending_confirmation` notification is deleted by `trg_clear_confirmation_request` |
 | TC-LOG-08 | `[ ]` Same user seated twice | Blocked by `check_user_not_already_participant` |
 | TC-LOG-09 | `[ ]` `played_at` outside the allowed window | Blocked by `check_played_at_limit` |
-| TC-LOG-10 | `[ ]` Rating written for each rated participant | `rating_history` row per (user, match, format, collection) with full algorithm snapshot incl. `algorithm_version` |
-| TC-LOG-11 | `[ ]` Match belonging to N collections | Global rating **and** one collection-scoped rating per collection the user is a member of |
-| TC-LOG-12 | `[ ]` Re-running rating application for the same match | Idempotent — `rating_history` existence check short-circuits; no double-apply |
-| TC-LOG-13 | `[verified]` Reporter rates another participant (auto-confirm path) | Allowed — both are participants of the match |
+| TC-LOG-10 | `[verified]` Rating written for each rated seat | One `pod_rating_history` row per rated seat with before, after, delta and K (`034_pod_ratings.check.sql`) |
+| TC-LOG-11 | `[removed]` Match belonging to N collections | Each match now belongs to one pod and is rated only there |
+| TC-LOG-12 | `[verified]` Replaying a pod twice | Same result; `replay_all_pod_ratings` reports 0 changes on a healthy database |
+| TC-LOG-13 | `[removed]` Reporter rates another participant | Nothing writes ratings at confirm time since 034 |
 | TC-LOG-14 | `[ ]` `matches.created_by` forged to another user | Blocked by RLS `WITH CHECK (auth.uid() = created_by)` |
 
 ---
 
 ## 4. Match confirmation
 
-**Touches:** `match_participants`, `matches.ratings_applied_at`, `ratings`,
-`rating_history`; RPCs `apply_rating_change`, `mark_ratings_applied`
+**Touches:** `match_participants`, `pod_ratings`, `pod_rating_history`, the
+pod replay triggers
 
 | ID | Case | Expected |
 |---|---|---|
 | TC-CONF-01 | `[verified]` Participant confirms own slot | `participant_status='confirmed'`, `confirmed_at` set |
-| TC-CONF-02 | `[ ]` Confirming applies rating to global **and** every collection scope | Deltas written; `ratings.matches_played` incremented once per scope |
-| TC-CONF-03 | `[ ]` Out-of-order confirmation (older match confirmed after newer) | Delta applied on top of **live** rating, not replayed from snapshot — intervening progress preserved |
-| TC-CONF-04 | `[ ]` Confirm twice | Idempotent; no second `rating_history` row |
+| TC-CONF-02 | `[verified]` Confirming a seat in a pod that asks for confirmation | The pod is replayed and the seat is rated (e2e `match-logging.spec.ts`) |
+| TC-CONF-03 | `[ ]` Out-of-order confirmation (older match confirmed after newer) | The pod replays in `played_at` order, so the result is the same as if confirmed in order |
+| TC-CONF-04 | `[ ]` Confirm twice | No change; still one `pod_rating_history` row for the seat |
 | TC-CONF-05 | `[ ]` Partially confirmed match | Unconfirmed participants still show pending; their ratings unmoved |
 | TC-CONF-06 | `[verified]` Participant backfills own `deck_id` | Allowed |
 | TC-CONF-07 | `[verified]` Participant flips own `is_winner` | Raises `only the match creator can change the match result` |
 | TC-CONF-08 | `[verified]` Match creator sets `is_winner` | Allowed |
-| TC-CONF-09 | `[ ]` Creator flips `is_winner` **after** ratings applied | **Known gap, P1-2:** succeeds and does *not* mark the match dirty; ratings silently disagree with the result |
+| TC-CONF-09 | `[ ]` Creator flips `is_winner` after the match is rated | The pod is replayed; ratings match the new result (P1-2 closed by 034) |
 
 ---
 
@@ -129,7 +137,7 @@ migration `033`. Checked by `supabase/tests/033_pod_players.check.sql` and
 ## 6. Friends
 
 **Touches:** `friends`, `notifications` (`notify_friend_request`,
-`notify_friend_accepted`), backlog resolution into `match_participants`/ratings
+`notify_friend_accepted`)
 
 | ID | Case | Expected |
 |---|---|---|
@@ -137,7 +145,7 @@ migration `033`. Checked by `supabase/tests/033_pod_players.check.sql` and
 | TC-FRIEND-02 | `[ ]` Forge `requester_id` | Blocked by RLS `WITH CHECK` |
 | TC-FRIEND-03 | `[ ]` Addressee accepts | Status `accepted`; requester notified |
 | TC-FRIEND-04 | `[ ]` Third party tries to accept | Blocked — only addressee may update |
-| TC-FRIEND-05 | `[ ]` Accepting resolves the pending-match backlog | `resolvePendingMatchesForNewFriends` auto-confirms and rates prior pending matches between the two |
+| TC-FRIEND-05 | `[removed]` Accepting resolves the pending-match backlog | Friendship no longer affects confirmation (034) |
 | TC-FRIEND-06 | `[ ]` Either party deletes the friendship | Allowed for requester or addressee only |
 
 ---
@@ -145,7 +153,7 @@ migration `033`. Checked by `supabase/tests/033_pod_players.check.sql` and
 ## 7. Collections
 
 **Touches:** `collections`, `collection_members`, `collection_matches`,
-`notifications` (`notify_collection_invite`), collection-scoped `ratings`;
+`notifications` (`notify_collection_invite`, `notify_match_pending_approval`), `pod_ratings`;
 RPCs `is_collection_member`, `is_collection_owner`, `is_collection_public`
 
 | ID | Case | Expected |
@@ -159,7 +167,9 @@ RPCs `is_collection_member`, `is_collection_owner`, `is_collection_public`
 | TC-COLL-07 | `[ ]` Add a match you did not participate in | Blocked — INSERT policy requires an owning `match_participants` row |
 | TC-COLL-08 | `[verified]` `anon` reads a **private** collection | 0 rows; `is_collection_public` returns false |
 | TC-COLL-09 | `[ ]` `anon` reads a **public** collection | Visible via `is_collection_public` in the RLS policy |
-| TC-COLL-10 | `[ ]` Collection-scoped rating diverges from global | Separate `ratings` rows per (format, collection) |
+| TC-COLL-10 | `[verified]` Pod leaderboard | Combined rating first, a tab per format, guests ranked (e2e `match-logging.spec.ts`) |
+| TC-COLL-11 | `[ ]` Turn confirmation off in a pod with waiting seats | Waiting seats are confirmed, their requests deleted, the pod replayed |
+| TC-COLL-12 | `[ ]` Match added under `any_member_approval_required` | Owner gets `match_pending_approval`; it is removed once approved or rejected; only approved matches are rated |
 
 ---
 
@@ -180,21 +190,19 @@ RPCs `is_collection_member`, `is_collection_owner`, `is_collection_public`
 
 ---
 
-## 9. Dirty-match recalculation
+## 9. Rating replay
 
-**Touches:** `matches.is_dirty`, `rating_history`, `ratings`,
-`recalculation_log`; `apply_rating_replay` (migration 030, the atomic swap
-used by `scripts/recalculate-ratings.ts`). The old procedure
-`recalculate_dirty_matches` and its pg_cron job were retired in 030.
-`matches.last_recalculated_at` is legacy: the replay does not write it.
+**Touches:** `pod_ratings`, `pod_rating_history`, `recalculation_log`;
+`_replay_pod_ratings`, `replay_all_pod_ratings` (migration 034, called by
+`scripts/recalculate-ratings.ts`).
 
 | ID | Case | Expected |
 |---|---|---|
-| TC-RECALC-01 | `[ ]` `npm run ratings:recalculate-if-dirty` | No-op when nothing is dirty; otherwise full replay swapped in atomically, `is_dirty` cleared, `recalculation_log` opened and completed |
-| TC-RECALC-02 | `[ ]` `npm run ratings:recalculate` | Full rebuild reproduces current ratings from `rating_history` inputs |
-| TC-RECALC-03 | `[ ]` Every written row stamped `algorithm_version` | True for `apply_rating_change` and the replay (`apply_rating_replay`) |
-| TC-RECALC-04 | `[ ]` Nightly Rating Recalc GitHub Action at 04:00 UTC | Scheduled runs always do a full replay (no `--if-dirty`) with `SUPABASE_SECRET_KEY` (service_role); they write only when `RATING_REPLAY_WRITE_ENABLED` is `true`, otherwise dry run. Manual runs: `--if-dirty` unless **force** |
-| TC-RECALC-05 | `[verified]` service_role bypasses every ownership check | `apply_rating_change`, `update_user_rating`, `mark_notifications_read` all succeed with `auth.uid() IS NULL` |
+| TC-RECALC-01 | `[verified]` `replay_all_pod_ratings` dry run | Reports what would change and writes nothing (`034_pod_ratings.check.sql`) |
+| TC-RECALC-02 | `[verified]` Hand-edited rating, then a real replay | The edit is fixed, a second replay reports 0 changes |
+| TC-RECALC-03 | `[removed]` Every written row stamped `algorithm_version` | Global tables dropped in 034 |
+| TC-RECALC-04 | `[ ]` Nightly Rating Recalc GitHub Action at 04:00 UTC | Full replay with `SUPABASE_SECRET_KEY`; writes only when `RATING_REPLAY_WRITE_ENABLED` is `true`, otherwise dry run |
+| TC-RECALC-05 | `[verified]` Only service_role can run the full replay | `authenticated` and `anon` have no execute right |
 | TC-RECALC-06 | `[ ]` Scripts refuse to run without `SUPABASE_SECRET_KEY` | Hard failure, no partial writes |
 | TC-RECALC-07 | `[verified]` Local non-dry run against a non-local host | Prints the target host, then refuses (exit 1) unless `--confirm-host=<exact host>` matches; dry runs, `127.0.0.1`/`localhost` and GitHub Actions are allowed (`checkWriteTarget` unit tests) |
 
@@ -202,16 +210,16 @@ used by `scripts/recalculate-ratings.ts`). The old procedure
 
 ## 10. Public (logged-out) surface
 
-**Touches:** `profiles`, `matches`, `match_participants`, `ratings`,
-`formats`; RPCs `get_leaderboard`, `get_user_stats`, `get_deck_stats`
+**Touches:** `profiles`, `matches`, `match_participants`, `pod_ratings`,
+`formats`; RPCs `get_user_stats`, `get_deck_stats`
 
 | ID | Case | Expected |
 |---|---|---|
 | TC-PUB-01 | `[verified]` `anon` reads `formats`, `profiles`, `matches` | Readable |
-| TC-PUB-02 | `[verified]` `anon` calls `get_leaderboard` | Executes (no permission error) |
+| TC-PUB-02 | `[removed]` `anon` calls `get_leaderboard` | Function dropped in 034 |
 | TC-PUB-03 | `[verified]` `anon` calls `get_user_stats` | Executes and returns a row |
-| TC-PUB-04 | `[ ]` `/player/[username]` logged out | Renders; **must not create rating rows** (the discarded `getRating()` call was removed for exactly this) |
-| TC-PUB-05 | `[ ]` `/leaderboards`, `/match/[id]`, `/collections/[id]` logged out | Render without error |
+| TC-PUB-04 | `[ ]` `/player/[username]` logged out | Renders raw stats; shows pod ratings only for public pods |
+| TC-PUB-05 | `[ ]` `/match/[id]`, `/collections/[id]` logged out | Render without error (`/leaderboards` was removed in 034) |
 
 ---
 
@@ -226,7 +234,7 @@ against a restored production dump with a simulated JWT
 | ID | Case | Expected |
 |---|---|---|
 | TC-SEC-01 | `[verified]` Count routines executable by each role | `anon=6`, `authenticated=16`, `PUBLIC=0`, total 48 |
-| TC-SEC-02 | `[verified]` `anon`-executable allowlist | Exactly `get_leaderboard`, `get_user_stats`, `get_deck_stats`, `is_collection_member`, `is_collection_owner`, `is_collection_public` |
+| TC-SEC-02 | `[verified]` `anon`-executable allowlist (before 034, which dropped `get_leaderboard`) | Exactly `get_leaderboard`, `get_user_stats`, `get_deck_stats`, `is_collection_member`, `is_collection_owner`, `is_collection_public` |
 | TC-SEC-03 | `[verified]` Migration 027's own verification block | Raises if anything outside the allowlist is `anon`-executable (this caught `recalculate_dirty_matches`, a PROCEDURE) |
 | TC-SEC-04 | `[verified]` 027 and 028 re-applied twice | Idempotent |
 | TC-SEC-05 | `[ ]` Newly added function gets no grant by default | Locked until explicitly allowlisted |
@@ -235,23 +243,23 @@ against a restored production dump with a simulated JWT
 
 | ID | Actor | Case | Expected | Result |
 |---|---|---|---|---|
-| TC-SEC-10 | stranger | `apply_rating_change` to rewrite a victim's rating | raise | `[verified]` `caller is not a participant of this match` |
+| TC-SEC-10 | stranger | `apply_rating_change` to rewrite a victim's rating | raise | `[removed]` function dropped in 034 |
 | TC-SEC-11 | stranger | `get_unread_notification_count(victim)` | raise | `[verified]` `not authorized to read another user's notifications` |
 | TC-SEC-12 | stranger | `mark_notifications_read(victim)` | raise | `[verified]` blocked |
 | TC-SEC-13 | stranger | `dismiss_notifications(victim)` | raise | `[verified]` blocked |
-| TC-SEC-14 | stranger | `mark_ratings_applied` on an unrelated match | raise | `[verified]` blocked |
-| TC-SEC-15 | stranger | `mark_match_dirty` on an unrelated match | raise | `[verified]` blocked |
+| TC-SEC-14 | stranger | `mark_ratings_applied` on an unrelated match | raise | `[removed]` function dropped in 034 |
+| TC-SEC-15 | stranger | `mark_match_dirty` on an unrelated match | raise | `[removed]` function dropped in 034 |
 | TC-SEC-16 | participant | flip own `is_winner` | raise | `[verified]` blocked |
 | TC-SEC-17 | participant | reassign an occupied slot to a third party | raise | `[verified]` blocked |
 | TC-SEC-18 | participant | steal an occupied slot | 0 rows | `[verified]` row unchanged |
 | TC-SEC-19 | anon | any locked RPC over `/rest/v1/rpc/` | permission denied | `[verified]` on `mark_notifications_seen` |
-| TC-SEC-20 | participant | `apply_rating_change` with an arbitrary `p_new_rating` for a **co-participant** | **still succeeds — P1-1** | `[verified]` known residual risk |
+| TC-SEC-20 | participant | write `pod_ratings` directly | permission denied | `[verified]` P1-1 closed: no client can write ratings (034) |
 
 ### Regression guards for legitimate flows
 
 | ID | Case | Result |
 |---|---|---|
-| TC-SEC-30 | `[verified]` Friend auto-confirm: reporter rates another participant | Allowed, rating written |
+| TC-SEC-30 | `[removed]` Friend auto-confirm | Removed in 034 |
 | TC-SEC-31 | `[verified]` Self-confirm own slot | Allowed |
 | TC-SEC-32 | `[verified]` Backfill own `deck_id` | Allowed |
 | TC-SEC-33 | `[verified]` Creator sets the result | Allowed |

@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { LeaderboardWithFilter } from "@/components/features/leaderboard-with-filter";
+import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { createClient } from "@/lib/supabase/server";
-import { getLeaderboardData } from "@/lib/services";
+import { getPodLeaderboard } from "@/lib/supabase";
 
 // Force dynamic rendering
 export const dynamic = "force-dynamic";
@@ -14,22 +14,20 @@ export default async function CollectionLeaderboardPage({ params }: PageProps) {
   const { id } = await params;
   const supabase = await createClient();
 
-  const leaderboardResult = await getLeaderboardData(supabase, {
-    collectionId: id,
-    limitPerFormat: 100,
-  });
-
-  const leaderboard = leaderboardResult.success ? leaderboardResult.data.entries : [];
+  const leaderboardResult = await getPodLeaderboard(supabase, id);
+  const leaderboard = leaderboardResult.success
+    ? leaderboardResult.data
+    : { combined: [], formats: [] };
 
   return (
     <>
       <Card>
         <CardContent className="p-0">
-          <LeaderboardWithFilter entries={leaderboard} />
+          <LeaderboardList entries={leaderboard.combined} formats={leaderboard.formats} />
         </CardContent>
       </Card>
       <p className="mt-3 text-xs text-text-3">
-        New members and newly added matches count toward this leaderboard after the nightly update.
+        Combined is each player&apos;s format ratings in this pod, averaged by games played.
       </p>
     </>
   );

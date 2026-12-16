@@ -9,7 +9,6 @@ function match(overrides: Partial<SharedMatchInfo>): SharedMatchInfo {
   return {
     matchId: 'm1',
     playedAt: '2026-01-01T00:00:00Z',
-    isDirty: false,
     formatSlug: 'ffa',
     formatName: 'FFA',
     isWin: true,
@@ -27,7 +26,7 @@ function ratingRow(
 }
 
 describe('buildMeetings', () => {
-  it('excludes matches missing a rating_history row for either player', () => {
+  it('excludes matches missing a pod_rating_history row for either player', () => {
     const shared = [match({ matchId: 'm1' }), match({ matchId: 'm2' })]
     const ratings = [
       ratingRow('m1', YOU, 1010),
@@ -38,12 +37,6 @@ describe('buildMeetings', () => {
     const meetings = buildMeetings(shared, ratings, YOU, THEM)
     expect(meetings).toHaveLength(1)
     expect(meetings[0].matchId).toBe('m1')
-  })
-
-  it('excludes dirty matches even if rating rows exist', () => {
-    const shared = [match({ matchId: 'm1', isDirty: true })]
-    const ratings = [ratingRow('m1', YOU, 1010), ratingRow('m1', THEM, 990)]
-    expect(buildMeetings(shared, ratings, YOU, THEM)).toHaveLength(0)
   })
 
   it('sorts ascending by playedAt regardless of input order', () => {
@@ -88,11 +81,11 @@ describe('buildMeetings', () => {
     expect(meetings[0].yourRatingBefore).toBe(1000)
   })
 
-  it('is deterministic and does not crash when given duplicate rows for the same match+user (e.g. an unfiltered collection-scoped row alongside the global row) — last row wins, since determinism is enforced upstream by the collection_id IS NULL filter in the SQL query, not here', () => {
+  it('is deterministic when given duplicate rows for the same match+user: last row wins', () => {
     const shared = [match({ matchId: 'm1' })]
     const ratings = [
-      ratingRow('m1', YOU, 1010, 1000), // global row
-      ratingRow('m1', YOU, 1500, 1490), // hypothetical collection-scoped row for the same user+match
+      ratingRow('m1', YOU, 1010, 1000),
+      ratingRow('m1', YOU, 1500, 1490),
       ratingRow('m1', THEM, 990, 1000),
     ]
     const meetings = buildMeetings(shared, ratings, YOU, THEM)

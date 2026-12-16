@@ -9,21 +9,12 @@ import type { ProfileSummary } from './profile'
 import type { RatingDelta } from './rating'
 
 /**
- * Claim status for placeholder participants
- */
-export type ClaimStatus = 'none' | 'pending' | 'approved' | 'rejected'
-
-/**
  * Participant confirmation status.
  *
- * 'auto_confirmed' is a legacy value from the pre-friendship-gated design
- * (it was set when a universal 24h lock window expired without the
- * participant confirming). Current code never writes it -- the
- * friendship-gated model either confirms a participant immediately (as
- * 'confirmed', via an accepted friendship with the reporter) or leaves them
- * 'pending' indefinitely until they confirm or become friends with the
- * reporter. Kept in the enum for historical data compatibility with rows
- * written before this branch.
+ * A seat is confirmed when it's logged, unless the pod asks players to
+ * confirm their results; then it stays 'pending' until the player confirms.
+ * 'auto_confirmed' is a legacy value no current code writes, kept for old
+ * rows.
  */
 export type ParticipantStatus = 'pending' | 'confirmed' | 'auto_confirmed'
 
@@ -38,14 +29,8 @@ export type Match = {
   notes: string | null
   matchData: MatchData
   createdAt: ISODateString
-  /** When the match becomes locked and ratings are applied */
+  /** When the match becomes locked */
   locksAt: ISODateString
-  /** Whether the match needs rating recalculation due to post-lock edits */
-  isDirty: boolean
-  /** When the nightly recalc job last processed this match */
-  lastRecalculatedAt: ISODateString | null
-  /** When ratings were applied to the ratings table (null = still in lock window) */
-  ratingsAppliedAt: ISODateString | null
 }
 
 /**
@@ -68,10 +53,8 @@ export type MatchParticipant = {
   team: string | null
   isWinner: boolean
   confirmedAt: ISODateString | null // null = unconfirmed
-  /** Confirmation status: pending, confirmed (manual/friend-auto), or auto_confirmed (legacy, see ParticipantStatus) */
+  /** Confirmation status: pending or confirmed (auto_confirmed is legacy, see ParticipantStatus) */
   participantStatus: ParticipantStatus
-  claimedBy: UUID | null
-  claimStatus: ClaimStatus
   /** Commander picked for a guest slot; null for registered players' slots logged with a deck */
   guestCommanderName: string | null
   participantData: ParticipantData
@@ -84,7 +67,6 @@ export type MatchParticipant = {
 export type MatchParticipantWithDetails = MatchParticipant & {
   profile: ProfileSummary | null // null for placeholder
   deck: DeckSummary | null
-  claimant: ProfileSummary | null // user who claimed this slot
 }
 
 /**
@@ -106,9 +88,8 @@ export type ParticipantDisplayInfo = {
   guestCommanderName: string | null
   team: string | null
   isWinner: boolean
-  ratingDelta: RatingDelta | null // null if not confirmed
+  ratingDelta: RatingDelta | null // null when the seat wasn't rated
   participantData: ParticipantData | null // format-specific metadata
-  claimStatus: ClaimStatus // 'none' | 'pending' | 'approved' | 'rejected'
 }
 
 /**
@@ -134,8 +115,6 @@ export type MatchSummary = {
   locksAt: ISODateString
   /** Whether the lock window has expired */
   isLocked: boolean
-  /** Whether ratings have been applied to the ratings table */
-  ratingsApplied: boolean
 }
 
 /**
@@ -144,10 +123,6 @@ export type MatchSummary = {
 export type MatchCardData = MatchSummary & {
   participants: ParticipantDisplayInfo[]
   userParticipant: ParticipantDisplayInfo | null // current user's slot if participating
-  /** Whether the match needs rating recalculation due to post-lock edits */
-  isDirty: boolean
-  /** When ratings were applied (null = not yet applied) */
-  ratingsAppliedAt: ISODateString | null
 }
 
 // ============================================

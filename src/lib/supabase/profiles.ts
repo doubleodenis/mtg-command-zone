@@ -8,7 +8,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { Result } from '@/types'
-import type { Profile, ProfileSummary, LeaderboardEntry } from '@/types/profile'
+import type { Profile, ProfileSummary } from '@/types/profile'
 import type { Friend, FriendRequest, Friendship, FriendshipStatus, OutgoingFriendRequest } from '@/types/friendship'
 import {
   mapProfileRow,
@@ -17,8 +17,6 @@ import {
   mapFriendRow,
   mapFriendRequest,
   mapOutgoingFriendRequest,
-  mapLeaderboardEntry,
-  type LeaderboardFunctionResult,
 } from '@/types/database-mappers'
 
 // ============================================
@@ -299,31 +297,4 @@ export async function getFriendshipStatus(
   return { success: true, data: data ? mapFriendshipRow(data) : null }
 }
 
-// ============================================
-// Leaderboard Queries
-// ============================================
 
-/**
- * Get global leaderboard for a format
- * Uses the get_leaderboard database function
- */
-export async function getLeaderboard(
-  client: SupabaseClient<Database>,
-  formatId: string,
-  limit = 10,
-  collectionId?: string
-): Promise<Result<LeaderboardEntry[]>> {
-  const { data, error } = await client.rpc('get_leaderboard', {
-    p_format_id: formatId,
-    p_collection_id: collectionId,
-    p_limit: limit,
-  })
-
-  if (error) {
-    return { success: false, error: error.message }
-  }
-
-  // Type cast since RPC returns generic JSON
-  const entries = data as LeaderboardFunctionResult[]
-  return { success: true, data: entries.map(mapLeaderboardEntry) }
-}

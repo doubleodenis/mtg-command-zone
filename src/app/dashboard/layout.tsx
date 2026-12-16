@@ -15,7 +15,6 @@ const authenticatedNav: NavItem[] = [
 // Nav items shown when logged out (global dashboard)
 const publicNav: NavItem[] = [
   { label: "Overview", href: "/dashboard" },
-  { label: "Leaderboards", href: "/leaderboards" },
 ];
 
 export default async function DashboardLayout({

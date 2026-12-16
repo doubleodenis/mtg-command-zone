@@ -39,7 +39,6 @@ export {
   respondToFriendRequest,
   removeFriend,
   getFriendshipStatus,
-  getLeaderboard,
 } from './profiles'
 
 // Decks
@@ -76,8 +75,6 @@ export {
   removeMatchFromCollection,
   getPendingMatchApprovals,
   getPendingMatchApprovalsWithDetails,
-  markCollectionMatchesDirty,
-  autoConfirmCollectionMembers,
 } from './collections'
 
 // Matches
@@ -94,18 +91,16 @@ export {
   updateParticipantDeck,
 } from './matches'
 
-// Ratings
+// Player stats (across pods)
+export { getUserStats, getFormatStats } from './stats'
+
+// Pod ratings
 export {
-  getRating,
-  getUserRatings,
-  getUserStats,
-  getFormatStats,
-  getRatingHistory,
-  getRatingTimeline,
-  getRatingHistoryEntry,
-  applyRatingChange,
-  updateCollectionRatings,
-} from './ratings'
+  getPodLeaderboard,
+  getPlayerPodStandings,
+  getMatchRatingChanges,
+} from './pod-ratings'
+export type { PodLeaderboard } from './pod-ratings'
 
 // Formats
 export {

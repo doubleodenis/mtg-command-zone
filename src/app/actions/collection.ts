@@ -12,8 +12,6 @@ import {
   isCollectionMember,
   getUserCollections,
   updateMatchApprovalStatus,
-  autoConfirmCollectionMembers,
-  markCollectionMatchesDirty,
 } from '@/lib/supabase/collections'
 import type { Result, MatchAddPermission, CollectionWithMembership, ApprovalStatus } from '@/types'
 
@@ -60,13 +58,6 @@ export async function inviteCollectionMember(
 
   if (error) {
     return { success: false, error: error.message }
-  }
-
-  // Their past matches in this collection get collection ratings from the
-  // nightly replay; flag them so it runs.
-  const flagResult = await markCollectionMatchesDirty(supabase, { collectionId, userId })
-  if (!flagResult.success) {
-    console.error(`[RATING] inviteCollectionMember: failed to flag matches for recalc - ${flagResult.error}`)
   }
 
   // Revalidate collection pages
@@ -131,7 +122,7 @@ export async function updateCollectionSettings(
     description?: string | null
     isPublic?: boolean
     matchAddPermission?: MatchAddPermission
-    autoApproveMembers?: boolean
+    requireConfirmation?: boolean
   }
 ): Promise<Result<null>> {
   const supabase = await createClient()
@@ -163,7 +154,7 @@ export async function updateCollectionSettings(
     description: data.description,
     isPublic: data.isPublic,
     matchAddPermission: data.matchAddPermission,
-    autoApproveMembers: data.autoApproveMembers,
+    requireConfirmation: data.requireConfirmation,
   })
 
   if (!updateResult.success) {
@@ -391,12 +382,6 @@ export async function addMatchToCollection(
     return { success: false, error: addResult.error }
   }
 
-  // Collection ratings come from the nightly replay. Auto-confirm (when the
-  // collection allows it) and flag the match so the replay picks it up.
-  if (approvalStatus === 'approved') {
-    await queueCollectionMatchForRecalc(supabase, matchId, collectionId, collection.autoApproveMembers)
-  }
-
   // Revalidate paths
   revalidatePath(`/match/${matchId}`)
   revalidatePath(`/collections/${collectionId}`)
@@ -477,26 +462,8 @@ export async function approveCollectionMatch(
     return { success: false, error: updateResult.error }
   }
 
-  // Now that the match is approved, fetch its match_id and queue it for the
-  // nightly replay (auto-confirming members when the collection allows it)
-  const { data: collectionMatch, error: cmError } = await supabase
-    .from('collection_matches')
-    .select('match_id')
-    .eq('id', collectionMatchId)
-    .single()
-
-  if (cmError) {
-    console.error(`[RATING] approveCollectionMatch: could not load collection match ${collectionMatchId} - ${cmError.message}`)
-  }
-
-  if (!cmError && collectionMatch) {
-    await queueCollectionMatchForRecalc(
-      supabase,
-      collectionMatch.match_id,
-      collectionId,
-      collectionResult.data.autoApproveMembers
-    )
-  }
+  // The database rates the pod's games again as soon as the match is
+  // approved (migration 034), so there is nothing more to do here.
 
   // Revalidate paths
   revalidatePath(`/collections/${collectionId}`)
@@ -620,28 +587,4 @@ export async function requestCollectionMembership(
   }
 
   return { success: true, data: null }
-}
-
-/**
- * Auto-confirm the collection's members (when the collection allows it) and
- * flag the match so the nightly replay writes its collection ratings. Errors
- * are logged, not returned: the match is already in the collection.
- * Not exported, so it isn't a server action.
- */
-async function queueCollectionMatchForRecalc(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  matchId: string,
-  collectionId: string,
-  autoApproveMembers: boolean
-): Promise<void> {
-  if (autoApproveMembers) {
-    const confirmResult = await autoConfirmCollectionMembers(supabase, matchId, collectionId)
-    if (!confirmResult.success) {
-      console.error(`[RATING] auto-confirm failed for match ${matchId} in ${collectionId} - ${confirmResult.error}`)
-    }
-  }
-  const flagResult = await markCollectionMatchesDirty(supabase, { collectionId, matchId })
-  if (!flagResult.success) {
-    console.error(`[RATING] failed to flag match ${matchId} in ${collectionId} for recalc - ${flagResult.error}`)
-  }
 }

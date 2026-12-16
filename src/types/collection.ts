@@ -30,8 +30,11 @@ export type Collection = {
   description: string | null
   isPublic: boolean
   matchAddPermission: MatchAddPermission
-  /** When true, collection members are auto-confirmed for matches added to this collection */
-  autoApproveMembers: boolean
+  /**
+   * When true, players other than the logger confirm their own seat before
+   * it counts. Off by default: a match counts as soon as it is logged.
+   */
+  requireConfirmation: boolean
   /** A user's own pod for matches that belong to no shared pod */
   isPersonal: boolean
   createdAt: ISODateString
@@ -107,7 +110,7 @@ export type CreateCollectionPayload = {
   description?: string | null
   isPublic?: boolean
   matchAddPermission?: MatchAddPermission
-  autoApproveMembers?: boolean
+  requireConfirmation?: boolean
 }
 
 /**
@@ -118,7 +121,7 @@ export type UpdateCollectionPayload = {
   description?: string | null
   isPublic?: boolean
   matchAddPermission?: MatchAddPermission
-  autoApproveMembers?: boolean
+  requireConfirmation?: boolean
 }
 
 /**

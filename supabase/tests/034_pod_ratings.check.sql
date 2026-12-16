@@ -200,5 +200,6 @@ SELECT 'removed=' || (
   AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'collections' AND column_name = 'auto_approve_members')
   AND NOT ('claim_available' = ANY (enum_range(NULL::notification_type)::text[]))
   AND NOT EXISTS (SELECT 1 FROM formats WHERE slug IN ('2v2', '3v3'))
+  AND NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname IN ('auto_confirm_collection_members', 'mark_collection_matches_dirty', 'apply_rating_replay', 'get_leaderboard'))
 );
 ROLLBACK;

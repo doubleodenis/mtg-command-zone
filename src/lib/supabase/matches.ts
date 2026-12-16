@@ -17,11 +17,6 @@ import type {
   CreateMatchPayload,
 } from "@/types/match";
 import type { FormatSlug, MatchData, ParticipantData } from "@/types/format";
-import {
-  DECK_REQUIRED_MESSAGE,
-  hasConfirmableDeck,
-  isDeckRequiredError,
-} from "@/lib/confirmation";
 import { PENTAGRAM_ADJACENCY_MAP, getPentagramEnemies } from "@/types/format";
 import {
   mapMatchRow,
@@ -183,8 +178,7 @@ export async function getMatchWithDetails(
       `
       *,
       profile:profiles!match_participants_user_id_fkey(*),
-      deck:decks!match_participants_deck_id_fkey(*),
-      claimant:profiles!match_participants_claimed_by_fkey(*)
+      deck:decks!match_participants_deck_id_fkey(*)
     `,
     )
     .eq("match_id", matchId);
@@ -204,7 +198,6 @@ export async function getMatchWithDetails(
       participantData: validateParticipantData(p.participant_data),
       profile: p.profile ? mapProfileSummary(p.profile) : null,
       deck: p.deck ? mapDeckSummary(p.deck) : null,
-      claimant: p.claimant ? mapProfileSummary(p.claimant) : null,
     }),
   );
 
@@ -278,13 +271,9 @@ export async function getUserMatches(
     const winnerNames = winners.map((w) => w.placeholder_name ?? "Player");
 
     // Handle new fields with fallback for legacy matches
-    const matchRow = match as typeof match & {
-      locks_at?: string;
-      ratings_applied_at?: string | null;
-    };
+    const matchRow = match as typeof match & { locks_at?: string };
     const locksAt = matchRow.locks_at ?? match.played_at;
     const isLocked = new Date(locksAt) <= new Date();
-    const ratingsApplied = matchRow.ratings_applied_at != null;
 
     return {
       id: match.id,
@@ -298,7 +287,6 @@ export async function getUserMatches(
         participantCount > 0 && confirmedCount === participantCount,
       locksAt,
       isLocked,
-      ratingsApplied,
     };
   });
 
@@ -374,13 +362,9 @@ export async function getRecentMatches(
     const winnerNames = winners.map((w) => w.placeholder_name ?? "Player");
 
     // Handle new fields with fallback for legacy matches
-    const matchRow = match as typeof match & {
-      locks_at?: string;
-      ratings_applied_at?: string | null;
-    };
+    const matchRow = match as typeof match & { locks_at?: string };
     const locksAt = matchRow.locks_at ?? match.played_at;
     const isLocked = new Date(locksAt) <= new Date();
-    const ratingsApplied = matchRow.ratings_applied_at != null;
 
     return {
       id: match.id,
@@ -394,7 +378,6 @@ export async function getRecentMatches(
         participantCount > 0 && confirmedCount === participantCount,
       locksAt,
       isLocked,
-      ratingsApplied,
     };
   });
 
@@ -583,32 +566,13 @@ function getParticipantData(
 }
 
 /**
- * Confirm match participation.
- *
- * Refuses without a real deck (spec F4) -- the same rule and message as the
- * confirmMatch server action. The DB trigger from migration 031 enforces it
- * too; checking first gives a clear error instead of a raw check_violation.
- * Does NOT apply a rating -- use the confirmMatch server action for that.
+ * Confirm match participation. The database rates the pod's games again
+ * once the seat is confirmed (migration 034).
  */
 export async function confirmMatchParticipation(
   client: SupabaseClient<Database>,
   participantId: string
 ): Promise<Result<MatchParticipant>> {
-  const { data: deckRow, error: deckError } = await client
-    .from('match_participants')
-    .select('deck:decks!match_participants_deck_id_fkey(deck_name)')
-    .eq('id', participantId)
-    .single()
-
-  if (deckError || !deckRow) {
-    return { success: false, error: 'Participant not found' }
-  }
-
-  const deck = deckRow.deck ?? null
-  if (!hasConfirmableDeck(deck ? { deckName: deck.deck_name } : null)) {
-    return { success: false, error: DECK_REQUIRED_MESSAGE }
-  }
-
   const { data, error } = await client
     .from('match_participants')
     .update({ confirmed_at: new Date().toISOString() })
@@ -617,10 +581,7 @@ export async function confirmMatchParticipation(
     .single()
 
   if (error) {
-    return {
-      success: false,
-      error: isDeckRequiredError(error) ? DECK_REQUIRED_MESSAGE : error.message,
-    }
+    return { success: false, error: error.message }
   }
 
   return {

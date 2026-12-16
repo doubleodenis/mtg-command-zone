@@ -94,11 +94,21 @@ export async function createDeck(
 }
 
 /** Creates a pod owned by `owner` with `members` already in it; returns its id. */
-export async function createPod(owner: TestUser, members: TestUser[], name?: string): Promise<{ id: string; name: string }> {
+export async function createPod(
+  owner: TestUser,
+  members: TestUser[],
+  name?: string,
+  options: { requireConfirmation?: boolean } = {},
+): Promise<{ id: string; name: string }> {
   const podName = name ?? `E2E pod ${uniqueSuffix()}`;
   const { data, error } = await admin()
     .from("collections")
-    .insert({ owner_id: owner.id, name: podName, is_public: false })
+    .insert({
+      owner_id: owner.id,
+      name: podName,
+      is_public: false,
+      require_confirmation: options.requireConfirmation ?? false,
+    })
     .select("id")
     .single();
   if (error || !data) {

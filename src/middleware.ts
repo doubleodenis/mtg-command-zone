@@ -36,7 +36,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   // Protected routes - require authentication
-  // Public routes: /, /leaderboards, /player/*, /match/*, /collections/[id] (if public)
+  // Public routes: /, /player/*, /match/*, /collections/[id] (if public)
   const protectedPaths = [
     "/matches",           // Personal match history
     "/decks",             // Deck manager

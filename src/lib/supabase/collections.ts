@@ -250,7 +250,7 @@ export async function createCollection(
       description: payload.description ?? null,
       is_public: payload.isPublic ?? false,
       match_add_permission: payload.matchAddPermission ?? 'owner_only',
-      ...(payload.autoApproveMembers !== undefined && { auto_approve_members: payload.autoApproveMembers }),
+      ...(payload.requireConfirmation !== undefined && { require_confirmation: payload.requireConfirmation }),
     })
     .select()
     .single()
@@ -291,7 +291,7 @@ export async function updateCollection(
   if (payload.description !== undefined) updates.description = payload.description
   if (payload.isPublic !== undefined) updates.is_public = payload.isPublic
   if (payload.matchAddPermission !== undefined) updates.match_add_permission = payload.matchAddPermission
-  if (payload.autoApproveMembers !== undefined) updates.auto_approve_members = payload.autoApproveMembers
+  if (payload.requireConfirmation !== undefined) updates.require_confirmation = payload.requireConfirmation
 
   const { data, error } = await client
     .from('collections')
@@ -682,52 +682,3 @@ export async function getUserMemberCollections(
 }
 
 
-// mark_collection_matches_dirty / auto_confirm_collection_members were added
-// in migration 031; database.types.ts is regenerated from production, so it
-// doesn't know them until 031 is deployed.
-type CollectionRecalcShim = {
-  rpc(
-    fn: 'mark_collection_matches_dirty',
-    args: { p_collection_id: string; p_user_id: string | null; p_match_id: string | null }
-  ): Promise<{ data: number | null; error: { message: string } | null }>
-  rpc(
-    fn: 'auto_confirm_collection_members',
-    args: { p_match_id: string; p_collection_id: string }
-  ): Promise<{ data: number | null; error: { message: string } | null }>
-}
-
-/**
- * Flag a collection's approved matches for the nightly rating replay, which
- * writes collection-scope ratings (028 forbids writing other players' ratings
- * from a user session). Narrow with userId (a joining member) or matchId.
- */
-export async function markCollectionMatchesDirty(
-  client: SupabaseClient<Database>,
-  params: { collectionId: string; userId?: string; matchId?: string }
-): Promise<Result<number>> {
-  const { data, error } = await (client as unknown as CollectionRecalcShim).rpc('mark_collection_matches_dirty', {
-    p_collection_id: params.collectionId,
-    p_user_id: params.userId ?? null,
-    p_match_id: params.matchId ?? null,
-  })
-  if (error) return { success: false, error: error.message }
-  return { success: true, data: data ?? 0 }
-}
-
-/**
- * Confirm the collection's members in an approved match (members with a real
- * deck only) and flag it for the nightly replay. No-op unless the collection
- * has auto_approve_members.
- */
-export async function autoConfirmCollectionMembers(
-  client: SupabaseClient<Database>,
-  matchId: string,
-  collectionId: string
-): Promise<Result<number>> {
-  const { data, error } = await (client as unknown as CollectionRecalcShim).rpc('auto_confirm_collection_members', {
-    p_match_id: matchId,
-    p_collection_id: collectionId,
-  })
-  if (error) return { success: false, error: error.message }
-  return { success: true, data: data ?? 0 }
-}

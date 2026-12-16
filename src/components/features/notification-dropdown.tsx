@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, X, FileText, User, Users, Trophy } from "lucide-react";
+import { Bell, X, FileText, User, Users } from "lucide-react";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
@@ -290,10 +290,11 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
           <span className="font-medium">{actorName}</span> logged a match that needs your confirmation
         </>
       );
-    case "match_confirmed":
+    case "match_pending_approval":
       return (
         <>
-          A match has been confirmed. {getMatchRatingMessage(data)}
+          <span className="font-medium">{actorName}</span> added a match to{" "}
+          <span className="font-medium">{getCollectionName(data) ?? "your pod"}</span> that needs your approval
         </>
       );
     case "friend_request":
@@ -315,54 +316,15 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
           <span className="font-medium">{getCollectionName(data) ?? "a collection"}</span>
         </>
       );
-    case "collection_match_added":
-      return (
-        <>
-          A match was added to your collection
-        </>
-      );
     case "collection_join_request":
       return (
         <>
           <span className="font-medium">{actorName}</span> wants to join your collection
         </>
       );
-    case "claim_available":
-      return (
-        <>
-          <span className="font-medium">{actorName}</span> wants to claim a placeholder slot in your match
-        </>
-      );
-    case "claim_accepted":
-      return (
-        <>
-          Your claim request was approved
-        </>
-      );
-    case "elo_milestone":
-      return (
-        <>
-          You reached a new rating milestone!
-        </>
-      );
-    case "rank_changed":
-      return (
-        <>
-          Your rank has changed
-        </>
-      );
     default:
       return <>{getNotificationTitle(type)}</>;
   }
-}
-
-function getMatchRatingMessage(data: unknown): string {
-  if (typeof data === "object" && data !== null && "rating_delta" in data) {
-    const delta = (data as { rating_delta: number }).rating_delta;
-    if (delta > 0) return `+${delta} rating`;
-    if (delta < 0) return `${delta} rating`;
-  }
-  return "";
 }
 
 /**
@@ -371,17 +333,14 @@ function getMatchRatingMessage(data: unknown): string {
 function NotificationTypeIcon({ type, className }: { type: NotificationType; className?: string }) {
   switch (type) {
     case "match_pending_confirmation":
-    case "match_confirmed":
+    case "match_pending_approval":
       return <MatchIcon className={className} />;
     case "friend_request":
     case "friend_accepted":
       return <UserIcon className={className} />;
     case "collection_invite":
-    case "collection_match_added":
+    case "collection_join_request":
       return <CollectionIcon className={className} />;
-    case "elo_milestone":
-    case "rank_changed":
-      return <TrophyIcon className={className} />;
     default:
       return <BellIcon className={className} />;
   }
@@ -406,10 +365,6 @@ function UserIcon({ className }: { className?: string }) {
 
 function CollectionIcon({ className }: { className?: string }) {
   return <Users className={className} />;
-}
-
-function TrophyIcon({ className }: { className?: string }) {
-  return <Trophy className={className} />;
 }
 
 /* Original SVG versions for comparison:
@@ -505,25 +460,4 @@ function CollectionIcon({ className }: { className?: string }) {
   );
 }
 
-function TrophyIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-      <path d="M4 22h16" />
-      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-    </svg>
-  );
-}
 */

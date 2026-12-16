@@ -884,10 +884,6 @@ export type Database = {
       }
       _replay_pod_ratings: { Args: { p_pod: string }; Returns: number }
       _replay_pods: { Args: { p_pods: string[] }; Returns: undefined }
-      auto_confirm_collection_members: {
-        Args: { p_collection_id: string; p_match_id: string }
-        Returns: number
-      }
       claim_pod_player: { Args: { p_token: string }; Returns: string }
       cleanup_expired_notifications: { Args: never; Returns: number }
       create_notification: {
@@ -989,14 +985,6 @@ export type Database = {
       is_collection_public: {
         Args: { p_collection_id: string }
         Returns: boolean
-      }
-      mark_collection_matches_dirty: {
-        Args: {
-          p_collection_id: string
-          p_match_id?: string
-          p_user_id?: string
-        }
-        Returns: number
       }
       mark_notifications_read: {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }

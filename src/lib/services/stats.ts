@@ -7,6 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { Result } from '@/types'
+import { RATING_CONFIG } from '@/types/rating'
 import {
   buildMeetings,
   calculateRivalryStreak,
@@ -36,9 +37,6 @@ export type UserStats = {
   wins: number
   losses: number
   winRate: number
-  currentRating: number
-  ratingDelta: number
-  rank: number
 }
 
 // ============================================
@@ -109,6 +107,7 @@ export async function getUserStats(
       .from('collection_matches')
       .select('match_id')
       .eq('collection_id', collectionId)
+      .eq('approval_status', 'approved')
 
     if (collectionMatches && collectionMatches.length > 0) {
       const matchIds = collectionMatches.map((cm) => cm.match_id)
@@ -122,9 +121,6 @@ export async function getUserStats(
           wins: 0,
           losses: 0,
           winRate: 0,
-          currentRating: 1000,
-          ratingDelta: 0,
-          rank: 0,
         },
       }
     }
@@ -141,54 +137,6 @@ export async function getUserStats(
   const losses = matchesPlayed - wins
   const winRate = matchesPlayed > 0 ? Math.round((wins / matchesPlayed) * 100) : 0
 
-  // Get rating
-  let ratingQuery = client
-    .from('ratings')
-    .select('rating')
-    .eq('user_id', userId)
-
-  if (collectionId) {
-    ratingQuery = ratingQuery.eq('collection_id', collectionId)
-  }
-
-  const { data: rating } = await ratingQuery.limit(1).single()
-  const currentRating = rating?.rating ?? 1000
-
-  // Get recent rating delta
-  let historyQuery = client
-    .from('rating_history')
-    .select('rating_after, rating_before')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-
-  if (collectionId) {
-    historyQuery = historyQuery.eq('collection_id', collectionId)
-  }
-
-  const { data: recentHistory } = await historyQuery
-
-  const ratingDelta =
-    recentHistory?.[0]
-      ? recentHistory[0].rating_after - recentHistory[0].rating_before
-      : 0
-
-  // Calculate rank within collection or platform
-  let rankQuery = client
-    .from('ratings')
-    .select('user_id, rating')
-    .order('rating', { ascending: false })
-
-  if (collectionId) {
-    rankQuery = rankQuery.eq('collection_id', collectionId)
-  }
-
-  const { data: allRatings } = await rankQuery
-
-  const rank = allRatings
-    ? allRatings.findIndex((r) => r.user_id === userId) + 1
-    : 0
-
   return {
     success: true,
     data: {
@@ -196,9 +144,6 @@ export async function getUserStats(
       wins,
       losses,
       winRate,
-      currentRating,
-      ratingDelta,
-      rank,
     },
   }
 }
@@ -318,7 +263,7 @@ export async function getHeadToHeadComparison(
       id,
       format_id,
       played_at,
-      is_dirty,
+      pod_id,
       formats (
         slug,
         name
@@ -330,16 +275,14 @@ export async function getHeadToHeadComparison(
     return { success: false, error: matchError.message }
   }
 
-  // Fetch rating history for both players on the shared matches, used to build the rivalry timeline
+  // Pod rating history for both players on the shared matches, for the
+  // rivalry timeline. Each match belongs to one pod, so both players' rows for
+  // a match come from the same pod.
   const { data: ratingHistoryRows, error: ratingHistoryError } = await client
-    .from('rating_history')
-    .select('match_id, user_id, rating_after, rating_before')
+    .from('pod_rating_history')
+    .select('match_id, rating_after, rating_before, pod_player:pod_players!pod_rating_history_pod_player_id_fkey!inner(user_id)')
     .in('match_id', sharedMatchIds)
-    .in('user_id', [currentUserId, targetUserId])
-    // Default to global history — rating_history has one row per collection
-    // the match belongs to, plus one global row; without this filter we could
-    // pick up a collection-scoped rating instead of the global one.
-    .is('collection_id', null)
+    .in('pod_player.user_id', [currentUserId, targetUserId])
 
   if (ratingHistoryError) {
     return { success: false, error: ratingHistoryError.message }
@@ -359,7 +302,7 @@ export async function getHeadToHeadComparison(
         formatSlug: (m.formats as { slug: string } | null)?.slug ?? 'unknown',
         formatName: (m.formats as { name: string } | null)?.name ?? 'Unknown',
         playedAt: m.played_at,
-        isDirty: m.is_dirty,
+        podId: m.pod_id,
       },
     ])
   )
@@ -429,7 +372,6 @@ export async function getHeadToHeadComparison(
       return {
         matchId: p.match_id,
         playedAt: info.playedAt,
-        isDirty: info.isDirty,
         formatSlug: info.formatSlug,
         formatName: info.formatName,
         isWin: p.is_winner,
@@ -437,12 +379,10 @@ export async function getHeadToHeadComparison(
     })
     .filter((m): m is SharedMatchInfo => m !== null)
 
-  const ratingRows: RatingHistoryRow[] = (ratingHistoryRows ?? []).map((r) => ({
-    matchId: r.match_id,
-    userId: r.user_id,
-    ratingAfter: r.rating_after,
-    ratingBefore: r.rating_before,
-  }))
+  const ratingRows: RatingHistoryRow[] = (ratingHistoryRows ?? []).flatMap((r) => {
+    const userId = (r.pod_player as { user_id: string | null } | null)?.user_id
+    return userId ? [{ matchId: r.match_id, userId, ratingAfter: r.rating_after, ratingBefore: r.rating_before }] : []
+  })
 
   const meetings = buildMeetings(sharedMatchInfos, ratingRows, currentUserId, targetUserId)
   const currentStreak = calculateRivalryStreak(sharedMatchInfos)
@@ -452,21 +392,30 @@ export async function getHeadToHeadComparison(
   const firstMetAt = playedDates.length > 0 ? new Date(Math.min(...playedDates)).toISOString() : null
   const mostRecentMatchAt = playedDates.length > 0 ? new Date(Math.max(...playedDates)).toISOString() : null
 
-  // Get overall stats for both users
-  const [currentStats, targetStats, currentRatings, targetRatings] = await Promise.all([
+  // Ratings are per pod, so compare the two players' combined ratings in the
+  // pod where they've played each other most.
+  const podCounts = new Map<string, number>()
+  for (const info of matchInfoLookup.values()) {
+    if (info.podId) podCounts.set(info.podId, (podCounts.get(info.podId) ?? 0) + 1)
+  }
+  const sharedPodId = [...podCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+
+  const [currentStats, targetStats, podRatings] = await Promise.all([
     getUserOverallStats(client, currentUserId),
     getUserOverallStats(client, targetUserId),
-    client.from('ratings').select('rating').eq('user_id', currentUserId),
-    client.from('ratings').select('rating').eq('user_id', targetUserId),
+    sharedPodId
+      ? client
+          .from('pod_player_ratings')
+          .select('user_id, rating')
+          .eq('collection_id', sharedPodId)
+          .in('user_id', [currentUserId, targetUserId])
+      : Promise.resolve({ data: [] as { user_id: string | null; rating: number | null }[] }),
   ])
 
-  const currentRating = currentRatings.data?.length
-    ? Math.round(currentRatings.data.reduce((sum, r) => sum + r.rating, 0) / currentRatings.data.length)
-    : 1000
-
-  const targetRating = targetRatings.data?.length
-    ? Math.round(targetRatings.data.reduce((sum, r) => sum + r.rating, 0) / targetRatings.data.length)
-    : 1000
+  const podRatingFor = (id: string) =>
+    podRatings.data?.find((r) => r.user_id === id)?.rating ?? RATING_CONFIG.defaultRating
+  const currentRating = podRatingFor(currentUserId)
+  const targetRating = podRatingFor(targetUserId)
 
   return {
     success: true,

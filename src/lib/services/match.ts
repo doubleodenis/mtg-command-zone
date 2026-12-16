@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
-import type { Bracket, Result } from '@/types'
+import type { Result } from '@/types'
 import type {
   MatchCardData,
   ParticipantDisplayInfo,
@@ -16,9 +16,7 @@ import type {
 import type { FormatSlug, ParticipantData } from '@/types/format'
 import type { RatingDelta } from '@/types/rating'
 import { mapDeckSummary, mapProfileSummary } from '@/types/database-mappers'
-import { calculateRating } from '@/lib/rating'
-import { hasConfirmableDeck } from '@/lib/confirmation'
-import { RATING_CONFIG } from '@/types/rating'
+import { getMatchRatingChanges } from '@/lib/supabase/pod-ratings'
 
 // ============================================
 // Helpers
@@ -82,8 +80,6 @@ export async function getMatchById(
       played_at,
       format_id,
       locks_at,
-      is_dirty,
-      ratings_applied_at,
       format:formats!matches_format_id_fkey(name, slug)
     `)
     .eq('id', matchId)
@@ -108,7 +104,7 @@ export type GetRecentMatchCardsOptions = {
   limit?: number
   /** The user whose matches to fetch (used as filter) */
   userId?: string
-  /** The logged-in viewer's ID — used to highlight their slot as "YOU" and suppress claim badges when they're already in a match */
+  /** The logged-in viewer's ID, used to highlight their slot as "YOU" */
   viewerUserId?: string
   collectionId?: string
 }
@@ -131,8 +127,6 @@ export async function getRecentMatchCards(
       played_at,
       format_id,
       locks_at,
-      is_dirty,
-      ratings_applied_at,
       format:formats!matches_format_id_fkey(name, slug)
     `)
     .order('played_at', { ascending: false })
@@ -183,7 +177,7 @@ export async function getRecentMatchCards(
   // Use viewerUserId (if provided) to correctly identify the logged-in user's slot,
   // even when filtering matches by a different user's profile.
   const matchCards = await Promise.all(
-    matches.map((match) => transformMatchToCardData(client, match, viewerUserId ?? userId, collectionId))
+    matches.map((match) => transformMatchToCardData(client, match, viewerUserId ?? userId))
   )
 
   return { success: true, data: matchCards }
@@ -198,157 +192,50 @@ async function transformMatchToCardData(
     id: string;
     played_at: string;
     format_id: string;
+    locks_at?: string | null;
     format: { name: string; slug: string };
   },
   userId?: string,
-  collectionId?: string,
 ): Promise<MatchCardData> {
-  // Fetch participants and rating history in parallel
-  const [participantsResult, ratingHistoryResult] = await Promise.all([
+  // Rating changes come from the pod's replay, keyed by pod player.
+  const [participantsResult, ratingChanges] = await Promise.all([
     client
       .from("match_participants")
       .select(
         `
         id,
         user_id,
+        pod_player_id,
         placeholder_name,
         guest_commander_name,
         is_winner,
         confirmed_at,
+        participant_status,
         team,
         participant_data,
-        claim_status,
         deck:decks!match_participants_deck_id_fkey(*),
         profile:profiles!match_participants_user_id_fkey(*)
       `,
       )
       .eq("match_id", match.id),
-    collectionId
-      ? client
-          .from("rating_history")
-          .select("user_id, delta, rating_before, rating_after")
-          .eq("match_id", match.id)
-          .eq("collection_id", collectionId)
-      : client
-          .from("rating_history")
-          .select("user_id, delta, rating_before, rating_after")
-          .eq("match_id", match.id)
-          .is("collection_id", null),
+    getMatchRatingChanges(client, match.id),
   ]);
 
   const participants = participantsResult.data ?? [];
-  const ratingHistory = ratingHistoryResult.data ?? [];
-
-  // Create lookup map for confirmed rating deltas by user_id (from rating_history)
-  const confirmedRatingDeltaMap = new Map<string, RatingDelta>(
-    ratingHistory.map((rh) => [
-      rh.user_id,
-      {
-        before: rh.rating_before,
-        after: rh.rating_after,
-        delta: rh.delta,
-        isPositive: rh.delta > 0,
-        isPreview: false,
-      },
-    ]),
-  );
-
-  // Calculate rating PREVIEWS for registered participants without confirmed ratings
-  // This shows what their rating change would be if the match is fully confirmed
-  const registeredParticipants = participants.filter(
-    (p) => p.user_id && !confirmedRatingDeltaMap.has(p.user_id)
-  );
-
-  // Fetch current ratings for participants needing previews
-  const ratingPreviewMap = new Map<string, RatingDelta>();
-
-  if (registeredParticipants.length > 0) {
-    // Get current ratings for all registered participants in parallel
-    const allRegisteredUserIds = participants
-      .filter((p) => p.user_id)
-      .map((p) => p.user_id as string);
-
-    const ratingsQuery = client
-      .from("ratings")
-      .select("user_id, rating, matches_played")
-      .eq("format_id", match.format_id)
-      .in("user_id", allRegisteredUserIds);
-
-    const { data: ratingsData } = collectionId
-      ? await ratingsQuery.eq("collection_id", collectionId)
-      : await ratingsQuery.is("collection_id", null);
-
-    // Create a map of user ratings
-    const userRatingsMap = new Map(
-      (ratingsData ?? []).map((r) => [
-        r.user_id,
-        { rating: r.rating, matchesPlayed: r.matches_played },
-      ])
-    );
-
-    // Calculate preview for each participant without confirmed rating
-    for (const p of registeredParticipants) {
-      if (!p.user_id) continue;
-
-      const playerRatingInfo = userRatingsMap.get(p.user_id) ?? {
-        rating: RATING_CONFIG.defaultRating,
-        matchesPlayed: 0,
-      };
-      const playerBracket = (p.deck?.bracket as Bracket) ?? RATING_CONFIG.defaultBracket;
-
-      // Build opponent data
-      const opponents: Array<{ rating: number; bracket: Bracket }> = [];
-      for (const opp of participants) {
-        if (!opp.user_id || opp.user_id === p.user_id) continue;
-        const oppRatingInfo = userRatingsMap.get(opp.user_id) ?? {
-          rating: RATING_CONFIG.defaultRating,
-          matchesPlayed: 0,
-        };
-        const oppBracket = (opp.deck?.bracket as Bracket) ?? RATING_CONFIG.defaultBracket;
-        opponents.push({ rating: oppRatingInfo.rating, bracket: oppBracket });
-      }
-
-      // Only calculate preview if there are opponents
-      if (opponents.length > 0) {
-        const previewResult = calculateRating({
-          playerId: p.user_id,
-          playerRating: playerRatingInfo.rating,
-          playerBracket,
-          playerMatchCount: playerRatingInfo.matchesPlayed,
-          isWinner: p.is_winner,
-          opponents,
-          formatId: match.format_id,
-          collectionId: collectionId ?? null,
-        });
-
-        ratingPreviewMap.set(p.user_id, {
-          before: previewResult.ratingBefore,
-          after: previewResult.ratingAfter,
-          delta: previewResult.delta,
-          isPositive: previewResult.delta > 0,
-          isPreview: true,
-        });
-      }
-    }
-  }
-
-  // Merge confirmed ratings and previews
-  const ratingDeltaMap = new Map<string, RatingDelta>([
-    ...confirmedRatingDeltaMap,
-    ...ratingPreviewMap,
-  ]);
+  const ratingDeltaMap: Map<string, RatingDelta> = ratingChanges.success
+    ? ratingChanges.data
+    : new Map();
 
   const participantInfos: ParticipantDisplayInfo[] = participants.map((p) => {
     const profileSummary = p.profile ? mapProfileSummary(p.profile) : null;
-    // Handle new participant_status field with fallback
-    const pRow = p as typeof p & { participant_status?: string };
-    const participantStatus = (pRow.participant_status ?? (p.confirmed_at ? 'confirmed' : 'pending')) as ParticipantStatus;
-    
+    const participantStatus = (p.participant_status ??
+      (p.confirmed_at ? "confirmed" : "pending")) as ParticipantStatus;
+
     return {
       id: p.id,
       userId: p.user_id,
       name: profileSummary
-        ? (profileSummary.displayName || profileSummary.username)
+        ? profileSummary.displayName || profileSummary.username
         : (p.placeholder_name ?? "Unknown"),
       username: profileSummary?.username ?? null,
       avatarUrl: profileSummary?.avatarUrl ?? null,
@@ -359,30 +246,19 @@ async function transformMatchToCardData(
       guestCommanderName: p.deck ? null : (p.guest_commander_name ?? null),
       team: p.team,
       isWinner: p.is_winner,
-      ratingDelta: p.user_id ? (ratingDeltaMap.get(p.user_id) ?? null) : null,
+      ratingDelta: p.pod_player_id
+        ? (ratingDeltaMap.get(p.pod_player_id) ?? null)
+        : null,
       participantData: validateParticipantData(p.participant_data),
-      claimStatus: p.claim_status,
     };
   });
 
   const userParticipant = userId
-    ? (participantInfos.find((info) => {
-        const participant = participants?.find((p) => p.id === info.id);
-        return participant?.user_id === userId;
-      }) ?? null)
+    ? (participantInfos.find((info) => info.userId === userId) ?? null)
     : null;
 
-  // Handle new lock window fields with fallback for legacy matches
-  const matchRow = match as typeof match & {
-    locks_at?: string;
-    is_dirty?: boolean;
-    ratings_applied_at?: string | null;
-  };
-  const locksAt = matchRow.locks_at ?? match.played_at;
+  const locksAt = match.locks_at ?? match.played_at;
   const isLocked = new Date(locksAt) <= new Date();
-  const ratingsApplied = matchRow.ratings_applied_at != null;
-  const isDirty = matchRow.is_dirty ?? false;
-  const ratingsAppliedAt = matchRow.ratings_applied_at ?? null;
 
   return {
     id: match.id,
@@ -395,9 +271,6 @@ async function transformMatchToCardData(
     isFullyConfirmed: participantInfos.every((p) => p.isConfirmed),
     locksAt,
     isLocked,
-    ratingsApplied,
-    isDirty,
-    ratingsAppliedAt,
     participants: participantInfos,
     userParticipant,
   };
@@ -490,13 +363,9 @@ async function transformToPendingConfirmation(
       winnerNames,
       isFullyConfirmed: false,
       locksAt: match?.played_at ?? new Date().toISOString(),
-      isLocked: true, // Pending confirmations are always for locked matches
-      ratingsApplied: false, // If we have pending confirmation, ratings aren't applied yet
+      isLocked: true,
     },
     createdAt: participation.created_at ?? new Date().toISOString(),
-    // Spec F4: the Unknown Deck placeholder doesn't count as a deck.
-    hasDeckAssigned: hasConfirmableDeck(
-      participation.deck ? { deckName: participation.deck.deck_name } : null
-    ),
+    hasDeckAssigned: participation.deck_id !== null,
   }
 }

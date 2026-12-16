@@ -1,20 +1,106 @@
 import { expect, test } from "@playwright/test";
-import { createDeck, createUser, makeFriends } from "./support/supabase-admin";
-import { logFreeForAllMatch, participantList, participantRow, signIn } from "./support/pages";
+import { createDeck, createPod, createUser } from "./support/supabase-admin";
+import {
+  logFreeForAllMatch,
+  participantList,
+  participantRow,
+  signIn,
+} from "./support/pages";
 
 test.describe("logging and confirming a match", () => {
-  test("logger logs a match with a friend, another player, a guest and a winner; the other player confirms from the bell", async ({
+  test("in a pod that doesn't ask for confirmation, every player counts at once and the pod leaderboard rates everyone, guests included", async ({
     browser,
   }) => {
     const logger = await createUser("logger");
-    const friend = await createUser("friend");
+    const member = await createUser("member");
     const other = await createUser("other");
     await createDeck(logger.id, "Atraxa, Praetors' Voice", "Superfriends");
-    await createDeck(friend.id, "Krenko, Mob Boss", "Goblin Horde");
+    await createDeck(member.id, "Krenko, Mob Boss", "Goblin Horde");
     await createDeck(other.id, "Edgar Markov", "Vampires");
-    await makeFriends(logger, friend);
+    const pod = await createPod(logger, [member, other]);
 
-    // --- Logger logs the match ---
+    const loggerContext = await browser.newContext();
+    const loggerPage = await loggerContext.newPage();
+    await signIn(loggerPage, logger);
+
+    await logFreeForAllMatch(
+      loggerPage,
+      [
+        { user: logger, deck: "Atraxa", self: true },
+        { user: member, deck: "Krenko" },
+        { user: other, deck: "Edgar" },
+        { guest: "Jake", commander: "Edgar Markov" },
+      ],
+      0,
+      { pod: pod.name },
+    );
+
+    await expect(participantList(loggerPage).getByRole("listitem")).toHaveCount(
+      4,
+    );
+    // The guest's commander picked at logging time is saved and shown.
+    await expect(participantRow(loggerPage, "Jake")).toContainText(
+      "Edgar Markov",
+    );
+    await expect(participantRow(loggerPage, logger.username)).toContainText(
+      "Winner",
+    );
+    for (const player of [logger, member, other]) {
+      await expect(participantRow(loggerPage, player.username)).toContainText(
+        "Confirmed",
+      );
+    }
+
+    // The pod leaderboard leads with the combined rating, has a tab per
+    // format, and ranks the guest like everyone else.
+    await loggerPage.goto(`/collections/${pod.id}/leaderboard`);
+    const tabs = loggerPage.getByRole("tablist", {
+      name: "Leaderboard format",
+    });
+    await expect(tabs.getByRole("tab", { name: "Combined" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(tabs.getByRole("tab", { name: "Free For All" })).toBeVisible();
+    await expect(
+      loggerPage.getByText(`@${logger.username} · 1 game`),
+    ).toBeVisible();
+    await expect(
+      loggerPage.getByText(`@${other.username} · 1 game`),
+    ).toBeVisible();
+    await expect(loggerPage.getByText("Guest · 1 game")).toBeVisible();
+
+    await tabs.getByRole("tab", { name: "Free For All" }).click();
+    await expect(
+      tabs.getByRole("tab", { name: "Free For All" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(loggerPage.getByText("Guest · 1 game")).toBeVisible();
+    await loggerContext.close();
+
+    // Nobody was asked to confirm.
+    const otherContext = await browser.newContext();
+    const otherPage = await otherContext.newPage();
+    await signIn(otherPage, other);
+    await otherPage.goto("/notifications");
+    await expect(
+      otherPage.getByText(
+        `${logger.username} logged a match that needs your confirmation`,
+      ),
+    ).toHaveCount(0);
+    await otherContext.close();
+  });
+
+  test("in a pod that asks for confirmation, the other player confirms from the bell", async ({
+    browser,
+  }) => {
+    const logger = await createUser("logger");
+    const other = await createUser("other");
+    await createDeck(logger.id, "Atraxa, Praetors' Voice", "Superfriends");
+    await createDeck(other.id, "Edgar Markov", "Vampires");
+    const pod = await createPod(logger, [other], undefined, {
+      requireConfirmation: true,
+    });
+
     const loggerContext = await browser.newContext();
     const loggerPage = await loggerContext.newPage();
     await signIn(loggerPage, logger);
@@ -23,21 +109,19 @@ test.describe("logging and confirming a match", () => {
       loggerPage,
       [
         { user: logger, deck: "Atraxa", self: true },
-        { user: friend, deck: "Krenko" },
         { user: other, deck: "Edgar" },
-        { guest: "Jake", commander: "Edgar Markov" },
+        { guest: "Jake", commander: "Krenko, Mob Boss" },
       ],
-      0
+      0,
+      { pod: pod.name },
     );
 
-    await expect(participantList(loggerPage).getByRole("listitem")).toHaveCount(4);
-    // The guest's commander picked at logging time is saved and shown.
-    await expect(participantRow(loggerPage, "Jake")).toContainText("Edgar Markov");
-    await expect(participantRow(loggerPage, logger.username)).toContainText("Winner");
-    await expect(participantRow(loggerPage, logger.username)).toContainText("Confirmed");
-    // Today a friend of the logger is confirmed automatically.
-    await expect(participantRow(loggerPage, friend.username)).toContainText("Confirmed");
-    await expect(participantRow(loggerPage, other.username)).not.toContainText("Confirmed");
+    await expect(participantRow(loggerPage, logger.username)).toContainText(
+      "Confirmed",
+    );
+    await expect(participantRow(loggerPage, other.username)).not.toContainText(
+      "Confirmed",
+    );
     await loggerContext.close();
 
     // --- The other player sees the bell, opens the match from it and confirms ---
@@ -46,27 +130,35 @@ test.describe("logging and confirming a match", () => {
     await signIn(otherPage, other);
     await otherPage.goto("/");
 
-    const bell = otherPage.getByRole("button", { name: /^Notifications \(\d+ new\)$/ });
+    const bell = otherPage.getByRole("button", {
+      name: /^Notifications \(\d+ new\)$/,
+    });
     await expect(bell).toBeVisible();
     await bell.click();
     const pending = otherPage.getByText(
-      `${logger.username} logged a match that needs your confirmation`
+      `${logger.username} logged a match that needs your confirmation`,
     );
     await expect(pending).toBeVisible();
     await pending.click();
     await expect(otherPage).toHaveURL(new RegExp(`/match/${matchId}$`));
 
     const otherRow = participantRow(otherPage, other.username);
-    await otherRow.getByRole("button", { name: "Update Deck & Confirm" }).click();
+    await otherRow
+      .getByRole("button", { name: "Update Deck & Confirm" })
+      .click();
     await otherPage.getByRole("button", { name: /Vampires/ }).click();
     await otherPage.getByRole("button", { name: "Confirm & Update" }).click();
-    await expect(otherPage.getByRole("button", { name: "Confirm & Update" })).toHaveCount(0);
+    await expect(
+      otherPage.getByRole("button", { name: "Confirm & Update" }),
+    ).toHaveCount(0);
 
     // Known issue: the page sometimes keeps showing the old state after
     // confirming until it is reloaded, so check what was saved after a reload.
     await otherPage.reload();
     await expect(otherRow).toContainText("Confirmed");
-    await expect(otherRow.getByRole("button", { name: "Update Deck", exact: true })).toBeVisible();
+    await expect(
+      otherRow.getByRole("button", { name: "Update Deck", exact: true }),
+    ).toBeVisible();
     await otherContext.close();
   });
 });
