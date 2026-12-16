@@ -97,6 +97,71 @@ jobs:
       - name: Verify migrations apply cleanly
         run: supabase db reset
 
+  e2e:
+    name: End-to-end Tests
+    runs-on: ubuntu-latest
+    # Only run on PRs, not on push to main
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # The app needs the database, auth (gotrue), the REST API (postgrest)
+      # and the gateway (kong). Everything else stays off to keep the job
+      # fast. Realtime is off too; the tests don't rely on live updates.
+      - name: Start Supabase locally
+        env:
+          SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
+        run: supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      # These are the local stack's built-in development keys, not secrets.
+      - name: Point the app and tests at the local stack
+        run: |
+          eval "$(supabase status -o env)"
+          test -n "$API_URL" && test -n "$ANON_KEY" && test -n "$SERVICE_ROLE_KEY"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "E2E_SUPABASE_URL=$API_URL"
+            echo "E2E_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "E2E_SUPABASE_SERVICE_KEY=$SERVICE_ROLE_KEY"
+            echo "NEXT_PUBLIC_SENTRY_DISABLED=true"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   deploy-migrations:
     name: Deploy Migrations to Production
     runs-on: ubuntu-latest

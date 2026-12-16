@@ -10,6 +10,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
     "ratings:recalculate": "tsx scripts/recalculate-ratings.ts",
     "ratings:recalculate-if-dirty": "tsx scripts/recalculate-ratings.ts --if-dirty"
   },
@@ -49,6 +50,7 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.2.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

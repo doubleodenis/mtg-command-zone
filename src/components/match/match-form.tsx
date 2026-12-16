@@ -634,6 +634,7 @@ export function MatchForm({
             return {
               type: "placeholder" as const,
               placeholderName: p.placeholderName!,
+              commanderName: p.commanderName || null,
               team: p.team || null,
             };
           }

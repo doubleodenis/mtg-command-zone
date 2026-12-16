@@ -7,6 +7,9 @@ import * as Sentry from "@sentry/nextjs";
 Sentry.init({
   dsn: "https://15627a64c651d6fa33835c63e7547ad8@o4511220967079936.ingest.us.sentry.io/4511220974026752",
 
+  // Off for local end-to-end runs so test traffic never reaches the real project.
+  enabled: process.env.NEXT_PUBLIC_SENTRY_DISABLED !== "true",
+
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: 1,
 

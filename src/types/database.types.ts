@@ -387,6 +387,7 @@ export type Database = {
           confirmed_at: string | null
           created_at: string | null
           deck_id: string | null
+          guest_commander_name: string | null
           id: string
           is_winner: boolean
           match_id: string
@@ -402,6 +403,7 @@ export type Database = {
           confirmed_at?: string | null
           created_at?: string | null
           deck_id?: string | null
+          guest_commander_name?: string | null
           id?: string
           is_winner?: boolean
           match_id: string
@@ -417,6 +419,7 @@ export type Database = {
           confirmed_at?: string | null
           created_at?: string | null
           deck_id?: string | null
+          guest_commander_name?: string | null
           id?: string
           is_winner?: boolean
           match_id?: string
@@ -807,6 +810,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      apply_rating_replay: {
+        Args: {
+          p_clear_dirty_match_ids: string[]
+          p_expected_confirmed: number
+          p_history: Json
+          p_ratings: Json
+          p_triggered_by?: string
+        }
+        Returns: number
+      }
+      auto_confirm_collection_members: {
+        Args: { p_collection_id: string; p_match_id: string }
+        Returns: number
+      }
       calculate_bracket_modifier: {
         Args: { p_opponent_avg_bracket: number; p_player_bracket: number }
         Returns: number
@@ -1013,13 +1030,21 @@ export type Database = {
         Args: { p_collection_id: string }
         Returns: boolean
       }
+      mark_collection_matches_dirty: {
+        Args: {
+          p_collection_id: string
+          p_match_id?: string
+          p_user_id?: string
+        }
+        Returns: number
+      }
       mark_match_dirty: { Args: { p_match_id: string }; Returns: boolean }
       mark_notifications_read: {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
       }
       mark_notifications_seen: {
-        Args: { p_recipient_id: string }
+        Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
       }
       mark_ratings_applied: { Args: { p_match_id: string }; Returns: undefined }

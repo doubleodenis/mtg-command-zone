@@ -213,6 +213,8 @@ export default async function MatchDetailsPage({ params }: PageProps) {
                   bracket: p.deck.bracket,
                   colorIdentity: p.deck.colorIdentity,
                 } : null,
+                guestCommanderName: p.guestCommanderName,
+                claimStatus: p.claimStatus,
               }))}
               currentUserId={user?.id ?? null}
               userDecks={userDecks}

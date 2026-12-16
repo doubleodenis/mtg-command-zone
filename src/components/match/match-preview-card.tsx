@@ -97,7 +97,8 @@ interface ParticipantSlotProps {
  * Single participant slot with commander image background
  */
 function ParticipantSlot({ participant, userParticipantId, relationship, showClaimBadge = false }: ParticipantSlotProps) {
-  const commanderName = participant.deck?.commanderName;
+  const commanderName =
+    participant.deck?.commanderName ?? participant.guestCommanderName ?? null;
   const commanderImageUrl = commanderName
     ? buildCommanderImageUrl(commanderName, "art_crop")
     : null;

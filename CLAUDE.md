@@ -1,5 +1,7 @@
 # CommandZone — CLAUDE.md
 
+> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned, and Two-Headed Giant is parked.
+
 > MTG Commander ELO tracker. Competitive stat-tracking and rating system for Magic: The Gathering's Commander format and variants. Inspired by Leetify and Statlocker.
 
 ---
@@ -164,7 +166,7 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 | FFA | 3+ | No | Active |
 | 1v1 | 2 | Yes | Active |
 | Pentagram | 5 | Special (ally/enemy by seat position) | Active |
-| 2-Headed Giant | 4 | Yes (2 teams of 2) | **Upcoming** — not yet built, will be a distinct format from `2v2` below |
+| 2-Headed Giant | 4 | Yes (2 teams of 2) | **Parked** — not built and not planned for now; if it returns it will be a distinct format from `2v2` below |
 | 2v2 | 4 | Yes | Sidelined (`is_active = false`) — kept in the schema, currently hidden from match creation, may return as its own format later |
 | 3v3 | 6 | Yes | Sidelined (`is_active = false`) — same as 2v2 |
 
@@ -174,7 +176,7 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 
 ## Key Domain Concepts
 
-**Placeholder participant** — A guest slot with no account. Can be retroactively claimed by a new user via the `/claim` flow. Owner approves/rejects via notification.
+**Placeholder participant** — A guest slot with no account. Can be retroactively claimed by a new user via the `/claim` search or the match page's Claim This Slot button; both create a pending claim request, and the match creator approves or rejects via notification. The logger can record a guest's commander (`guest_commander_name`).
 
 **Placeholder deck** — `"Unknown Deck"` sentinel. Any linked participant can retroactively update their slot to the real deck. Triggers dirty match recalculation if already confirmed.
 
@@ -201,8 +203,8 @@ A GitHub agent config lives at `.github/agents/frontend-ui.agent.md`. It defines
 Phases 1–10 are complete. Active work:
 - Writing Supabase query helper tests
 - Writing database mapper tests
-- Integration tests for match flow, friend request flow, collection membership flow
-- E2E setup with Playwright (not started)
+- Integration tests for collection membership flow
+- E2E tests with Playwright live in `e2e/` (match logging and confirmation, friend requests, the notification bell, claiming a guest slot); see `e2e/README.md`
 
 **Known issues:**
 - None currently tracked.

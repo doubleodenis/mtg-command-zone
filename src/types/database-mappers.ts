@@ -220,6 +220,7 @@ export function mapMatchParticipantRow(row: MatchParticipantRow): MatchParticipa
     participantStatus: ((row as MatchParticipantRow & { participant_status?: string }).participant_status ?? 'pending') as ParticipantStatus,
     claimedBy: row.claimed_by,
     claimStatus: row.claim_status as ClaimStatus,
+    guestCommanderName: row.guest_commander_name ?? null,
     participantData: row.participant_data as MatchParticipant['participantData'],
     createdAt: row.created_at ?? new Date().toISOString(),
   }

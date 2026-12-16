@@ -524,6 +524,7 @@ export async function createMatch(
         user_id: null,
         deck_id: null,
         placeholder_name: p.placeholderName,
+        guest_commander_name: p.commanderName?.trim() || null,
         confirmed_at: null,
       };
     }

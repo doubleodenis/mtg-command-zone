@@ -1,0 +1,36 @@
+# End-to-end tests
+
+Playwright tests for the core flows: logging a match (registered friend,
+another player, a guest with a commander, a winner), confirming a match from
+the notification bell, sending and accepting a friend request, and claiming a
+guest slot (which waits for the logger's approval).
+
+They run against a **local** Supabase stack only. The helpers in
+`support/supabase-admin.ts` refuse any URL that isn't `127.0.0.1`/`localhost`.
+Each test creates its own users (`e2e_*@example.test`), so the suite can run
+again and again on the same local database.
+
+## Run locally
+
+```bash
+# 1. Local Supabase (Docker). Realtime isn't needed.
+SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io npx supabase start \
+  -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+# 2. Point the app and the tests at it
+eval "$(npx supabase status -o env)"
+export NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY
+export E2E_SUPABASE_ANON_KEY=$ANON_KEY E2E_SUPABASE_SERVICE_KEY=$SERVICE_ROLE_KEY
+export NEXT_PUBLIC_SENTRY_DISABLED=true   # keep test traffic out of Sentry
+
+# 3. Build, install the browser once, run
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+To test a dev server you already started, set `E2E_BASE_URL=http://127.0.0.1:3001`
+and Playwright won't start one itself.
+
+Scryfall is answered by a stub in `support/pages.ts`, so the tests never call
+the real API.
