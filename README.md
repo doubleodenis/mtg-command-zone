@@ -286,7 +286,7 @@ The project uses GitHub Actions for CI. On every pull request to `main`, the fol
 
 #### End-to-end Tests (`ci.yml`)
 - Starts a local Supabase instance, builds the app and runs the Playwright tests in `e2e/` against it with freshly created test users
-- Covers logging a match with a friend, a guest and a winner, confirming a match, sending and accepting a friend request, the notification bell, and claiming a guest slot
+- Covers logging a match with a friend, a guest and a winner, confirming a match, sending and accepting a friend request, the notification bell, logging in a pod, and claiming a guest with their invite link
 - Never touches production: the test helpers refuse any Supabase address that isn't local. See [`e2e/README.md`](e2e/README.md) to run them yourself
 
 ### Continuous Deployment

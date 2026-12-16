@@ -92,6 +92,8 @@ Regression-test list covering the main user-facing features per REQUIREMENTS.md 
 - [x] Viewing another player's profile while logged in shows head-to-head (record as enemies, as teammates, per-format, best commander vs. their decks) — viewed player1 → player2: "As Enemies 50% win rate (1W-1L)", "As Teammates: No matches yet", per-format breakdown (1v1: 1W-1L, 50%), and "Best Commander vs player2: Atraxa, Praetors' Voice, 100%" all rendered correctly
 
 ## 11. Placeholder & Claim
+> **Replaced in December 2026 (migration `033`).** Guests are now pod players and are claimed with one invite link per guest from the pod's members page; the `/matches/claim` search, Claim This Slot and claim approvals below no longer exist. See REQUIREMENTS §3.5 and `e2e/pod-invite.spec.ts`. The notes below are kept as the record of the earlier pass.
+
 **As a new user, I can claim matches logged under my name before I had an account.**
 - [x] I can search `/matches/claim` for matches with my placeholder name — ran the full flow: created a match as player1 with a guest slot named "Jamie Testplayer", signed up a brand-new account, searched "Jamie Testplayer" on `/matches/claim`, and it correctly found "1 claimable slot" with the right match/date/creator info
 - [x] Submitting a claim notifies the match creator, who can approve or reject — clicking "Claim" showed "Claim submitted!" immediately, and player1 (the creator) received a `claim_available` notification with inline Approve/Reject actions

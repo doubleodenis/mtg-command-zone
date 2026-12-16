@@ -8,10 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BracketBadge, RatingDelta } from "@/components/ui";
 import { UpdateDeckModal } from "@/components/match/update-deck-modal";
-import { PostClaimModal } from "@/components/match/post-claim-modal";
-import { requestSlotClaim } from "@/app/actions/match";
 import { PLACEHOLDER_DECK_NAME } from "@/types/deck";
-import type { Bracket, ClaimStatus, DeckSummary, RatingDelta as RatingDeltaType } from "@/types";
+import type { Bracket, DeckSummary, RatingDelta as RatingDeltaType } from "@/types";
 
 function isBracket(value: number): value is Bracket {
   return value === 1 || value === 2 || value === 3 || value === 4;
@@ -34,8 +32,6 @@ type ParticipantInfo = {
   } | null;
   /** Commander the logger picked for a guest slot (guests have no deck) */
   guestCommanderName?: string | null;
-  /** Claim state of a guest slot; 'pending' while the logger reviews a request */
-  claimStatus?: ClaimStatus;
 };
 
 interface ParticipantListProps {
@@ -49,10 +45,9 @@ interface ParticipantListProps {
 }
 
 /**
- * Client component for match participant list with update deck and claim functionality.
- * Shows "Update Deck" button for user's own unconfirmed slots with placeholder decks.
- * Shows "Claim This Slot" on unclaimed guest slots; it sends a claim request
- * that the match logger approves (it no longer attaches the account at once).
+ * Client component for the match participant list with the update deck action.
+ * Shows "Update Deck" on the signed-in user's own slot. Guests are claimed
+ * from their pod's members page (one invite link per pod player), not here.
  */
 export function ParticipantList({
   participants,
@@ -67,20 +62,6 @@ export function ParticipantList({
   const [selectedDeckId, setSelectedDeckId] = React.useState<string | null>(null);
   const [selectedIsConfirmed, setSelectedIsConfirmed] = React.useState<boolean>(false);
   
-  // Claim state
-  const [claimingSlotId, setClaimingSlotId] = React.useState<string | null>(null);
-  const [claimError, setClaimError] = React.useState<string | null>(null);
-  
-  // Post-claim modal state
-  const [showPostClaimModal, setShowPostClaimModal] = React.useState(false);
-  const [claimResult, setClaimResult] = React.useState<{
-    matchCreatorId: string;
-    matchCreatorUsername: string;
-    isAlreadyFriend: boolean;
-    hasPendingFriendRequest: boolean;
-    collections: Array<{ id: string; name: string; isMember: boolean; hasPendingRequest: boolean }>;
-  } | null>(null);
-
   const handleOpenModal = (participantId: string, deckId: string | null, isConfirmed: boolean) => {
     setSelectedParticipantId(participantId);
     setSelectedDeckId(deckId);
@@ -94,48 +75,8 @@ export function ParticipantList({
     router.refresh();
   };
 
-  const handleClaimSlot = async (participantId: string) => {
-    setClaimingSlotId(participantId);
-    setClaimError(null);
-
-    const result = await requestSlotClaim(participantId);
-
-    if (!result.success) {
-      setClaimError(result.error);
-      setClaimingSlotId(null);
-      return;
-    }
-
-    // Show post-claim modal
-    setClaimResult({
-      matchCreatorId: result.data.matchCreatorId,
-      matchCreatorUsername: result.data.matchCreatorUsername,
-      isAlreadyFriend: result.data.isAlreadyFriend,
-      hasPendingFriendRequest: result.data.hasPendingFriendRequest,
-      collections: result.data.collections,
-    });
-    setShowPostClaimModal(true);
-    setClaimingSlotId(null);
-    router.refresh();
-  };
-
-  const handleClosePostClaimModal = () => {
-    setShowPostClaimModal(false);
-    setClaimResult(null);
-  };
-
-  // Check if current user is already a participant
-  const isAlreadyParticipant = currentUserId && participants.some(p => p.userId === currentUserId);
-
   return (
     <>
-      {/* Claim error message */}
-      {claimError && (
-        <div className="mb-4 rounded-md bg-danger-dim border border-danger-ring p-3 text-sm text-danger">
-          {claimError}
-        </div>
-      )}
-
       <div className="space-y-3" role="list" aria-label="Participants">
         {participants.map((participant, index) => {
           const isOwnSlot = currentUserId && participant.userId === currentUserId;
@@ -144,12 +85,7 @@ export function ParticipantList({
             (participant.deck.deckName === PLACEHOLDER_DECK_NAME || 
              !participant.deck.deckName);
           
-          // Can request a claim if: logged in, slot is an unclaimed guest
-          // (userId is null, no request waiting), and user isn't already in the match
-          const isUnclaimedSlot = participant.userId === null;
-          const hasPendingClaim = isUnclaimedSlot && participant.claimStatus === "pending";
-          const canClaim =
-            currentUserId && isUnclaimedSlot && !hasPendingClaim && !isAlreadyParticipant;
+          const isGuestSlot = participant.userId === null;
           const profileHref =
             participant.userId && participant.username
               ? `/player/${encodeURIComponent(participant.username)}`
@@ -160,7 +96,7 @@ export function ParticipantList({
               key={participant.id}
               role="listitem"
               className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 py-3 border-b border-card-border last:border-0 ${
-                isUnclaimedSlot ? "bg-accent-dim/20 -mx-4 px-4 rounded-lg" : ""
+                isGuestSlot ? "bg-accent-dim/20 -mx-4 px-4 rounded-lg" : ""
               }`}
             >
               {/* Profile info */}
@@ -197,9 +133,9 @@ export function ParticipantList({
                     ) : (
                       <p className="font-medium text-text-1 truncate">{participant.name}</p>
                     )}
-                    {isUnclaimedSlot && (
+                    {isGuestSlot && (
                       <Badge variant="outline" className="text-accent border-accent/30 text-xs">
-                        Open Slot
+                        Guest
                       </Badge>
                     )}
                   </div>
@@ -236,24 +172,6 @@ export function ParticipantList({
                   />
                 )}
 
-                {hasPendingClaim && (
-                  <Badge variant="outline" className="text-text-3">
-                    Claim pending
-                  </Badge>
-                )}
-
-                {/* Claim button for unclaimed slots */}
-                {canClaim && (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => handleClaimSlot(participant.id)}
-                    disabled={claimingSlotId === participant.id}
-                  >
-                    {claimingSlotId === participant.id ? "Claiming..." : "Claim This Slot"}
-                  </Button>
-                )}
-
                 {/* Update deck button for user's own slot */}
                 {canUpdateDeck && (
                   <Button
@@ -272,7 +190,7 @@ export function ParticipantList({
                 {participant.isWinner && (
                   <Badge variant="win">Winner</Badge>
                 )}
-                {!isUnclaimedSlot && participant.isConfirmed && (
+                {!isGuestSlot && participant.isConfirmed && (
                   <Badge variant="outline" className="text-text-3">
                     Confirmed
                   </Badge>
@@ -294,19 +212,6 @@ export function ParticipantList({
         ratingsApplied={ratingsApplied}
       />
 
-      {/* Post-Claim Modal */}
-      {claimResult && currentUserId && (
-        <PostClaimModal
-          isOpen={showPostClaimModal}
-          onClose={handleClosePostClaimModal}
-          matchCreatorId={claimResult.matchCreatorId}
-          matchCreatorUsername={claimResult.matchCreatorUsername}
-          isAlreadyFriend={claimResult.isAlreadyFriend}
-          hasPendingFriendRequest={claimResult.hasPendingFriendRequest}
-          collections={claimResult.collections}
-          currentUserId={currentUserId}
-        />
-      )}
     </>
   );
 }

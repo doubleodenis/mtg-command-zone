@@ -32,6 +32,8 @@ export type Collection = {
   matchAddPermission: MatchAddPermission
   /** When true, collection members are auto-confirmed for matches added to this collection */
   autoApproveMembers: boolean
+  /** A user's own pod for matches that belong to no shared pod */
+  isPersonal: boolean
   createdAt: ISODateString
 }
 
@@ -178,4 +180,36 @@ export type CollectionActivity = {
     winRate: number
     gamesPlayed: number
   }
+}
+
+// ============================================
+// Pod players
+// ============================================
+
+/**
+ * Someone who plays in a pod (maps to pod_players). Registered members have
+ * a userId and profile; guests have neither until they claim their invite.
+ */
+export type PodPlayer = {
+  id: UUID
+  collectionId: UUID
+  displayName: string
+  userId: UUID | null
+  defaultCommanderName: string | null
+  claimedAt: ISODateString | null
+  profile: ProfileSummary | null
+}
+
+/**
+ * What an invite link shows before the guest claims it
+ */
+export type PodPlayerInvite = {
+  podPlayerId: UUID
+  displayName: string
+  collectionId: UUID
+  collectionName: string
+  matchCount: number
+  commanderNames: string[]
+  isClaimed: boolean
+  alreadyInPod: boolean
 }

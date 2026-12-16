@@ -4,7 +4,7 @@ import { getMatchById } from '@/lib/services'
 import { getActiveDecks } from '@/lib/supabase'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { MatchPreviewCard, InviteLinkButton, MatchDebugPanel } from '@/components/match'
+import { MatchPreviewCard, MatchDebugPanel } from '@/components/match'
 import { AddToCollectionButton } from '@/components/match/add-to-collection-button'
 import { ParticipantList } from '@/components/match/participant-list'
 import type { MatchCardData, DeckSummary } from '@/types'
@@ -77,8 +77,6 @@ export default async function MatchDetailsPage({ params }: PageProps) {
   const matchCreatorUsername = creatorData?.username ?? 'Unknown'
   
   // Determine if user is creator and if there are placeholder slots
-  const isCreator = user && matchCreatorResult.data?.created_by === user.id
-  const hasPlaceholderSlots = match.participants.some(p => p.userId === null)
     
   const avgBracket = getAverageBracket(match)
   
@@ -106,12 +104,6 @@ export default async function MatchDetailsPage({ params }: PageProps) {
             </div>
             <div className="flex items-center gap-2">
               {user && <AddToCollectionButton matchId={matchId} />}
-              {isCreator && (
-                <InviteLinkButton 
-                  matchId={matchId} 
-                  hasPlaceholderSlots={hasPlaceholderSlots} 
-                />
-              )}
               {match.isDirty && (
                 <Badge 
                   variant="accent" 
@@ -214,7 +206,6 @@ export default async function MatchDetailsPage({ params }: PageProps) {
                   colorIdentity: p.deck.colorIdentity,
                 } : null,
                 guestCommanderName: p.guestCommanderName,
-                claimStatus: p.claimStatus,
               }))}
               currentUserId={user?.id ?? null}
               userDecks={userDecks}

@@ -185,6 +185,8 @@ export type ParticipantInput = RegisteredParticipantInput | PlaceholderParticipa
  */
 export type CreateMatchPayload = {
   formatId: UUID
+  /** The pod the match is logged in */
+  podId: UUID
   playedAt?: ISODateString
   notes?: string | null
   matchData: MatchData
@@ -198,21 +200,6 @@ export type CreateMatchPayload = {
 export type ConfirmMatchPayload = {
   matchId: UUID
   participantId: UUID
-}
-
-/**
- * Payload for claiming a placeholder slot
- */
-export type ClaimParticipantPayload = {
-  participantId: UUID
-}
-
-/**
- * Payload for responding to a claim request (match creator only)
- */
-export type ClaimResponsePayload = {
-  participantId: UUID
-  status: 'approved' | 'rejected'
 }
 
 /**
@@ -261,86 +248,3 @@ export type PendingConfirmation = {
   hasDeckAssigned: boolean
 }
 
-/**
- * Pending claim request for match creator
- */
-export type PendingClaimRequest = {
-  matchId: UUID
-  participantId: UUID
-  claimant: ProfileSummary
-  placeholderName: string
-  match: MatchSummary
-  createdAt: ISODateString
-}
-
-/**
- * Claimable match slot (for claim search page)
- */
-export type ClaimableMatchSlot = {
-  participantId: UUID
-  matchId: UUID
-  placeholderName: string
-  match: {
-    id: UUID
-    playedAt: ISODateString
-    formatSlug: FormatSlug
-    formatName: string
-    creatorUsername: string
-    creatorDisplayName: string | null
-    otherParticipants: string[] // Names of other players in the match
-  }
-}
-
-// ============================================
-// Match Invite Token Types
-// ============================================
-
-/**
- * Match invite token record (maps to match_invite_tokens table)
- */
-export type MatchInviteToken = {
-  id: UUID
-  matchId: UUID
-  participantId: UUID | null // Optional: link to specific placeholder
-  token: string
-  createdBy: UUID
-  createdAt: ISODateString
-  expiresAt: ISODateString
-  usedAt: ISODateString | null
-  usedBy: UUID | null
-}
-
-/**
- * Invite token with match details for display
- */
-export type MatchInviteTokenWithDetails = MatchInviteToken & {
-  match: MatchSummary
-  placeholderSlots: Array<{
-    participantId: UUID
-    placeholderName: string
-    claimStatus: ClaimStatus
-  }>
-}
-
-/**
- * Payload for creating an invite token
- */
-export type CreateInviteTokenPayload = {
-  matchId: UUID
-  participantId?: UUID // Optional: link to specific participant
-}
-
-/**
- * Result of validating an invite token
- */
-export type ValidateInviteTokenResult = {
-  isValid: boolean
-  isExpired: boolean
-  isUsed: boolean
-  match: MatchSummary | null
-  placeholderSlots: Array<{
-    participantId: UUID
-    placeholderName: string
-    claimStatus: ClaimStatus
-  }>
-}

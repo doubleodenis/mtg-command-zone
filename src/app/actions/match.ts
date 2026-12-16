@@ -4,10 +4,6 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import {
   updateParticipantDeck,
-  claimPlaceholderSlot,
-  approveSlotClaim,
-  rejectSlotClaim,
-  searchClaimableMatches,
   createMatch,
 } from "@/lib/supabase/matches";
 import {
@@ -18,6 +14,7 @@ import {
   getCollectionById,
   isCollectionMember,
 } from "@/lib/supabase/collections";
+import { getOrCreatePersonalPod } from "@/lib/supabase/pod-players";
 import { getFriendshipStatus } from "@/lib/supabase/profiles";
 import {
   DECK_REQUIRED_MESSAGE,
@@ -28,8 +25,6 @@ import {
 import { checkRateLimit } from "@/lib/rate-limit";
 import type {
   Result,
-  ClaimableMatchSlot,
-  ClaimStatus,
   CreateMatchPayload,
   MatchData,
   ParticipantInput,
@@ -42,15 +37,20 @@ import type {
  * Log a new match with participants.
  *
  * This action:
- * 1. Creates the match and participant records
- * 2. Adds the match to any selected collections
- * 3. Auto-confirms and rates the reporter, plus any other real participant
+ * 1. Resolves the pod the match is logged in ('personal' means the
+ *    reporter's personal pod, created on first use)
+ * 2. Creates the match and participant records in that pod. The database
+ *    links every seat to a pod player: registered players by account,
+ *    guests by name (same name in the same pod = the same guest).
+ * 3. Adds the match to the pod's match list (pending when the pod needs
+ *    owner approval)
+ * 4. Auto-confirms and rates the reporter, plus any other real participant
  *    who is already an accepted friend of the reporter (see
  *    shouldAutoConfirmParticipant / REQUIREMENTS.md §3.2). Everyone else
  *    stays pending -- they confirm themselves later (confirmMatch), or the
  *    match resolves automatically when they become friends with the
  *    reporter (see acceptFriendRequest's pending-match sweep).
- * 4. Returns the reporter's actual rating delta.
+ * 5. Returns the reporter's actual rating delta.
  *
  * Winner cannot be changed after match creation.
  * Deck updates are allowed but will trigger dirty-match recalculation if
@@ -63,7 +63,8 @@ export async function logMatch(payload: {
   matchData: MatchData;
   participants: ParticipantInput[];
   winnerIndices: number[];
-  collectionIds?: string[];
+  /** The pod the match is logged in, or 'personal' */
+  podId: string;
 }): Promise<Result<{ matchId: string; delta: number }>> {
   const supabase = await createClient();
 
@@ -82,58 +83,58 @@ export async function logMatch(payload: {
     };
   }
 
-  const matchResult = await createMatch(
-    supabase,
-    user.id,
-    payload as CreateMatchPayload,
-  );
+  // Resolve the pod and check the reporter may log matches in it.
+  let podId = payload.podId;
+  let approvalStatus: ApprovalStatus = "approved";
+  if (!podId || podId === "personal") {
+    const personal = await getOrCreatePersonalPod(supabase);
+    if (!personal.success) {
+      return { success: false, error: personal.error };
+    }
+    podId = personal.data;
+  } else {
+    const collectionResult = await getCollectionById(supabase, podId);
+    const memberCheck = await isCollectionMember(supabase, podId, user.id);
+    if (!collectionResult.success || !memberCheck.success || !memberCheck.data) {
+      return { success: false, error: "You can only log matches in pods you belong to." };
+    }
+    const pod = collectionResult.data;
+    const isOwner = pod.ownerId === user.id;
+    if (pod.matchAddPermission === "owner_only" && !isOwner) {
+      return {
+        success: false,
+        error: `Only the owner of ${pod.name} can log matches there.`,
+      };
+    }
+    if (!isOwner && pod.matchAddPermission === "any_member_approval_required") {
+      approvalStatus = "pending";
+    }
+  }
+
+  const matchResult = await createMatch(supabase, user.id, {
+    ...payload,
+    podId,
+  } as CreateMatchPayload);
   if (!matchResult.success) {
     return { success: false, error: matchResult.error };
   }
 
   const match = matchResult.data;
 
-  // Add match to selected collections BEFORE applying ratings, so
-  // applyParticipantRating (which reads getMatchCollections) sees them.
-  if (payload.collectionIds && payload.collectionIds.length > 0) {
-    for (const collectionId of payload.collectionIds) {
-      const memberCheck = await isCollectionMember(
-        supabase,
-        collectionId,
-        user.id,
-      );
-      if (!memberCheck.success || !memberCheck.data) {
-        continue;
-      }
-
-      const collectionResult = await getCollectionById(supabase, collectionId);
-      if (!collectionResult.success) {
-        continue;
-      }
-
-      const collection = collectionResult.data;
-      const isOwner = collection.ownerId === user.id;
-      const permission = collection.matchAddPermission;
-
-      if (permission === "owner_only" && !isOwner) {
-        continue;
-      }
-
-      let approvalStatus: ApprovalStatus = "approved";
-      if (!isOwner && permission === "any_member_approval_required") {
-        approvalStatus = "pending";
-      }
-
-      await addMatchToCollection(
-        supabase,
-        collectionId,
-        match.id,
-        user.id,
-        approvalStatus,
-      );
-      revalidatePath(`/collections/${collectionId}`);
-    }
+  // Add the match to its pod BEFORE applying ratings, so
+  // applyParticipantRating (which reads getMatchCollections) sees it.
+  const addResult = await addMatchToCollection(
+    supabase,
+    podId,
+    match.id,
+    user.id,
+    approvalStatus,
+  );
+  if (!addResult.success) {
+    await supabase.from("matches").delete().eq("id", match.id);
+    return { success: false, error: `Failed to add the match to its pod: ${addResult.error}` };
   }
+  revalidatePath(`/collections/${podId}`);
 
   // Get all real participants (not placeholders)
   const { data: participants, error: participantsError } = await supabase
@@ -479,435 +480,6 @@ export async function editMatch(
   return { success: true, data: null };
 }
 
-// ============================================
-// Claim System Actions
-// ============================================
-
-/**
- * Search for matches with claimable placeholder slots
- */
-export async function searchForClaimableMatches(
-  searchName: string,
-): Promise<Result<ClaimableMatchSlot[]>> {
-  if (!searchName || searchName.trim().length < 2) {
-    return {
-      success: false,
-      error: "Search name must be at least 2 characters",
-    };
-  }
-
-  const supabase = await createClient();
-
-  // Verify user is authenticated
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { success: false, error: "Not authenticated" };
-  }
-
-  return searchClaimableMatches(supabase, searchName.trim());
-}
-
-/**
- * Submit a claim request for a placeholder slot
- */
-export async function submitClaimRequest(
-  participantId: string,
-): Promise<Result<null>> {
-  const supabase = await createClient();
-
-  // Get current user
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { success: false, error: "Not authenticated" };
-  }
-
-  // Verify the slot is claimable
-  const { data: participant, error: fetchError } = await supabase
-    .from("match_participants")
-    .select("id, match_id, user_id, claim_status, claimed_by")
-    .eq("id", participantId)
-    .single();
-
-  if (fetchError || !participant) {
-    return { success: false, error: "Participant slot not found" };
-  }
-
-  if (participant.user_id !== null) {
-    return { success: false, error: "This slot is already claimed by a user" };
-  }
-
-  if (participant.claim_status === "pending") {
-    return { success: false, error: "This slot already has a pending claim" };
-  }
-
-  // Check if user is already a participant in this match
-  const { data: existingParticipation } = await supabase
-    .from("match_participants")
-    .select("id")
-    .eq("match_id", participant.match_id)
-    .eq("user_id", user.id)
-    .single();
-
-  if (existingParticipation) {
-    return {
-      success: false,
-      error: "You are already a participant in this match",
-    };
-  }
-
-  // Submit the claim
-  const result = await claimPlaceholderSlot(supabase, participantId, user.id);
-
-  if (!result.success) {
-    return { success: false, error: result.error };
-  }
-
-  // Revalidate pages
-  revalidatePath(`/match/${participant.match_id}`);
-  revalidatePath("/matches/claim");
-
-  return { success: true, data: null };
-}
-
-/**
- * Request a guest (placeholder) slot from the match page.
- *
- * The claim goes in as pending, exactly like the Claim Matches search path:
- * the match logger gets a notification and approves or rejects it
- * (approveClaimRequest / rejectClaimRequest). Migration 032 enforces this in
- * the database too, so no one can write themselves into a slot directly.
- *
- * Returns the logger and the match's pods for the post-claim modal, which
- * offers a friend request and pod join requests while the claim waits.
- */
-export async function requestSlotClaim(participantId: string): Promise<
-  Result<{
-    matchId: string;
-    matchCreatorId: string;
-    matchCreatorUsername: string;
-    isAlreadyFriend: boolean;
-    hasPendingFriendRequest: boolean;
-    collections: Array<{
-      id: string;
-      name: string;
-      isMember: boolean;
-      hasPendingRequest: boolean;
-    }>;
-  }>
-> {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { success: false, error: "Not authenticated" };
-  }
-
-  const { data: participant, error: fetchError } = await supabase
-    .from("match_participants")
-    .select(
-      `
-      id,
-      match_id,
-      match:matches!inner (
-        id,
-        created_by,
-        creator:profiles!matches_created_by_fkey (
-          id,
-          username
-        )
-      )
-    `,
-    )
-    .eq("id", participantId)
-    .single();
-
-  if (fetchError || !participant) {
-    return { success: false, error: "Participant slot not found" };
-  }
-
-  // Same checks and write as the search path: slot must be an unclaimed
-  // guest, and the requester must not already be in the match.
-  const requestResult = await submitClaimRequest(participantId);
-  if (!requestResult.success) {
-    return { success: false, error: requestResult.error };
-  }
-
-  const match = participant.match as {
-    id: string;
-    created_by: string;
-    creator: { id: string; username: string };
-  };
-
-  // Friendship with the logger decides what the post-claim modal offers.
-  let isAlreadyFriend = false;
-  let hasPendingFriendRequest = false;
-
-  if (match.creator.id !== user.id) {
-    const friendshipResult = await getFriendshipStatus(
-      supabase,
-      user.id,
-      match.creator.id,
-    );
-    if (friendshipResult.success && friendshipResult.data) {
-      isAlreadyFriend = friendshipResult.data.status === "accepted";
-      hasPendingFriendRequest = friendshipResult.data.status === "pending";
-    }
-  } else {
-    isAlreadyFriend = true;
-  }
-
-  // Get collections this match belongs to
-  const { data: collectionLinks } = await supabase
-    .from("collection_matches")
-    .select(
-      `
-      collection:collections!collection_matches_collection_id_fkey (
-        id,
-        name
-      )
-    `,
-    )
-    .eq("match_id", participant.match_id)
-    .eq("approval_status", "approved");
-
-  // Build collections array with membership status
-  const collectionsWithStatus: Array<{
-    id: string;
-    name: string;
-    isMember: boolean;
-    hasPendingRequest: boolean;
-  }> = [];
-
-  for (const link of collectionLinks ?? []) {
-    if (!link.collection) continue;
-    const coll = link.collection as { id: string; name: string };
-
-    // Check if already a member
-    const memberResult = await isCollectionMember(supabase, coll.id, user.id);
-    const isMember = memberResult.success && memberResult.data;
-
-    // Check for pending join request (notification-based)
-    let hasPendingRequest = false;
-    if (!isMember) {
-      const { data: existingRequest } = await supabase
-        .from("notifications")
-        .select("id")
-        .eq("type", "collection_join_request")
-        .eq("entity_id", coll.id)
-        .eq("triggered_by", user.id)
-        .is("dismissed_at", null)
-        .maybeSingle();
-
-      hasPendingRequest = !!existingRequest;
-    }
-
-    collectionsWithStatus.push({
-      id: coll.id,
-      name: coll.name,
-      isMember,
-      hasPendingRequest,
-    });
-  }
-
-  // Revalidate pages
-  revalidatePath(`/match/${participant.match_id}`);
-  revalidatePath("/matches/claim");
-  revalidatePath("/matches");
-
-  return {
-    success: true,
-    data: {
-      matchId: match.id,
-      matchCreatorId: match.creator.id,
-      matchCreatorUsername: match.creator.username,
-      isAlreadyFriend,
-      hasPendingFriendRequest,
-      collections: collectionsWithStatus,
-    },
-  };
-}
-
-/**
- * Approve a claim request (match creator only)
- */
-export async function approveClaimRequest(
-  participantId: string,
-): Promise<Result<null>> {
-  const supabase = await createClient();
-
-  // Get current user
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { success: false, error: "Not authenticated" };
-  }
-
-  // Get the participant and verify match creator
-  const { data: participant, error: fetchError } = await supabase
-    .from("match_participants")
-    .select(
-      `
-      id,
-      match_id,
-      claim_status,
-      claimed_by,
-      deck:decks!match_participants_deck_id_fkey (
-        deck_name
-      ),
-      match:matches!inner (
-        created_by
-      )
-    `,
-    )
-    .eq("id", participantId)
-    .single();
-
-  if (fetchError || !participant) {
-    return { success: false, error: "Participant slot not found" };
-  }
-
-  const match = participant.match as { created_by: string };
-  if (match.created_by !== user.id) {
-    return {
-      success: false,
-      error: "Only the match creator can approve claims",
-    };
-  }
-
-  if (participant.claim_status !== "pending" || !participant.claimed_by) {
-    return { success: false, error: "No pending claim to approve" };
-  }
-
-  // Approve the claim
-  const result = await approveSlotClaim(supabase, participantId);
-
-  if (!result.success) {
-    return { success: false, error: result.error };
-  }
-
-  const friendshipResult = await getFriendshipStatus(
-    supabase,
-    participant.claimed_by!,
-    match.created_by,
-  );
-  const friendshipStatus =
-    friendshipResult.success && friendshipResult.data
-      ? friendshipResult.data.status
-      : null;
-
-  const shouldConfirm = shouldAutoConfirmParticipant({
-    reporterId: match.created_by,
-    participantUserId: participant.claimed_by!,
-    friendshipStatus,
-    // A claimed slot usually holds no deck or the Unknown Deck placeholder,
-    // so it stays pending until the claimant picks a deck (spec F4).
-    deck: participant.deck ? { deckName: participant.deck.deck_name } : null,
-  });
-
-  if (shouldConfirm) {
-    const { data: confirmedRows, error: confirmError } = await supabase
-      .from("match_participants")
-      .update({
-        participant_status: "confirmed" as ParticipantStatus,
-        confirmed_at: new Date().toISOString(),
-      })
-      .eq("id", participantId)
-      .select("id");
-
-    if (confirmError || !confirmedRows || confirmedRows.length === 0) {
-      // No confirmation happened, so no rating may be applied; the slot
-      // stays pending and the claimant confirms themselves later.
-      console.error(
-        `[RATING] approveClaimRequest: FAILED to confirm participant ${participantId} - ${confirmError?.message ?? "update matched 0 rows"}`,
-      );
-    } else {
-      const applyResult = await applyParticipantRating(supabase, participantId);
-      if (!applyResult.success) {
-        console.error(
-          `[RATING] approveClaimRequest: FAILED to apply rating for participant ${participantId} - ${applyResult.error}`,
-        );
-      }
-    }
-  }
-  // else: stays pending -- the claimant confirms themselves via confirmMatch()
-
-  // Revalidate pages
-  revalidatePath(`/match/${participant.match_id}`);
-  revalidatePath("/dashboard");
-  revalidatePath("/notifications");
-
-  return { success: true, data: null };
-}
-
-/**
- * Reject a claim request (match creator only)
- */
-export async function rejectClaimRequest(
-  participantId: string,
-): Promise<Result<null>> {
-  const supabase = await createClient();
-
-  // Get current user
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return { success: false, error: "Not authenticated" };
-  }
-
-  // Get the participant and verify match creator
-  const { data: participant, error: fetchError } = await supabase
-    .from("match_participants")
-    .select(
-      `
-      id,
-      match_id,
-      claim_status,
-      match:matches!inner (
-        created_by
-      )
-    `,
-    )
-    .eq("id", participantId)
-    .single();
-
-  if (fetchError || !participant) {
-    return { success: false, error: "Participant slot not found" };
-  }
-
-  const match = participant.match as { created_by: string };
-  if (match.created_by !== user.id) {
-    return {
-      success: false,
-      error: "Only the match creator can reject claims",
-    };
-  }
-
-  if (participant.claim_status !== "pending") {
-    return { success: false, error: "No pending claim to reject" };
-  }
-
-  // Reject the claim (resets to 'none' for re-claiming)
-  const result = await rejectSlotClaim(supabase, participantId);
-
-  if (!result.success) {
-    return { success: false, error: result.error };
-  }
-
-  // Revalidate pages
-  revalidatePath(`/match/${participant.match_id}`);
-  revalidatePath("/notifications");
-
-  return { success: true, data: null };
-}
-
 /**
  * Update a participant's deck.
  *
@@ -1027,275 +599,4 @@ export async function updateMatchParticipantDeck(
 
   console.log(`[RATING] updateMatchParticipantDeck: COMPLETE for match ${participant.match_id}`);
   return { success: true, data: null };
-}
-
-// ============================================
-// Invite Token Actions
-// ============================================
-
-/**
- * Generate a token string (12 chars, URL-safe, no ambiguous characters)
- */
-function generateToken(length: number = 12): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
-  let result = ''
-  for (let i = 0; i < length; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return result
-}
-
-/**
- * Create an invite token for a match.
- * Only the match creator can generate invite tokens.
- */
-export async function createMatchInviteToken(
-  matchId: string
-): Promise<Result<{ token: string; inviteUrl: string }>> {
-  const supabase = await createClient()
-
-  // Get current user
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return { success: false, error: 'Not authenticated' }
-  }
-
-  // Verify user is the match creator
-  const { data: match, error: matchError } = await supabase
-    .from('matches')
-    .select('id, created_by')
-    .eq('id', matchId)
-    .single()
-
-  if (matchError || !match) {
-    return { success: false, error: 'Match not found' }
-  }
-
-  if (match.created_by !== user.id) {
-    return { success: false, error: 'Only the match creator can generate invite links' }
-  }
-
-  // Check if there are any unclaimed placeholder slots
-  const { data: placeholderSlots } = await supabase
-    .from('match_participants')
-    .select('id')
-    .eq('match_id', matchId)
-    .is('user_id', null)
-    .eq('claim_status', 'none')
-
-  if (!placeholderSlots || placeholderSlots.length === 0) {
-    return { success: false, error: 'No unclaimed placeholder slots in this match' }
-  }
-
-  // Generate a unique token
-  let token = generateToken()
-  let attempts = 0
-  const maxAttempts = 5
-
-  // Check for collisions (extremely rare but possible)
-  while (attempts < maxAttempts) {
-    const { data: existing } = await supabase
-      .from('match_invite_tokens')
-      .select('id')
-      .eq('token', token)
-      .single()
-
-    if (!existing) break
-    token = generateToken()
-    attempts++
-  }
-
-  if (attempts >= maxAttempts) {
-    return { success: false, error: 'Failed to generate unique token. Please try again.' }
-  }
-
-  // Create the token record
-  const expiresAt = new Date()
-  expiresAt.setDate(expiresAt.getDate() + 30) // 30 days expiry
-
-  const { error: insertError } = await supabase
-    .from('match_invite_tokens')
-    .insert({
-      match_id: matchId,
-      token,
-      created_by: user.id,
-      expires_at: expiresAt.toISOString(),
-    })
-
-  if (insertError) {
-    console.error('Failed to create invite token:', insertError)
-    return { success: false, error: `Failed to create invite token: ${insertError.message}` }
-  }
-
-  return {
-    success: true,
-    data: {
-      token,
-      inviteUrl: `/claim/${token}`,
-    },
-  }
-}
-
-/**
- * Get match details by invite token.
- * Used to display the claim page when a guest clicks an invite link.
- */
-export async function getMatchByInviteToken(
-  token: string
-): Promise<Result<{
-  match: {
-    id: string
-    formatName: string
-    formatSlug: string
-    playedAt: string
-    creatorUsername: string
-    participantCount: number
-  }
-  placeholderSlots: Array<{
-    participantId: string
-    placeholderName: string
-    claimStatus: ClaimStatus
-    hasPendingClaim: boolean
-  }>
-  isExpired: boolean
-  isUsed: boolean
-}>> {
-  const supabase = await createClient()
-
-  // Get the token record
-  const { data: tokenRecord, error: tokenError } = await supabase
-    .from('match_invite_tokens')
-    .select(`
-      id,
-      match_id,
-      expires_at,
-      used_at,
-      used_by
-    `)
-    .eq('token', token)
-    .single()
-
-  if (tokenError || !tokenRecord) {
-    return { success: false, error: 'Invalid invite token' }
-  }
-
-  const isExpired = new Date(tokenRecord.expires_at) < new Date()
-  const isUsed = tokenRecord.used_at !== null
-
-  // Get match details
-  const { data: match, error: matchError } = await supabase
-    .from('matches')
-    .select(`
-      id,
-      played_at,
-      format:formats!inner (
-        name,
-        slug
-      ),
-      creator:profiles!inner (
-        username
-      )
-    `)
-    .eq('id', tokenRecord.match_id)
-    .single()
-
-  if (matchError || !match) {
-    return { success: false, error: 'Match not found' }
-  }
-
-  // Get placeholder slots
-  const { data: participants } = await supabase
-    .from('match_participants')
-    .select(`
-      id,
-      placeholder_name,
-      user_id,
-      claim_status,
-      claimed_by
-    `)
-    .eq('match_id', tokenRecord.match_id)
-
-  // Get count of all participants
-  const participantCount = participants?.length ?? 0
-
-  // Filter to just placeholder slots
-  const placeholderSlots = (participants ?? [])
-    .filter(p => p.user_id === null)
-    .map(p => ({
-      participantId: p.id,
-      placeholderName: p.placeholder_name ?? 'Unknown',
-      claimStatus: p.claim_status as ClaimStatus,
-      hasPendingClaim: p.claim_status === 'pending' && p.claimed_by !== null,
-    }))
-
-  return {
-    success: true,
-    data: {
-      match: {
-        id: match.id,
-        formatName: (match.format as { name: string }).name,
-        formatSlug: (match.format as { slug: string }).slug,
-        playedAt: match.played_at,
-        creatorUsername: (match.creator as { username: string }).username,
-        participantCount,
-      },
-      placeholderSlots,
-      isExpired,
-      isUsed,
-    },
-  }
-}
-
-/**
- * Check if a match has any existing invite tokens.
- * Returns the most recent active token if one exists.
- */
-export async function getExistingInviteToken(
-  matchId: string
-): Promise<Result<{ token: string; inviteUrl: string } | null>> {
-  const supabase = await createClient()
-
-  // Get current user
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return { success: false, error: 'Not authenticated' }
-  }
-
-  // Verify user is the match creator
-  const { data: match, error: matchError } = await supabase
-    .from('matches')
-    .select('id, created_by')
-    .eq('id', matchId)
-    .single()
-
-  if (matchError || !match) {
-    return { success: false, error: 'Match not found' }
-  }
-
-  if (match.created_by !== user.id) {
-    return { success: false, error: 'Only the match creator can view invite links' }
-  }
-
-  // Get the most recent non-expired token
-  const { data: tokenRecord } = await supabase
-    .from('match_invite_tokens')
-    .select('token, expires_at')
-    .eq('match_id', matchId)
-    .is('used_at', null)
-    .gt('expires_at', new Date().toISOString())
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .single()
-
-  if (!tokenRecord) {
-    return { success: true, data: null }
-  }
-
-  return {
-    success: true,
-    data: {
-      token: tokenRecord.token,
-      inviteUrl: `/claim/${tokenRecord.token}`,
-    },
-  }
 }

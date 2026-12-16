@@ -54,7 +54,7 @@ src/
 │   ├── leaderboards/       # Global leaderboards
 │   ├── player/             # Public player profile
 │   ├── login/              # Auth page
-│   ├── claim/              # Placeholder claim flow
+│   ├── join/               # Claim a guest pod player by invite link
 │   └── _design-system/     # Internal design system reference
 ├── components/
 │   ├── ui/                 # Primitive components (Button, Card, Badge, etc.)
@@ -176,7 +176,9 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 
 ## Key Domain Concepts
 
-**Placeholder participant** — A guest slot with no account. Can be retroactively claimed by a new user via the `/claim` search or the match page's Claim This Slot button; both create a pending claim request, and the match creator approves or rejects via notification. The logger can record a guest's commander (`guest_commander_name`).
+**Pod player** — Everyone who plays in a pod (`pod_players`): members with an account, and guests with only a name and a usual commander. Every match belongs to one pod (`matches.pod_id`); a user with no pod logs into a personal pod (`collections.is_personal`). Logging starts by picking the pod, then tapping its players; typing a new name adds a guest. Any member can copy a guest's invite link (`/join/<token>`) from the pod's members page. Opening it signed in calls `claim_pod_player()`, which moves every match the guest played onto that account, makes decks from the guest's commanders and adds them to the pod. The old claim requests (`/claim`, Claim This Slot, approvals) were removed in migration `033`.
+
+**Placeholder participant** — A guest slot in a match (`placeholder_name`, `guest_commander_name`), linked to its pod player by `match_participants.pod_player_id`.
 
 **Placeholder deck** — `"Unknown Deck"` sentinel. Any linked participant can retroactively update their slot to the real deck. Triggers dirty match recalculation if already confirmed.
 
@@ -204,7 +206,7 @@ Phases 1–10 are complete. Active work:
 - Writing Supabase query helper tests
 - Writing database mapper tests
 - Integration tests for collection membership flow
-- E2E tests with Playwright live in `e2e/` (match logging and confirmation, friend requests, the notification bell, claiming a guest slot); see `e2e/README.md`
+- E2E tests with Playwright live in `e2e/` (match logging and confirmation, friend requests, the notification bell, logging in a pod and claiming a guest by invite link); see `e2e/README.md`
 
 **Known issues:**
 - None currently tracked.

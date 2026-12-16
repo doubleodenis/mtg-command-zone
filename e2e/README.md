@@ -2,8 +2,10 @@
 
 Playwright tests for the core flows: logging a match (registered friend,
 another player, a guest with a commander, a winner), confirming a match from
-the notification bell, sending and accepting a friend request, and claiming a
-guest slot (which waits for the logger's approval).
+the notification bell, sending and accepting a friend request, and logging in a
+pod: a guest typed once is offered again next time with their commander, and
+the guest's invite link from the members page moves every match they played
+onto the account that opens it.
 
 They run against a **local** Supabase stack only. The helpers in
 `support/supabase-admin.ts` refuse any URL that isn't `127.0.0.1`/`localhost`.

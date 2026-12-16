@@ -90,9 +90,6 @@ export {
   createMatch,
   confirmMatchParticipation,
   disputeMatchParticipation,
-  claimPlaceholderSlot,
-  approveSlotClaim,
-  rejectSlotClaim,
   deleteMatch,
   updateParticipantDeck,
 } from './matches'

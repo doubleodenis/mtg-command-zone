@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { PageHeader, Section } from "@/components/layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -54,63 +53,23 @@ export default function FaqPage() {
         </Card>
       </Section>
 
-      <Section title="CLAIMS">
+      <Section title="GUEST PLAYERS">
         <Card>
           <CardHeader>
-            <CardTitle>How do I claim a match if I was added as a placeholder?</CardTitle>
+            <CardTitle>How do I get the games I played as a guest?</CardTitle>
             <CardDescription>
-              Claims convert a guest slot to your account after creator approval. Three ways to claim:
+              Every pod keeps a list of its players. A guest is a pod player without an account yet.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-sm text-text-2">
-            <div className="space-y-3">
-              <div>
-                <p className="font-medium text-text-1">1. Via Registration Link (Fastest)</p>
-                <p className="text-sm text-text-2 mb-2">The match creator can generate and share an invite token.</p>
-                <ol className="list-decimal pl-5 space-y-1">
-                  <li>Click the invite link (format: <span className="font-data">/claim/token123</span>).</li>
-                  <li>Select your placeholder name from the list of guest slots.</li>
-                  <li>Submit the claim. The creator will be notified to approve.</li>
-                </ol>
-              </div>
-
-              <div className="border-t border-card-border pt-3">
-                <p className="font-medium text-text-1">2. By Name Search</p>
-                <p className="text-sm text-text-2 mb-2">Manual search if you don't have a link.</p>
-                <ol className="list-decimal pl-5 space-y-1">
-                  <li>
-                    Go to <Link href="/matches/claim" className="text-accent hover:text-accent-fill">/matches/claim</Link>.
-                  </li>
-                  <li>Enter your placeholder name as it appears in the match.</li>
-                  <li>Click "Claim" on the correct slot.</li>
-                  <li>The creator approves via notification.</li>
-                </ol>
-              </div>
-
-              <div className="border-t border-card-border pt-3">
-                <p className="font-medium text-text-1">3. Through Owner's Profile</p>
-                <p className="text-sm text-text-2 mb-2">Discover claimable matches while browsing.</p>
-                <ol className="list-decimal pl-5 space-y-1">
-                  <li>Visit the match creator's public profile.</li>
-                  <li>If matches have open guest slots, a banner says "X matches have open slots."</li>
-                  <li>Click "View Matches."</li>
-                  <li>Find your placeholder name and click "Claim."</li>
-                </ol>
-              </div>
-            </div>
-
-            <div className="rounded-md border border-card-border bg-bg-overlay p-4 space-y-2">
-              <p className="text-text-1 font-medium">After Claiming</p>
-              <ol className="list-decimal pl-5 space-y-1">
-                <li>Status becomes <span className="font-data">pending</span>.</li>
-                <li>Creator approves or rejects.</li>
-                <li>If approved, your account is linked to the slot.</li>
-                <li>You can then confirm the match to apply your rating update.</li>
-              </ol>
-            </div>
-
+            <ol className="list-decimal pl-5 space-y-1">
+              <li>Ask someone in the pod for your invite link. They copy it from the pod&apos;s members page.</li>
+              <li>Open the link while signed in. It shows the pod, your guest name and the commanders you played.</li>
+              <li>Tap &quot;This is me&quot;. Every match you played as that guest moves to your account, and you join the pod.</li>
+            </ol>
             <p>
-              Ratings are confirmation-gated, so no rating change applies to you until your own confirmation is complete.
+              The commanders logged for you become decks in your collection, so you can add the full list later.
+              Each link works once and only for that guest.
             </p>
           </CardContent>
         </Card>

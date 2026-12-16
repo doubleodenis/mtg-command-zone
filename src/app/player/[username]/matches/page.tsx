@@ -16,7 +16,7 @@ export default async function PlayerMatchHistoryPage({ params }: PageProps) {
   const { username } = await params;
   const supabase = await createClient();
 
-  // Get current user for claim display
+  // Get current user (for viewer-relative match cards)
   const { data: { user: currentUser } } = await supabase.auth.getUser();
 
   // Get the profile being viewed
@@ -56,10 +56,8 @@ export default async function PlayerMatchHistoryPage({ params }: PageProps) {
       <MatchLog
         matches={matches}
         showElo={isOwnProfile}
-        showClaimBadges={!isOwnProfile && !!currentUser}
         showFilters
         currentUserId={profile.id}
-        viewingUserId={currentUser?.id}
         groupByDate
         title="Match History"
         emptyTitle="No matches yet"

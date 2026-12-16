@@ -253,6 +253,7 @@ export function mapCollectionRow(row: CollectionRow): Collection {
     isPublic: row.is_public,
     matchAddPermission: row.match_add_permission as MatchAddPermission,
     autoApproveMembers: row.auto_approve_members,
+    isPersonal: row.is_personal,
     createdAt: row.created_at ?? new Date().toISOString(),
   }
 }

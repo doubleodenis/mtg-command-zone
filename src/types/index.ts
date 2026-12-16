@@ -95,23 +95,19 @@ export type {
   MatchAddPermission,
   MatchApprovalResponsePayload,
   PendingMatchApproval,
+  PodPlayer,
+  PodPlayerInvite,
   UpdateCollectionPayload,
 } from './collection'
 
 // Match types
 export type {
-  ClaimableMatchSlot,
-  ClaimParticipantPayload,
-  ClaimResponsePayload,
   ClaimStatus,
   ConfirmMatchPayload,
-  CreateInviteTokenPayload,
   CreateMatchPayload,
   Match,
   MatchCardData,
   MatchFilters,
-  MatchInviteToken,
-  MatchInviteTokenWithDetails,
   MatchParticipant,
   MatchParticipantWithDetails,
   MatchSortField,
@@ -121,12 +117,10 @@ export type {
   ParticipantDisplayInfo,
   ParticipantInput,
   ParticipantStatus,
-  PendingClaimRequest,
   PendingConfirmation,
   PlaceholderParticipantInput,
   RegisteredParticipantInput,
   UpdateParticipantDeckPayload,
-  ValidateInviteTokenResult,
 } from './match'
 
 // Rating types

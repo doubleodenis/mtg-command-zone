@@ -93,6 +93,29 @@ export async function createDeck(
   return data.id;
 }
 
+/** Creates a pod owned by `owner` with `members` already in it; returns its id. */
+export async function createPod(owner: TestUser, members: TestUser[], name?: string): Promise<{ id: string; name: string }> {
+  const podName = name ?? `E2E pod ${uniqueSuffix()}`;
+  const { data, error } = await admin()
+    .from("collections")
+    .insert({ owner_id: owner.id, name: podName, is_public: false })
+    .select("id")
+    .single();
+  if (error || !data) {
+    throw new Error(`createPod failed: ${error?.message}`);
+  }
+  const { error: membersError } = await admin()
+    .from("collection_members")
+    .insert([
+      { collection_id: data.id, user_id: owner.id, role: "owner" as const },
+      ...members.map((m) => ({ collection_id: data.id, user_id: m.id, role: "member" as const })),
+    ]);
+  if (membersError) {
+    throw new Error(`createPod members failed: ${membersError.message}`);
+  }
+  return { id: data.id, name: podName };
+}
+
 /** Makes two users friends directly, skipping the request flow. */
 export async function makeFriends(a: TestUser, b: TestUser): Promise<void> {
   const { error } = await admin()
