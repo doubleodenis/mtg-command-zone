@@ -2,6 +2,8 @@
 
 > A competitive stat-tracking and Rating system for Magic: The Gathering's Commander format and its variants. Inspired by platforms like Leetify and Statlocker.
 
+> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned, and Two-Headed Giant is parked.
+
 ---
 
 ## Tech Stack
@@ -80,7 +82,7 @@ Currently active (selectable in match creation):
 | **FFA** (Free For All) | 3+ (typically 4) | No | Last player standing |
 | **Pentagram** | 5 | Special (see below) | Defeat your two non-adjacent opponents |
 
-**2-Headed Giant** — 4 players, 2 teams of 2 — is planned as the next format (upcoming, not yet built). It is a distinct format from the `2v2` row below, not a rename of it.
+**2-Headed Giant** — 4 players, 2 teams of 2 — is parked: not built and not planned for now (see the PRD). If it returns, it will be a distinct format from the `2v2` row below, not a rename of it.
 
 Sidelined (rows exist in the `formats` table with `is_active = false`; hidden from match creation, may return as their own formats later):
 
@@ -445,10 +447,12 @@ In all cases, only a participant of a match can add it to a collection. Removing
 
 When a guest participant later creates an account:
 
-1. They search for matches where their name was used as a placeholder.
-2. They submit a **claim request** (`claim_status = pending`).
+1. They find the slot, either by searching for matches where their name was used as a placeholder or with the **Claim This Slot** button on the match page.
+2. Either way they submit a **claim request** (`claim_status = pending`, `claimed_by` = them). Nothing else about the slot changes yet.
 3. The **match creator** approves or rejects via notification.
 4. On approval: `user_id` is updated to the claimant's ID. They can then confirm the match, triggering their rating update.
+
+The database enforces this: only the match creator can set `user_id` on a slot, and anyone else can only move an unclaimed slot from no claim to a pending claim in their own name (migration `032`). The PRD plans to replace this flow with one invite link per pod player.
 
 ---
 

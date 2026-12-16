@@ -72,6 +72,8 @@ export type MatchParticipant = {
   participantStatus: ParticipantStatus
   claimedBy: UUID | null
   claimStatus: ClaimStatus
+  /** Commander picked for a guest slot; null for registered players' slots logged with a deck */
+  guestCommanderName: string | null
   participantData: ParticipantData
   createdAt: ISODateString
 }
@@ -100,6 +102,8 @@ export type ParticipantDisplayInfo = {
   /** Confirmation status: pending, confirmed, or auto_confirmed (legacy, see ParticipantStatus) */
   participantStatus: ParticipantStatus
   deck: DeckSummary | null
+  /** Commander picked for a guest slot (no deck); null otherwise */
+  guestCommanderName: string | null
   team: string | null
   isWinner: boolean
   ratingDelta: RatingDelta | null // null if not confirmed
@@ -166,6 +170,8 @@ export type RegisteredParticipantInput = {
 export type PlaceholderParticipantInput = {
   type: 'placeholder'
   placeholderName: string
+  /** Commander the logger picked for the guest (card name), if any */
+  commanderName?: string | null
   team?: string | null
 }
 

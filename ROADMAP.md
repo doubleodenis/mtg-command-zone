@@ -1,5 +1,7 @@
 # MTG Commander Tracker — Project Roadmap
 
+> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned, and Two-Headed Giant is parked.
+
 > Build order following a UI-first approach. Each phase builds on what's already stable before moving to the next layer. **Complete Phase 3 before touching Supabase** — the mock phase is where the schema gets battle-tested before it costs you a migration.
 
 ---
@@ -221,16 +223,16 @@
 - [ ] Supabase query helpers tests
 - [ ] Database mappers tests
 - [ ] Integration tests for critical paths
-  - [ ] Match flow (create → confirm → rating)
-  - [ ] Friend request flow
+  - [x] Match flow (create → confirm), covered end to end in `e2e/match-logging.spec.ts`
+  - [x] Friend request flow, covered end to end in `e2e/friends.spec.ts`
   - [ ] Collection membership flow
-- [ ] E2E testing setup (Playwright)
+- [x] E2E testing setup (Playwright): `e2e/`, runs in CI against a local Supabase with seeded users (see `e2e/README.md`)
 
 ---
 
 ## Phase 12 — Future Considerations
 
-- [ ] **2-Headed Giant format** — 4 players, 2 teams of 2, upcoming. Currently active/supported formats are 1v1, FFA, and Pentagram; `2v2` and `3v3` are sidelined (`is_active = false` in the `formats` table, kept for a possible future return) rather than removed. 2-Headed Giant will be a new, distinct format row, not a rename of the sidelined `2v2`.
+- [ ] **2-Headed Giant format** — 4 players, 2 teams of 2, parked (not planned for now, per the PRD). Currently active/supported formats are 1v1, FFA, and Pentagram; `2v2` and `3v3` are sidelined (`is_active = false` in the `formats` table, kept for a possible future return) rather than removed. 2-Headed Giant will be a new, distinct format row, not a rename of the sidelined `2v2`.
 - [ ] Scryfall API integration for commander autocomplete and color identity
 - [ ] Global leaderboards (per format, public and friends-only)
 - [ ] Match disputes (flag incorrect results) -- `disputeMatchParticipation()` in

@@ -1,0 +1,122 @@
+import { randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../../src/types/database.types";
+
+/**
+ * Test data helpers for the end-to-end suite.
+ *
+ * These talk to the LOCAL Supabase stack (`npx supabase start`) with its
+ * service-role key so each test can create its own users, decks and
+ * friendships. They refuse to run against anything that isn't localhost, so a
+ * misconfigured environment can never write test data into production.
+ */
+
+const SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "http://127.0.0.1:54321";
+const SERVICE_KEY = process.env.E2E_SUPABASE_SERVICE_KEY ?? "";
+
+export const TEST_PASSWORD = "E2eTest-Passw0rd";
+
+function assertLocal(url: string) {
+  const host = new URL(url).hostname;
+  if (host !== "127.0.0.1" && host !== "localhost") {
+    throw new Error(
+      `E2E tests only run against a local Supabase stack, got ${host}. ` +
+        "Set E2E_SUPABASE_URL to http://127.0.0.1:54321."
+    );
+  }
+}
+
+let adminClient: SupabaseClient<Database> | null = null;
+
+export function admin(): SupabaseClient<Database> {
+  if (adminClient) return adminClient;
+  assertLocal(SUPABASE_URL);
+  if (!SERVICE_KEY) {
+    throw new Error(
+      "E2E_SUPABASE_SERVICE_KEY is not set. Use the local service role key " +
+        "from `npx supabase status -o env` (SERVICE_ROLE_KEY)."
+    );
+  }
+  adminClient = createClient<Database>(SUPABASE_URL, SERVICE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  return adminClient;
+}
+
+export type TestUser = {
+  id: string;
+  email: string;
+  password: string;
+  username: string;
+};
+
+/** Short unique suffix so parallel or repeated runs never collide. */
+export function uniqueSuffix(): string {
+  return randomUUID().replace(/-/g, "").slice(0, 8);
+}
+
+/** Creates a confirmed email/password user; the DB trigger creates its profile. */
+export async function createUser(label: string): Promise<TestUser> {
+  const username = `e2e_${label}_${uniqueSuffix()}`;
+  const email = `${username}@example.test`;
+  const { data, error } = await admin().auth.admin.createUser({
+    email,
+    password: TEST_PASSWORD,
+    email_confirm: true,
+    user_metadata: { username },
+  });
+  if (error || !data.user) {
+    throw new Error(`createUser(${label}) failed: ${error?.message}`);
+  }
+  return { id: data.user.id, email, password: TEST_PASSWORD, username };
+}
+
+export async function createDeck(
+  ownerId: string,
+  commanderName: string,
+  deckName: string
+): Promise<string> {
+  const { data, error } = await admin()
+    .from("decks")
+    .insert({
+      owner_id: ownerId,
+      commander_name: commanderName,
+      deck_name: deckName,
+      color_identity: ["R"],
+      bracket: 2,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    throw new Error(`createDeck(${commanderName}) failed: ${error?.message}`);
+  }
+  return data.id;
+}
+
+/** Makes two users friends directly, skipping the request flow. */
+export async function makeFriends(a: TestUser, b: TestUser): Promise<void> {
+  const { error } = await admin()
+    .from("friends")
+    .insert({ requester_id: a.id, addressee_id: b.id, status: "accepted" });
+  if (error) {
+    throw new Error(`makeFriends failed: ${error.message}`);
+  }
+}
+
+/**
+ * A client signed in as `user` with the public anon key, the same access the
+ * browser has. Used to check that the database itself refuses a write.
+ */
+export async function clientAs(user: TestUser): Promise<SupabaseClient<Database>> {
+  assertLocal(SUPABASE_URL);
+  const anonKey = process.env.E2E_SUPABASE_ANON_KEY;
+  if (!anonKey) {
+    throw new Error("E2E_SUPABASE_ANON_KEY is not set (ANON_KEY from `npx supabase status -o env`).");
+  }
+  const client = createClient<Database>(SUPABASE_URL, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { error } = await client.auth.signInWithPassword({ email: user.email, password: user.password });
+  if (error) throw new Error(`clientAs(${user.username}) failed: ${error.message}`);
+  return client;
+}

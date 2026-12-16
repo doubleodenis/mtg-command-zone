@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { BracketBadge, RatingDelta } from "@/components/ui";
 import { UpdateDeckModal } from "@/components/match/update-deck-modal";
 import { PostClaimModal } from "@/components/match/post-claim-modal";
-import { claimSlotWithAutoApproval } from "@/app/actions/match";
+import { requestSlotClaim } from "@/app/actions/match";
 import { PLACEHOLDER_DECK_NAME } from "@/types/deck";
-import type { Bracket, DeckSummary, RatingDelta as RatingDeltaType } from "@/types";
+import type { Bracket, ClaimStatus, DeckSummary, RatingDelta as RatingDeltaType } from "@/types";
 
 function isBracket(value: number): value is Bracket {
   return value === 1 || value === 2 || value === 3 || value === 4;
@@ -32,6 +32,10 @@ type ParticipantInfo = {
     deckName: string | null;
     bracket: number;
   } | null;
+  /** Commander the logger picked for a guest slot (guests have no deck) */
+  guestCommanderName?: string | null;
+  /** Claim state of a guest slot; 'pending' while the logger reviews a request */
+  claimStatus?: ClaimStatus;
 };
 
 interface ParticipantListProps {
@@ -47,7 +51,8 @@ interface ParticipantListProps {
 /**
  * Client component for match participant list with update deck and claim functionality.
  * Shows "Update Deck" button for user's own unconfirmed slots with placeholder decks.
- * Shows "Claim Slot" button for unclaimed placeholder slots.
+ * Shows "Claim This Slot" on unclaimed guest slots; it sends a claim request
+ * that the match logger approves (it no longer attaches the account at once).
  */
 export function ParticipantList({
   participants,
@@ -93,7 +98,7 @@ export function ParticipantList({
     setClaimingSlotId(participantId);
     setClaimError(null);
 
-    const result = await claimSlotWithAutoApproval(participantId);
+    const result = await requestSlotClaim(participantId);
 
     if (!result.success) {
       setClaimError(result.error);
@@ -131,7 +136,7 @@ export function ParticipantList({
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-3" role="list" aria-label="Participants">
         {participants.map((participant, index) => {
           const isOwnSlot = currentUserId && participant.userId === currentUserId;
           const canUpdateDeck = isOwnSlot;
@@ -139,9 +144,12 @@ export function ParticipantList({
             (participant.deck.deckName === PLACEHOLDER_DECK_NAME || 
              !participant.deck.deckName);
           
-          // Can claim if: logged in, slot is unclaimed (userId is null), and user isn't already in the match
+          // Can request a claim if: logged in, slot is an unclaimed guest
+          // (userId is null, no request waiting), and user isn't already in the match
           const isUnclaimedSlot = participant.userId === null;
-          const canClaim = currentUserId && isUnclaimedSlot && !isAlreadyParticipant;
+          const hasPendingClaim = isUnclaimedSlot && participant.claimStatus === "pending";
+          const canClaim =
+            currentUserId && isUnclaimedSlot && !hasPendingClaim && !isAlreadyParticipant;
           const profileHref =
             participant.userId && participant.username
               ? `/player/${encodeURIComponent(participant.username)}`
@@ -150,6 +158,7 @@ export function ParticipantList({
           return (
             <div
               key={participant.id}
+              role="listitem"
               className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 py-3 border-b border-card-border last:border-0 ${
                 isUnclaimedSlot ? "bg-accent-dim/20 -mx-4 px-4 rounded-lg" : ""
               }`}
@@ -194,6 +203,11 @@ export function ParticipantList({
                       </Badge>
                     )}
                   </div>
+                  {!participant.deck && participant.guestCommanderName && (
+                    <p className="text-sm text-text-3 truncate">
+                      {participant.guestCommanderName}
+                    </p>
+                  )}
                   {participant.deck && (
                     <div className="flex items-center gap-2 min-w-0">
                       <p className="text-sm text-text-3 truncate">
@@ -220,6 +234,12 @@ export function ParticipantList({
                     size="md"
                     isPreview={participant.ratingDelta.isPreview}
                   />
+                )}
+
+                {hasPendingClaim && (
+                  <Badge variant="outline" className="text-text-3">
+                    Claim pending
+                  </Badge>
                 )}
 
                 {/* Claim button for unclaimed slots */}

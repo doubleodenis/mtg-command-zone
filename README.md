@@ -2,13 +2,15 @@
 
 A NextJS web application for tracking Magic: The Gathering Commander matches with friends. Features a Steam-like friend system, match history, statistics, and public player profiles.
 
+> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) describes what the app does and the decisions about where it's going. Where this README, `REQUIREMENTS.md` or `ROADMAP.md` disagree with it, the PRD wins.
+
 ## Features
 
 - **Public Player Profiles** - Search and view any player's match history and stats
-- **Match Tracking** - Record 1v1, 2v2, and multiplayer Commander matches
+- **Match Tracking** - Record Free For All, 1v1 and Pentagram Commander matches, with guests and their commanders
 - **Commander Collection** - Track your favorite commanders with Scryfall integration
 - **Friend System** - Add friends via request/accept model
-- **Groups** - Organize tournaments or playgroups
+- **Pods (collections)** - Keep each playgroup's matches and standings together
 - **Statistics** - Win rates, top commanders, match history charts
 
 ## Tech Stack
@@ -81,15 +83,11 @@ npm install
 
 > **Note:** After initial setup, production migrations are handled automatically via the Supabase GitHub Integration. See [CI/CD](#cicd) section.
 
-Expected tables:
-- `profiles`
-- `user_commanders`
-- `friendships`
-- `groups`
-- `group_matches` (many-to-many: groups ↔ matches)
-- `matches`
-- `match_participants`
-- `guest_participants`
+Expected tables (main ones):
+- `profiles`, `friends`, `decks`, `formats`
+- `matches`, `match_participants` (guests are participants with a `placeholder_name`)
+- `collections`, `collection_members`, `collection_matches`
+- `ratings`, `rating_history`, `notifications`
 
 ### 6. Configure OAuth Providers
 
@@ -286,6 +284,11 @@ The project uses GitHub Actions for CI. On every pull request to `main`, the fol
 - Runs `supabase db reset` to verify all migrations apply cleanly
 - Catches migration errors before they reach production
 
+#### End-to-end Tests (`ci.yml`)
+- Starts a local Supabase instance, builds the app and runs the Playwright tests in `e2e/` against it with freshly created test users
+- Covers logging a match with a friend, a guest and a winner, confirming a match, sending and accepting a friend request, the notification bell, and claiming a guest slot
+- Never touches production: the test helpers refuse any Supabase address that isn't local. See [`e2e/README.md`](e2e/README.md) to run them yourself
+
 ### Continuous Deployment
 
 **Production migrations** are deployed automatically via the [Supabase GitHub Integration](https://supabase.com/docs/guides/platform/github-integration):
@@ -302,7 +305,7 @@ To enable this integration:
 ### Workflow Summary
 
 ```
-PR Created → CI Runs (lint, types, migration validation)
+PR Created → CI Runs (lint, types, migration validation, end-to-end tests)
      ↓
 PR Merged to main → Supabase GitHub Integration deploys migrations
      ↓
@@ -320,7 +323,6 @@ src/
 │   ├── dashboard/          # Protected dashboard pages
 │   │   ├── commanders/     # Commander collection
 │   │   ├── friends/        # Friend management
-│   │   ├── groups/         # Group/tournament management
 │   │   ├── matches/new/    # Create new match
 │   │   └── settings/       # Profile settings
 │   ├── login/              # Login page

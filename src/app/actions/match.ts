@@ -574,12 +574,17 @@ export async function submitClaimRequest(
 }
 
 /**
- * Claim a placeholder slot with auto-approval.
+ * Request a guest (placeholder) slot from the match page.
  *
- * The claim is immediately approved without requiring owner confirmation.
- * Returns match/collection info for the post-claim modal.
+ * The claim goes in as pending, exactly like the Claim Matches search path:
+ * the match logger gets a notification and approves or rejects it
+ * (approveClaimRequest / rejectClaimRequest). Migration 032 enforces this in
+ * the database too, so no one can write themselves into a slot directly.
+ *
+ * Returns the logger and the match's pods for the post-claim modal, which
+ * offers a friend request and pod join requests while the claim waits.
  */
-export async function claimSlotWithAutoApproval(participantId: string): Promise<
+export async function requestSlotClaim(participantId: string): Promise<
   Result<{
     matchId: string;
     matchCreatorId: string;
@@ -596,7 +601,6 @@ export async function claimSlotWithAutoApproval(participantId: string): Promise<
 > {
   const supabase = await createClient();
 
-  // Get current user
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -604,23 +608,14 @@ export async function claimSlotWithAutoApproval(participantId: string): Promise<
     return { success: false, error: "Not authenticated" };
   }
 
-  // Verify the slot is claimable and get match/creator info
   const { data: participant, error: fetchError } = await supabase
     .from("match_participants")
     .select(
       `
-      id, 
-      match_id, 
-      user_id, 
-      claim_status, 
-      claimed_by,
-      placeholder_name,
-      deck:decks!match_participants_deck_id_fkey (
-        deck_name
-      ),
+      id,
+      match_id,
       match:matches!inner (
         id,
-        format_id,
         created_by,
         creator:profiles!matches_created_by_fkey (
           id,
@@ -636,53 +631,20 @@ export async function claimSlotWithAutoApproval(participantId: string): Promise<
     return { success: false, error: "Participant slot not found" };
   }
 
-  if (participant.user_id !== null) {
-    return { success: false, error: "This slot is already claimed by a user" };
-  }
-
-  if (participant.claim_status === "approved") {
-    return { success: false, error: "This slot has already been claimed" };
-  }
-
-  // Check if user is already a participant in this match
-  const { data: existingParticipation } = await supabase
-    .from("match_participants")
-    .select("id")
-    .eq("match_id", participant.match_id)
-    .eq("user_id", user.id)
-    .single();
-
-  if (existingParticipation) {
-    return {
-      success: false,
-      error: "You are already a participant in this match",
-    };
+  // Same checks and write as the search path: slot must be an unclaimed
+  // guest, and the requester must not already be in the match.
+  const requestResult = await submitClaimRequest(participantId);
+  if (!requestResult.success) {
+    return { success: false, error: requestResult.error };
   }
 
   const match = participant.match as {
     id: string;
-    format_id: string;
     created_by: string;
     creator: { id: string; username: string };
   };
 
-  const { error: updateError } = await supabase
-    .from("match_participants")
-    .update({
-      user_id: user.id,
-      claimed_by: user.id,
-      claim_status: "approved",
-      placeholder_name: null,
-    })
-    .eq("id", participantId)
-    .is("user_id", null);
-
-  if (updateError) {
-    return { success: false, error: updateError.message };
-  }
-
-  // Check friendship status with match creator -- decides both whether to
-  // auto-confirm+rate below, and what the post-claim UI shows.
+  // Friendship with the logger decides what the post-claim modal offers.
   let isAlreadyFriend = false;
   let hasPendingFriendRequest = false;
 
@@ -698,41 +660,6 @@ export async function claimSlotWithAutoApproval(participantId: string): Promise<
     }
   } else {
     isAlreadyFriend = true;
-  }
-
-  const shouldConfirm = shouldAutoConfirmParticipant({
-    reporterId: match.created_by,
-    participantUserId: user.id,
-    friendshipStatus: isAlreadyFriend ? "accepted" : null,
-    // A claimed slot usually holds no deck or the Unknown Deck placeholder,
-    // so it stays pending until the claimant picks a deck (spec F4).
-    deck: participant.deck ? { deckName: participant.deck.deck_name } : null,
-  });
-
-  if (shouldConfirm) {
-    const { data: confirmedRows, error: confirmError } = await supabase
-      .from("match_participants")
-      .update({
-        participant_status: "confirmed" as ParticipantStatus,
-        confirmed_at: new Date().toISOString(),
-      })
-      .eq("id", participantId)
-      .select("id");
-
-    if (confirmError || !confirmedRows || confirmedRows.length === 0) {
-      // No confirmation happened, so no rating may be applied; the slot
-      // stays pending and the claimant confirms themselves later.
-      console.error(
-        `[RATING] claimSlotWithAutoApproval: FAILED to confirm participant ${participantId} - ${confirmError?.message ?? "update matched 0 rows"}`,
-      );
-    } else {
-      const applyResult = await applyParticipantRating(supabase, participantId);
-      if (!applyResult.success) {
-        console.error(
-          `[RATING] claimSlotWithAutoApproval: FAILED to apply rating for participant ${participantId} - ${applyResult.error}`,
-        );
-      }
-    }
   }
 
   // Get collections this match belongs to

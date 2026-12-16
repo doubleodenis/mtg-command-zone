@@ -112,7 +112,7 @@ RPCs `apply_rating_change`, `mark_ratings_applied`, `get_or_create_rating`,
 | ID | Case | Expected |
 |---|---|---|
 | TC-CLAIM-01 | `[ ]` `submitClaimRequest` on an unclaimed placeholder | `claim_status='pending'`, `claimed_by=auth.uid()`, owner notified |
-| TC-CLAIM-02 | `[verified]` `claimSlotWithAutoApproval` — claimer takes an empty slot | Allowed: `user_id` goes `NULL -> auth.uid()`, `placeholder_name` cleared |
+| TC-CLAIM-02 | `[verified]` A non-creator sets `user_id` on an empty slot directly (the old `claimSlotWithAutoApproval` path, removed) | Blocked since migration `032`: only the match creator can set `user_id`; Claim This Slot now calls `requestSlotClaim`, which leaves `claim_status='pending'` (see `supabase/tests/032_claim_approval.check.sql` and `e2e/claim-slot.spec.ts`) |
 | TC-CLAIM-03 | `[verified]` Reassign an **occupied** slot to a third party | Raises `not authorized: cannot reassign a participant slot` |
 | TC-CLAIM-04 | `[verified]` Steal an occupied slot for yourself | Blocked (no RLS policy matches; 0 rows, row unchanged) |
 | TC-CLAIM-05 | `[ ]` Owner approves a pending claim | Slot becomes real participant; claimant sits `pending` until they confirm |

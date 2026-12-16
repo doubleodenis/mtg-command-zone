@@ -21,8 +21,8 @@ interface PostClaimModalProps {
 }
 
 /**
- * Modal shown after successfully claiming a placeholder slot.
- * Offers optional actions:
+ * Modal shown after requesting a guest slot. The match logger still has to
+ * approve the claim; meanwhile this offers optional actions:
  * - Send friend request to match creator
  * - Request to join collections the match belongs to
  */
@@ -128,10 +128,10 @@ export function PostClaimModal({
             </svg>
           </div>
           <h2 className="font-display text-lg font-semibold text-text-1">
-            Slot Claimed!
+            Claim requested
           </h2>
           <p className="text-sm text-text-2">
-            You've successfully joined this match
+            {matchCreatorUsername} will be asked to approve it
           </p>
         </CardHeader>
 
