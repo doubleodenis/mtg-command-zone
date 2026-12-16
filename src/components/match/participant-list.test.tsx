@@ -3,9 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { ParticipantList } from "./participant-list";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/app/actions/match", () => ({ requestSlotClaim: vi.fn() }));
 vi.mock("@/components/match/update-deck-modal", () => ({ UpdateDeckModal: () => null }));
-vi.mock("@/components/match/post-claim-modal", () => ({ PostClaimModal: () => null }));
 
 type Participant = React.ComponentProps<typeof ParticipantList>["participants"][number];
 

@@ -1,3 +1,6 @@
+-- Checks migration 032 on its own. Migration 033 replaces claim requests and
+-- approval with pod invite links, so steps 4 and 5 fail once 033 is applied;
+-- 033_pod_players.check.sql covers the rules from then on.
 \set ON_ERROR_STOP off
 -- Expected failures below must not abort the transaction: roll back each
 -- failing statement on its own (implicit per-statement savepoints).

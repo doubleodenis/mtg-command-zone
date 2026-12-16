@@ -89,29 +89,23 @@ interface ParticipantSlotProps {
   userParticipantId?: string | null;
   /** Pentagram relationship indicator */
   relationship?: 'self' | 'ally' | 'enemy' | null;
-  /** Whether to show claim badge for guests */
-  showClaimBadge?: boolean;
 }
 
 /**
  * Single participant slot with commander image background
  */
-function ParticipantSlot({ participant, userParticipantId, relationship, showClaimBadge = false }: ParticipantSlotProps) {
+function ParticipantSlot({ participant, userParticipantId, relationship }: ParticipantSlotProps) {
   const commanderName =
     participant.deck?.commanderName ?? participant.guestCommanderName ?? null;
   const commanderImageUrl = commanderName
     ? buildCommanderImageUrl(commanderName, "art_crop")
     : null;
   const isCurrentUser = userParticipantId === participant.id;
-  const isGuest = !participant.isRegistered;
-  const isClaimable = isGuest && participant.claimStatus === 'none';
 
   // Determine ring style based on winner status and pentagram relationship
   const getRingStyle = () => {
     if (participant.isWinner) return "ring-2 ring-win";
     if (relationship === 'enemy') return "ring-2 ring-loss/70";
-    // Highlight claimable slots with a dashed border
-    if (isClaimable && showClaimBadge) return "ring-2 ring-dashed ring-accent/70";
     return "ring-1 ring-card-border";
   };
 
@@ -150,18 +144,6 @@ function ParticipantSlot({ participant, userParticipantId, relationship, showCla
       {isCurrentUser && (
         <span className="absolute top-1 left-1 text-[11px] font-bold text-white bg-accent/90 px-1.5 py-0.5 rounded">
           YOU
-        </span>
-      )}
-
-      {/* GUEST badge with claim indicator - top left (only if not current user) */}
-      {!isCurrentUser && isGuest && showClaimBadge && (
-        <span className={cn(
-          "absolute top-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded",
-          isClaimable 
-            ? "text-white bg-accent/90" 
-            : "text-white/80 bg-black/50"
-        )}>
-          {isClaimable ? "CLAIM" : "GUEST"}
         </span>
       )}
 
@@ -210,15 +192,12 @@ function VsDivider({ vertical = false }: { vertical?: boolean }) {
 interface MatchPreviewCardProps {
   match: MatchCardData;
   showElo?: boolean;
-  /** Show claim badges on guest participant slots */
-  showClaimBadges?: boolean;
   className?: string;
 }
 
 export function MatchPreviewCard({
   match,
   showElo = false,
-  showClaimBadges = false,
   className,
 }: MatchPreviewCardProps) {
   const userParticipant = match.userParticipant;
@@ -226,14 +205,6 @@ export function MatchPreviewCard({
   const avgBracket = getAverageBracket(match.participants);
   const hasTeams = isTeamFormat(match.formatSlug);
   const isPentagram = match.formatSlug === 'pentagram';
-
-  // Count claimable slots
-  const claimableSlots = match.participants.filter(
-    p => !p.isRegistered && p.claimStatus === 'none'
-  ).length;
-
-  // Don't show claim badges if the viewer is already participating in this match
-  const effectiveShowClaimBadges = showClaimBadges && !userParticipant;
 
   // Group participants by team for team formats
   const { teamA, teamB } = hasTeams
@@ -272,7 +243,6 @@ export function MatchPreviewCard({
                         key={participant.id}
                         participant={participant}
                         userParticipantId={userParticipant?.id}
-                        showClaimBadge={effectiveShowClaimBadges}
                       />
                     ))}
                   </div>
@@ -292,7 +262,6 @@ export function MatchPreviewCard({
                         key={participant.id}
                         participant={participant}
                         userParticipantId={userParticipant?.id}
-                        showClaimBadge={effectiveShowClaimBadges}
                       />
                     ))}
                   </div>
@@ -309,7 +278,6 @@ export function MatchPreviewCard({
                           participant={participant}
                           userParticipantId={userParticipant?.id}
                           relationship={getPentagramRelationship(participant, userParticipant)}
-                          showClaimBadge={effectiveShowClaimBadges}
                         />
                       ))}
                     </div>
@@ -320,7 +288,6 @@ export function MatchPreviewCard({
                           participant={participant}
                           userParticipantId={userParticipant?.id}
                           relationship={getPentagramRelationship(participant, userParticipant)}
-                          showClaimBadge={effectiveShowClaimBadges}
                         />
                       ))}
                     </div>
@@ -333,7 +300,6 @@ export function MatchPreviewCard({
                         participant={participant}
                         userParticipantId={userParticipant?.id}
                         relationship={getPentagramRelationship(participant, userParticipant)}
-                        showClaimBadge={effectiveShowClaimBadges}
                       />
                     ))}
                   </div>
@@ -345,7 +311,6 @@ export function MatchPreviewCard({
                     key={participant.id}
                     participant={participant}
                     userParticipantId={userParticipant?.id}
-                    showClaimBadge={effectiveShowClaimBadges}
                   />
                 ))
               )}
@@ -360,13 +325,6 @@ export function MatchPreviewCard({
                   className="text-xs font-bold"
                 >
                   {isUserWinner ? "VICTORY" : "DEFEAT"}
-                </Badge>
-              )}
-
-              {/* Claimable slots indicator */}
-              {effectiveShowClaimBadges && claimableSlots > 0 && (
-                <Badge variant="accent" className="text-xs">
-                  {claimableSlots} open {claimableSlots === 1 ? 'slot' : 'slots'}
                 </Badge>
               )}
 

@@ -18,6 +18,7 @@ ON CONFLICT DO NOTHING;
 -- ============================================
 -- SAMPLE MATCHES
 -- ============================================
+-- Every match belongs to a pod (matches.pod_id, migration 033).
 
 DO $$
 DECLARE
@@ -31,14 +32,15 @@ BEGIN
   SELECT id INTO v_1v1_format_id FROM formats WHERE slug = '1v1';
 
   -- Match 1: 1v1, Player One won
-  INSERT INTO matches (id, created_by, format_id, played_at, notes, match_data)
+  INSERT INTO matches (id, created_by, format_id, played_at, notes, match_data, pod_id)
   VALUES (
     v_match1_id,
     '11111111-1111-1111-1111-111111111111',
     v_1v1_format_id,
     NOW() - INTERVAL '3 days',
     'Close game decided by top deck',
-    '{}'::jsonb
+    '{}'::jsonb,
+    'c0110001-0000-0000-0000-000000000001'
   ) ON CONFLICT (id) DO NOTHING;
 
   -- Match 1 participants
@@ -49,14 +51,15 @@ BEGIN
   ON CONFLICT DO NOTHING;
 
   -- Match 2: 1v1, Player Two won
-  INSERT INTO matches (id, created_by, format_id, played_at, notes, match_data)
+  INSERT INTO matches (id, created_by, format_id, played_at, notes, match_data, pod_id)
   VALUES (
     v_match2_id,
     '22222222-2222-2222-2222-222222222222',
     v_1v1_format_id,
     NOW() - INTERVAL '1 day',
     'Revenge match!',
-    '{}'::jsonb
+    '{}'::jsonb,
+    'c0110001-0000-0000-0000-000000000001'
   ) ON CONFLICT (id) DO NOTHING;
 
   -- Match 2 participants

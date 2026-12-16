@@ -11,7 +11,6 @@ vi.mock("@/lib/supabase/notifications", () => ({
 }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock("@/app/actions/match", () => ({ approveClaimRequest: vi.fn(), rejectClaimRequest: vi.fn() }));
 vi.mock("@/app/actions/friend", () => ({ acceptFriendRequest: vi.fn(), rejectFriendRequest: vi.fn() }));
 
 function notification(id: string, seenAt: string | null): NotificationWithActor {

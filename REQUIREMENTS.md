@@ -219,8 +219,8 @@ One row per player slot in a match. Handles registered users and placeholder gue
 | `team` | string | Team identifier — null for FFA/Pentagram |
 | `is_winner` | boolean | Whether this participant won |
 | `confirmed_at` | timestamp | When this participant confirmed — null = unconfirmed. Reporter auto-confirmed on creation. |
-| `claimed_by` | uuid | FK → users.id — user requesting to claim this placeholder slot |
-| `claim_status` | enum | `none`, `pending`, `approved`, `rejected` |
+| `pod_player_id` | uuid | FK → pod_players.id — who sat in this seat, member or guest |
+| `claimed_by`, `claim_status` | uuid, enum | Unused since migration `033` (always null / `none`); to be dropped |
 | `participant_data` | jsonb | Format-specific participant-level metadata (e.g. Pentagram target IDs, Emperor role). Schema defined per format in `formats.config`. |
 | `created_at` | timestamp | |
 
@@ -443,16 +443,16 @@ In all cases, only a participant of a match can add it to a collection. Removing
 
 ---
 
-### 3.5 Placeholder Participant — Claim System
+### 3.5 Guests as Pod Players — Claim by Invite Link
 
-When a guest participant later creates an account:
+Every match belongs to one pod (`matches.pod_id`). A user with no pod logs into their own personal pod. Each pod keeps a list of its players (`pod_players`): members with an account, and guests with just a name and their usual commander.
 
-1. They find the slot, either by searching for matches where their name was used as a placeholder or with the **Claim This Slot** button on the match page.
-2. Either way they submit a **claim request** (`claim_status = pending`, `claimed_by` = them). Nothing else about the slot changes yet.
-3. The **match creator** approves or rejects via notification.
-4. On approval: `user_id` is updated to the claimant's ID. They can then confirm the match, triggering their rating update.
+1. Logging starts by picking the pod (it opens on the pod of the user's last match), then tapping its players. Typing a new name adds a guest to that pod; the next time, that guest is one tap away with their commander filled in.
+2. Any member can copy a guest's **invite link** from the pod's members page. There is one link per guest.
+3. Whoever opens the link signed in sees the guest's name, the pod, how many matches they played and with which commanders, and taps **This is me**.
+4. That moves every match the guest played onto their account (`claim_pod_player()`), turns the guest's commanders into decks, and adds them to the pod. If they already play in the pod, the guest is merged into their pod player, unless both played in the same match. The link then stops working.
 
-The database enforces this: only the match creator can set `user_id` on a slot, and anyone else can only move an unclaimed slot from no claim to a pending claim in their own name (migration `032`). The PRD plans to replace this flow with one invite link per pod player.
+There are no claim requests or approvals any more: whoever has the link can claim the guest, so members share it only with that person (migration `033`, which replaced the searches and the Claim This Slot button from migration `032`).
 
 ---
 

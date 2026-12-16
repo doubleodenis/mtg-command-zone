@@ -149,6 +149,7 @@ export type Database = {
           created_at: string | null
           description: string | null
           id: string
+          is_personal: boolean
           is_public: boolean
           match_add_permission: Database["public"]["Enums"]["match_add_permission"]
           name: string
@@ -159,6 +160,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          is_personal?: boolean
           is_public?: boolean
           match_add_permission?: Database["public"]["Enums"]["match_add_permission"]
           name: string
@@ -169,6 +171,7 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           id?: string
+          is_personal?: boolean
           is_public?: boolean
           match_add_permission?: Database["public"]["Enums"]["match_add_permission"]
           name?: string
@@ -315,71 +318,6 @@ export type Database = {
           },
         ]
       }
-      match_invite_tokens: {
-        Row: {
-          created_at: string
-          created_by: string
-          expires_at: string
-          id: string
-          match_id: string
-          participant_id: string | null
-          token: string
-          used_at: string | null
-          used_by: string | null
-        }
-        Insert: {
-          created_at?: string
-          created_by: string
-          expires_at?: string
-          id?: string
-          match_id: string
-          participant_id?: string | null
-          token: string
-          used_at?: string | null
-          used_by?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          expires_at?: string
-          id?: string
-          match_id?: string
-          participant_id?: string | null
-          token?: string
-          used_at?: string | null
-          used_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "match_invite_tokens_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "match_invite_tokens_match_id_fkey"
-            columns: ["match_id"]
-            isOneToOne: false
-            referencedRelation: "matches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "match_invite_tokens_participant_id_fkey"
-            columns: ["participant_id"]
-            isOneToOne: false
-            referencedRelation: "match_participants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "match_invite_tokens_used_by_fkey"
-            columns: ["used_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       match_participants: {
         Row: {
           claim_status: Database["public"]["Enums"]["claim_status"]
@@ -394,6 +332,7 @@ export type Database = {
           participant_data: Json
           participant_status: Database["public"]["Enums"]["participant_status"]
           placeholder_name: string | null
+          pod_player_id: string | null
           team: string | null
           user_id: string | null
         }
@@ -410,6 +349,7 @@ export type Database = {
           participant_data?: Json
           participant_status?: Database["public"]["Enums"]["participant_status"]
           placeholder_name?: string | null
+          pod_player_id?: string | null
           team?: string | null
           user_id?: string | null
         }
@@ -426,6 +366,7 @@ export type Database = {
           participant_data?: Json
           participant_status?: Database["public"]["Enums"]["participant_status"]
           placeholder_name?: string | null
+          pod_player_id?: string | null
           team?: string | null
           user_id?: string | null
         }
@@ -452,6 +393,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "match_participants_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_players"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "match_participants_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
@@ -472,6 +420,7 @@ export type Database = {
           match_data: Json
           notes: string | null
           played_at: string
+          pod_id: string | null
           ratings_applied_at: string | null
         }
         Insert: {
@@ -485,6 +434,7 @@ export type Database = {
           match_data?: Json
           notes?: string | null
           played_at?: string
+          pod_id?: string | null
           ratings_applied_at?: string | null
         }
         Update: {
@@ -498,6 +448,7 @@ export type Database = {
           match_data?: Json
           notes?: string | null
           played_at?: string
+          pod_id?: string | null
           ratings_applied_at?: string | null
         }
         Relationships: [
@@ -513,6 +464,13 @@ export type Database = {
             columns: ["format_id"]
             isOneToOne: false
             referencedRelation: "formats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_pod_id_fkey"
+            columns: ["pod_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
             referencedColumns: ["id"]
           },
         ]
@@ -581,6 +539,97 @@ export type Database = {
           {
             foreignKeyName: "notifications_triggered_by_fkey"
             columns: ["triggered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pod_player_invites: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          pod_player_id: string
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          pod_player_id: string
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          pod_player_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pod_player_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_player_invites_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: true
+            referencedRelation: "pod_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pod_players: {
+        Row: {
+          claimed_at: string | null
+          collection_id: string
+          created_at: string
+          created_by: string | null
+          default_commander_name: string | null
+          display_name: string
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          claimed_at?: string | null
+          collection_id: string
+          created_at?: string
+          created_by?: string | null
+          default_commander_name?: string | null
+          display_name: string
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          claimed_at?: string | null
+          collection_id?: string
+          created_at?: string
+          created_by?: string | null
+          default_commander_name?: string | null
+          display_name?: string
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pod_players_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_players_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_players_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -793,6 +842,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _personal_pod_for: { Args: { p_user_id: string }; Returns: string }
+      _pod_player_for_guest: {
+        Args: {
+          p_collection_id: string
+          p_commander: string
+          p_created_by: string
+          p_name: string
+        }
+        Returns: string
+      }
+      _pod_player_for_user: {
+        Args: { p_collection_id: string; p_user_id: string }
+        Returns: string
+      }
       apply_rating_change: {
         Args: {
           p_algorithm_version: number
@@ -850,6 +913,7 @@ export type Database = {
           opponent_avg_rating: number
         }[]
       }
+      claim_pod_player: { Args: { p_token: string }; Returns: string }
       cleanup_expired_notifications: { Args: never; Returns: number }
       clear_match_dirty_flag: {
         Args: { p_match_id: string }
@@ -969,6 +1033,11 @@ export type Database = {
         Args: { p_type: Database["public"]["Enums"]["notification_type"] }
         Returns: string
       }
+      get_or_create_personal_pod: { Args: never; Returns: string }
+      get_or_create_pod_player_invite: {
+        Args: { p_pod_player_id: string }
+        Returns: string
+      }
       get_or_create_rating: {
         Args: {
           p_collection_id?: string
@@ -991,6 +1060,19 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      get_pod_player_invite: {
+        Args: { p_token: string }
+        Returns: {
+          already_in_pod: boolean
+          collection_id: string
+          collection_name: string
+          commander_names: string[]
+          display_name: string
+          is_claimed: boolean
+          match_count: number
+          pod_player_id: string
+        }[]
       }
       get_rating_before_match: {
         Args: {

@@ -103,21 +103,26 @@ RPCs `apply_rating_change`, `mark_ratings_applied`, `get_or_create_rating`,
 
 ---
 
-## 5. Placeholder claim
+## 5. Guest pod players and invite links
 
-**Touches:** `match_participants` (`user_id`, `claimed_by`, `claim_status`,
-`placeholder_name`), `notifications` (`notify_claim_request`,
-`notify_claim_accepted`), ratings on approval
+**Touches:** `pod_players`, `pod_player_invites`, `matches.pod_id`,
+`match_participants` (`pod_player_id`, `user_id`), `collection_members`,
+`decks`. The old claim requests (`claimed_by`, `claim_status`) were removed in
+migration `033`. Checked by `supabase/tests/033_pod_players.check.sql` and
+`e2e/pod-invite.spec.ts`.
 
 | ID | Case | Expected |
 |---|---|---|
-| TC-CLAIM-01 | `[ ]` `submitClaimRequest` on an unclaimed placeholder | `claim_status='pending'`, `claimed_by=auth.uid()`, owner notified |
-| TC-CLAIM-02 | `[verified]` A non-creator sets `user_id` on an empty slot directly (the old `claimSlotWithAutoApproval` path, removed) | Blocked since migration `032`: only the match creator can set `user_id`; Claim This Slot now calls `requestSlotClaim`, which leaves `claim_status='pending'` (see `supabase/tests/032_claim_approval.check.sql` and `e2e/claim-slot.spec.ts`) |
-| TC-CLAIM-03 | `[verified]` Reassign an **occupied** slot to a third party | Raises `not authorized: cannot reassign a participant slot` |
-| TC-CLAIM-04 | `[verified]` Steal an occupied slot for yourself | Blocked (no RLS policy matches; 0 rows, row unchanged) |
-| TC-CLAIM-05 | `[ ]` Owner approves a pending claim | Slot becomes real participant; claimant sits `pending` until they confirm |
-| TC-CLAIM-06 | `[ ]` Owner rejects a claim | Slot returns to placeholder state |
-| TC-CLAIM-07 | `[ ]` Claim a slot in a match you are already in | Blocked by `check_user_not_already_participant` |
+| TC-CLAIM-01 | `[verified]` Log two matches in a pod with the same guest typed as "Jake" and " jake " | One guest pod player with both matches and the first commander as their usual one |
+| TC-CLAIM-02 | `[verified]` A non-member logs a match into a pod | Raises `not authorized: you can only log matches in a pod you belong to` |
+| TC-CLAIM-03 | `[verified]` A non-participant sets `user_id` on a guest slot directly | No change (RLS hides the row) |
+| TC-CLAIM-04 | `[verified]` A non-member asks for a guest's invite link | Raises `pod player not found` |
+| TC-CLAIM-05 | `[verified]` A member asks for the same guest's link twice | Same token both times |
+| TC-CLAIM-06 | `[verified]` A new user opens the link and claims | Every slot moves to them and is confirmed, decks made from the guest's commanders, they join the pod, the guest and its link are gone |
+| TC-CLAIM-07 | `[verified]` Open a used link | `This invite link is not valid any more.` |
+| TC-CLAIM-08 | `[verified]` A pod member claims a guest they played alongside | Raises `You and <guest> both played in one of these matches, so they can't be merged.` |
+| TC-CLAIM-09 | `[verified]` A pod member claims a guest they never played with | The guest is merged into their pod player |
+| TC-CLAIM-10 | `[verified]` Logging opens on the pod of the user's last match and offers its guests with their commander | e2e `pod-invite.spec.ts` |
 
 ---
 

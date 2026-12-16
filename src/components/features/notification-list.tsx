@@ -10,9 +10,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { markNotificationsSeen } from "@/lib/supabase/notifications";
 import { emitNotificationsChanged } from "@/lib/notification-events";
-import { approveClaimRequest, rejectClaimRequest } from "@/app/actions/match";
 import { acceptFriendRequest, rejectFriendRequest } from "@/app/actions/friend";
-import type { NotificationWithActor, NotificationType, ClaimAvailableData, FriendRequestData } from "@/types/notification";
+import type { NotificationWithActor, NotificationType, FriendRequestData } from "@/types/notification";
 import { getCollectionName, getNotificationTitle, getNotificationUrl } from "@/types/notification";
 
 interface NotificationListProps {
@@ -32,7 +31,6 @@ export function NotificationList({
   const [notifications, setNotifications] = React.useState(initialNotifications);
   const [filter, setFilter] = React.useState<FilterType>("all");
   const [isMarkingAllRead, setIsMarkingAllRead] = React.useState(false);
-  const [claimActionLoading, setClaimActionLoading] = React.useState<string | null>(null);
   const [friendActionLoading, setFriendActionLoading] = React.useState<string | null>(null);
   const router = useRouter();
 
@@ -118,48 +116,6 @@ export function NotificationList({
     });
 
     setIsMarkingAllRead(false);
-    router.refresh();
-  };
-
-  // Handle claim approval
-  const handleClaimApprove = async (notification: NotificationWithActor) => {
-    const data = notification.data as ClaimAvailableData;
-    setClaimActionLoading(notification.id);
-
-    const result = await approveClaimRequest(data.participant_id);
-    
-    if (result.success) {
-      // Remove notification and dismiss
-      setNotifications((prev) => prev.filter((n) => n.id !== notification.id));
-      const supabase = createClient();
-      await supabase
-        .from("notifications")
-        .update({ dismissed_at: new Date().toISOString() })
-        .eq("id", notification.id);
-    }
-    
-    setClaimActionLoading(null);
-    router.refresh();
-  };
-
-  // Handle claim rejection
-  const handleClaimReject = async (notification: NotificationWithActor) => {
-    const data = notification.data as ClaimAvailableData;
-    setClaimActionLoading(notification.id);
-
-    const result = await rejectClaimRequest(data.participant_id);
-    
-    if (result.success) {
-      // Remove notification and dismiss
-      setNotifications((prev) => prev.filter((n) => n.id !== notification.id));
-      const supabase = createClient();
-      await supabase
-        .from("notifications")
-        .update({ dismissed_at: new Date().toISOString() })
-        .eq("id", notification.id);
-    }
-    
-    setClaimActionLoading(null);
     router.refresh();
   };
 
@@ -275,9 +231,6 @@ export function NotificationList({
                 notification={notification}
                 onClick={() => handleNotificationClick(notification)}
                 onDismiss={() => handleDismiss(notification.id)}
-                onClaimApprove={() => handleClaimApprove(notification)}
-                onClaimReject={() => handleClaimReject(notification)}
-                isClaimActionLoading={claimActionLoading === notification.id}
                 onFriendAccept={() => handleFriendAccept(notification)}
                 onFriendReject={() => handleFriendReject(notification)}
                 isFriendActionLoading={friendActionLoading === notification.id}
@@ -325,9 +278,6 @@ interface NotificationRowProps {
   notification: NotificationWithActor;
   onClick: () => void;
   onDismiss: () => void;
-  onClaimApprove: () => void;
-  onClaimReject: () => void;
-  isClaimActionLoading: boolean;
   onFriendAccept: () => void;
   onFriendReject: () => void;
   isFriendActionLoading: boolean;
@@ -337,17 +287,13 @@ function NotificationRow({
   notification, 
   onClick, 
   onDismiss,
-  onClaimApprove,
-  onClaimReject,
-  isClaimActionLoading,
   onFriendAccept,
   onFriendReject,
   isFriendActionLoading,
 }: NotificationRowProps) {
   const isUnread = !notification.readAt;
-  const isClaimNotification = notification.type === "claim_available";
   const isFriendRequestNotification = notification.type === "friend_request";
-  const hasInlineActions = isClaimNotification || isFriendRequestNotification;
+  const hasInlineActions = isFriendRequestNotification;
 
   return (
     <div
@@ -390,33 +336,6 @@ function NotificationRow({
           {formatRelativeTime(notification.createdAt)}
         </p>
         
-        {/* Claim action buttons */}
-        {isClaimNotification && (
-          <div className="flex items-center gap-2 mt-3">
-            <Button
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClaimApprove();
-              }}
-              disabled={isClaimActionLoading}
-            >
-              {isClaimActionLoading ? "..." : "Approve"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClaimReject();
-              }}
-              disabled={isClaimActionLoading}
-            >
-              Reject
-            </Button>
-          </div>
-        )}
-
         {/* Friend request action buttons */}
         {isFriendRequestNotification && (
           <div className="flex items-center gap-2 mt-3">

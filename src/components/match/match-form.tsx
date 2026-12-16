@@ -13,7 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Check, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,17 +21,17 @@ import { Badge } from "@/components/ui/badge";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { createClient } from "@/lib/supabase/client";
 import { getFriends } from "@/lib/supabase/profiles";
-import { getCollectionMembers } from "@/lib/supabase/collections";
+import { getPodPlayers } from "@/lib/supabase/pod-players";
 import { logMatch } from "@/app/actions/match";
 import type { FormatSummary, FormatSlug, MatchData } from "@/types/format";
-import type { DeckSummary, ParticipantInput, ColorIdentity, CollectionWithMembership } from "@/types";
+import type { DeckSummary, ParticipantInput, ColorIdentity, PodPlayer } from "@/types";
 
 import { FormatSelector } from "./format-selector";
 import { PlayerSlot } from "./player-slot";
 import { PentagramLayout } from "./pentagram-layout";
-import { PlayerSidebar } from "./player-sidebar";
+import { PlayerSidebar, type PodGuest } from "./player-sidebar";
 import { DndSlot } from "./dnd-slot";
-import type { ParticipantSlot, SearchResult } from "./match-form-types";
+import type { ParticipantSlot, PodOption, SearchResult } from "./match-form-types";
 import {
   findFirstEmptyIndex,
   replaceParticipant,
@@ -49,7 +49,10 @@ interface MatchFormProps {
   currentUserId: string;
   currentUserDecks: DeckSummary[];
   currentUser?: SearchResult;
-  collections?: CollectionWithMembership[];
+  /** Pods the user can log matches in */
+  pods: PodOption[];
+  /** The pod the form opens on: the last one used, or 'personal' */
+  defaultPodId: string;
   className?: string;
 }
 
@@ -58,7 +61,8 @@ export function MatchForm({
   currentUserId,
   currentUserDecks,
   currentUser,
-  collections = [],
+  pods,
+  defaultPodId,
   className,
 }: MatchFormProps) {
   const router = useRouter();
@@ -73,16 +77,8 @@ export function MatchForm({
     new Date().toISOString()
   );
   const [notes, setNotes] = React.useState("");
-  const [selectedCollectionIds, setSelectedCollectionIds] = React.useState<string[]>([]);
-
-  // Toggle collection selection
-  const toggleCollection = (collectionId: string) => {
-    setSelectedCollectionIds((prev) =>
-      prev.includes(collectionId)
-        ? prev.filter((id) => id !== collectionId)
-        : [...prev, collectionId]
-    );
-  };
+  const [selectedPodId, setSelectedPodId] = React.useState(defaultPodId);
+  const selectedPod = pods.find((pod) => pod.id === selectedPodId) ?? null;
 
   // Deck cache for other users
   const [userDecks, setUserDecks] = React.useState<
@@ -125,72 +121,65 @@ export function MatchForm({
     };
   }, [currentUserId]);
 
-  // Collection members for the player sidebar, cached per collection id
-  const [collectionMembersCache, setCollectionMembersCache] = React.useState<
-    Record<string, SearchResult[]>
+  // Pod players for the player sidebar, cached per pod id. The personal
+  // option has no players yet until its pod exists.
+  const [podPlayersCache, setPodPlayersCache] = React.useState<
+    Record<string, PodPlayer[]>
   >({});
 
   React.useEffect(() => {
-    const idsToFetch = selectedCollectionIds.filter(
-      (id) => !(id in collectionMembersCache)
-    );
-    if (idsToFetch.length === 0) return;
+    if (selectedPodId === "personal" || selectedPodId in podPlayersCache) return;
 
     let cancelled = false;
 
     (async () => {
       const supabase = createClient();
-      const results = await Promise.all(
-        idsToFetch.map((id) => getCollectionMembers(supabase, id))
-      );
+      const result = await getPodPlayers(supabase, selectedPodId);
       if (cancelled) return;
-
-      let hadFailure = false;
-      const succeededEntries: Record<string, SearchResult[]> = {};
-      idsToFetch.forEach((id, i) => {
-        const result = results[i];
-        if (!result.success) {
-          // Don't cache the failure — leave the id out so the next
-          // effect run retries the fetch instead of treating it as
-          // permanently empty.
-          hadFailure = true;
-          return;
-        }
-        succeededEntries[id] = result.data.map((m) => ({
-          id: m.profile.id,
-          username: m.profile.username,
-          displayName: m.profile.displayName,
-          avatarUrl: m.profile.avatarUrl,
-        }));
-      });
-
-      // Only update state (and thus re-trigger this effect) when there's
-      // actually new data to merge in — otherwise, if every fetch failed,
-      // creating a new cache object reference here would immediately
-      // re-trigger the effect and retry forever in a tight loop.
-      if (Object.keys(succeededEntries).length > 0) {
-        setCollectionMembersCache((prev) => ({ ...prev, ...succeededEntries }));
+      if (!result.success) {
+        // Not cached, so picking the pod again retries the fetch.
+        setSidebarMessage("Couldn't load this pod's players. Try again.");
+        return;
       }
-      if (hadFailure) {
-        setSidebarMessage("Couldn't load collection members. Try again.");
-      }
+      setPodPlayersCache((prev) => ({ ...prev, [selectedPodId]: result.data }));
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [selectedCollectionIds, collectionMembersCache]);
+  }, [selectedPodId, podPlayersCache]);
 
-  // Deduplicated union of members across every selected collection
-  const collectionTabMembers = React.useMemo(() => {
-    const seen = new Map<string, SearchResult>();
-    selectedCollectionIds.forEach((id) => {
-      (collectionMembersCache[id] || []).forEach((member) => {
-        if (!seen.has(member.id)) seen.set(member.id, member);
-      });
-    });
-    return Array.from(seen.values());
-  }, [selectedCollectionIds, collectionMembersCache]);
+  const podPlayers = React.useMemo(
+    () => podPlayersCache[selectedPodId] ?? [],
+    [podPlayersCache, selectedPodId]
+  );
+
+  // Registered pod players, shaped like friends for the sidebar
+  const podMembers = React.useMemo<SearchResult[]>(
+    () =>
+      podPlayers
+        .filter((pp) => pp.profile)
+        .map((pp) => ({
+          id: pp.profile!.id,
+          username: pp.profile!.username,
+          displayName: pp.profile!.displayName,
+          avatarUrl: pp.profile!.avatarUrl,
+        })),
+    [podPlayers]
+  );
+
+  // Guests of the pod, with the commander they last played
+  const podGuests = React.useMemo<PodGuest[]>(
+    () =>
+      podPlayers
+        .filter((pp) => !pp.userId && !pp.claimedAt)
+        .map((pp) => ({
+          id: pp.id,
+          name: pp.displayName,
+          commanderName: pp.defaultCommanderName,
+        })),
+    [podPlayers]
+  );
 
   // Initialize participants when format changes
   React.useEffect(() => {
@@ -267,6 +256,26 @@ export function MatchForm({
     [participants, addRegisteredPlayerAt]
   );
 
+  // Build the slot for a pod guest, with their usual commander filled in
+  const guestSlot = (guest: PodGuest, index: number): ParticipantSlot => ({
+    type: "placeholder",
+    placeholderName: guest.name,
+    commanderName: guest.commanderName ?? undefined,
+    isWinner: false,
+    team: getTeamForIndex(index),
+  });
+
+  // Add a pod guest to the first empty slot; no-op if the roster is full
+  const handleSidebarGuestAdd = (guest: PodGuest) => {
+    const emptyIndex = findFirstEmptyIndex(participants);
+    if (emptyIndex === null) {
+      setSidebarMessage("All player slots are full.");
+      return;
+    }
+    setSidebarMessage(null);
+    setParticipants(replaceParticipant(participants, emptyIndex, guestSlot(guest, emptyIndex)));
+  };
+
   // Set a slot as guest at a specific index
   const setAsGuestAt = React.useCallback(
     (index: number) => {
@@ -325,13 +334,19 @@ export function MatchForm({
         const userId = id.slice("sidebar:".length);
         const player =
           friends.find((f) => f.id === userId) ||
-          collectionTabMembers.find((m) => m.id === userId);
+          podMembers.find((m) => m.id === userId);
         if (player) {
           setDragPreview({
             label: player.displayName || player.username,
             avatarUrl: player.avatarUrl || undefined,
           });
         }
+        return;
+      }
+
+      if (id.startsWith("sidebar-guest:")) {
+        const guest = podGuests.find((g) => g.id === id.slice("sidebar-guest:".length));
+        if (guest) setDragPreview({ label: guest.name, isGuest: true });
         return;
       }
 
@@ -352,25 +367,30 @@ export function MatchForm({
         }
       }
     },
-    [friends, collectionTabMembers, participants]
+    [friends, podMembers, podGuests, participants]
   );
 
   const handleDragCancel = React.useCallback(() => setDragPreview(null), []);
 
   const handleDropFromSidebar = React.useCallback(
-    async (player: SearchResult, targetIndex: number) => {
+    async (player: SearchResult | PodGuest, targetIndex: number) => {
       const targetSlot = participants[targetIndex];
-      await fetchDecksForUser(player.id);
 
-      const newSlot: ParticipantSlot = {
-        type: "registered",
-        userId: player.id,
-        username: player.username,
-        displayName: player.displayName || undefined,
-        avatarUrl: player.avatarUrl || undefined,
-        isWinner: false,
-        team: getTeamForIndex(targetIndex),
-      };
+      let newSlot: ParticipantSlot;
+      if ("username" in player) {
+        await fetchDecksForUser(player.id);
+        newSlot = {
+          type: "registered",
+          userId: player.id,
+          username: player.username,
+          displayName: player.displayName || undefined,
+          avatarUrl: player.avatarUrl || undefined,
+          isWinner: false,
+          team: getTeamForIndex(targetIndex),
+        };
+      } else {
+        newSlot = guestSlot(player, targetIndex);
+      }
 
       const isPentagram = selectedFormat?.slug === "pentagram";
 
@@ -407,9 +427,18 @@ export function MatchForm({
         const userId = activeId.slice("sidebar:".length);
         const player =
           friends.find((f) => f.id === userId) ||
-          collectionTabMembers.find((m) => m.id === userId);
+          podMembers.find((m) => m.id === userId);
         if (!player) return;
         handleDropFromSidebar(player, targetIndex);
+        return;
+      }
+
+      if (activeId.startsWith("sidebar-guest:")) {
+        const guest = podGuests.find(
+          (g) => g.id === activeId.slice("sidebar-guest:".length)
+        );
+        if (!guest) return;
+        handleDropFromSidebar(guest, targetIndex);
         return;
       }
 
@@ -420,7 +449,7 @@ export function MatchForm({
         setParticipants(restampTeams(next));
       }
     },
-    [friends, collectionTabMembers, participants, handleDropFromSidebar]
+    [friends, podMembers, podGuests, participants, handleDropFromSidebar]
   );
 
   // Remove a participant
@@ -661,7 +690,7 @@ export function MatchForm({
         matchData: buildMatchData(),
         participants: participantInputs,
         winnerIndices: adjustedWinnerIndices,
-        collectionIds: selectedCollectionIds.length > 0 ? selectedCollectionIds : undefined,
+        podId: selectedPodId,
       });
 
       if (!result.success) {
@@ -682,6 +711,11 @@ export function MatchForm({
   const excludeIds = participants
     .filter((p) => p.type === "registered" && p.userId)
     .map((p) => p.userId!);
+
+  // Guest names already seated, so the sidebar hides those guests
+  const seatedGuestNames = participants
+    .filter((p) => p.type === "placeholder" && p.placeholderName?.trim())
+    .map((p) => p.placeholderName!.trim().toLowerCase());
 
   // Is FFA format with flexible player count?
   const isFlexibleFormat =
@@ -707,6 +741,40 @@ export function MatchForm({
         </div>
       )}
 
+      {/* Pod Selection */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Pod</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <label htmlFor="match-pod" className="sr-only">
+            Pod
+          </label>
+          <select
+            id="match-pod"
+            value={selectedPodId}
+            onChange={(e) => {
+              setSelectedPodId(e.target.value);
+              setSidebarMessage(null);
+            }}
+            className="w-full rounded-md px-3 py-2 bg-card border border-card-border text-text-1 text-sm focus:outline-none focus:border-accent-ring focus:ring-1 focus:ring-accent-ring"
+          >
+            {pods.map((pod) => (
+              <option key={pod.id} value={pod.id}>
+                {pod.name}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-text-2">
+            {selectedPod?.needsApproval
+              ? "The pod owner approves matches before they count here."
+              : selectedPod?.isPersonal
+                ? "Games that don't belong to a shared pod."
+                : "The match and its ratings belong to this pod."}
+          </p>
+        </CardContent>
+      </Card>
+
       {/* Format Selection */}
       <Card>
         <CardHeader>
@@ -721,65 +789,6 @@ export function MatchForm({
         </CardContent>
       </Card>
 
-      {/* Add to Collections */}
-      {collections.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Add to Collections</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {collections.map((collection) => {
-                const isSelected = selectedCollectionIds.includes(collection.id);
-                const isOwner = collection.userRole === "owner";
-                const canAddDirectly = isOwner || collection.matchAddPermission === "any_member";
-
-                return (
-                  <button
-                    key={collection.id}
-                    type="button"
-                    onClick={() => toggleCollection(collection.id)}
-                    className={cn(
-                      "w-full p-3 rounded-lg border text-left transition-all flex items-center gap-3",
-                      isSelected
-                        ? "bg-accent/10 border-accent/50"
-                        : "bg-card-raised border-card-border hover:border-accent/30"
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors",
-                        isSelected
-                          ? "bg-accent border-accent"
-                          : "border-card-border"
-                      )}
-                    >
-                      {isSelected && (
-                        <Check className="w-3 h-3 text-text-1" strokeWidth={3} />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-text-1 truncate">
-                        {collection.name}
-                      </p>
-                      <p className="text-xs text-text-2">
-                        {collection.matchCount} matches · {collection.memberCount} members
-                        {!canAddDirectly && " · Requires approval"}
-                      </p>
-                    </div>
-                    {isOwner && (
-                      <Badge variant="outline" className="shrink-0 text-xs">
-                        Owner
-                      </Badge>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Participants */}
       {selectedFormat && (
         <DndContext
@@ -792,10 +801,14 @@ export function MatchForm({
           <div className="mb-4 md:mb-0 md:order-2">
             <PlayerSidebar
               friends={friends}
-              collectionMembers={collectionTabMembers}
-              hasSelectedCollections={selectedCollectionIds.length > 0}
+              podMembers={podMembers}
+              podGuests={podGuests.filter(
+                (g) => !seatedGuestNames.includes(g.name.trim().toLowerCase())
+              )}
+              podName={selectedPod?.name ?? null}
               excludeIds={excludeIds}
               onClickAdd={handleSidebarClickAdd}
+              onClickAddGuest={handleSidebarGuestAdd}
             />
             {sidebarMessage && (
               <p className="text-xs text-loss mt-2">{sidebarMessage}</p>

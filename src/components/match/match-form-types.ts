@@ -14,6 +14,15 @@ export type ParticipantSlot = {
   isWinner: boolean;
 };
 
+/** A pod the user can log a match in. 'personal' stands for their personal pod before it exists. */
+export type PodOption = {
+  id: string;
+  name: string;
+  isPersonal: boolean;
+  /** The pod owner approves matches the user logs there */
+  needsApproval: boolean;
+};
+
 export type SearchResult = {
   id: string;
   username: string;

@@ -41,19 +41,28 @@ export async function signIn(page: Page, user: TestUser): Promise<void> {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-export type GuestSlot = { guest: string; commander?: string };
+/**
+ * A guest seat. `fromPod` taps the guest in the pod's player list (their
+ * usual commander comes with them) instead of typing a new guest.
+ */
+export type GuestSlot = { guest: string; commander?: string; fromPod?: boolean };
 export type PlayerSlot = { user: TestUser; deck: string; self?: boolean };
 
 /**
  * Logs a Free For All match through the real form and returns the new match id.
  * `players` fill the slots in order; `winner` is the slot index that won.
+ * `pod` picks the pod by name; without it the form's own default stays.
  */
 export async function logFreeForAllMatch(
   page: Page,
   players: Array<PlayerSlot | GuestSlot>,
-  winner: number
+  winner: number,
+  options: { pod?: string } = {}
 ): Promise<string> {
   await page.goto("/matches/new");
+  if (options.pod) {
+    await page.getByLabel("Pod").selectOption({ label: options.pod });
+  }
   await page.getByRole("button", { name: "Free For All" }).click();
 
   // The form opens with the format's minimum slots; add more if needed.
@@ -63,6 +72,11 @@ export async function logFreeForAllMatch(
   }
 
   for (const player of players) {
+    if ("guest" in player && player.fromPod) {
+      // Fills the first empty seat with the guest and their usual commander.
+      await podPlayerList(page).getByRole("button", { name: new RegExp(escapeRegExp(player.guest)) }).click();
+      continue;
+    }
     const input = slotInputs().first();
     await input.click();
     if ("guest" in player) {
@@ -100,6 +114,11 @@ async function chooseDeck(page: Page, commander: string): Promise<void> {
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The "Add Players" sidebar on the log screen. */
+export function podPlayerList(page: Page) {
+  return page.getByRole("region", { name: "Add players" });
 }
 
 /** The participant rows on a match page. */
