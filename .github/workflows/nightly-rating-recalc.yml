@@ -36,6 +36,9 @@ concurrency:
 jobs:
   recalc:
     runs-on: ubuntu-latest
+    # The Supabase URL and secret key are prod environment secrets, which
+    # only reach a job that names the environment.
+    environment: prod
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
