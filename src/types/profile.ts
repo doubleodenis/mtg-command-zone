@@ -57,13 +57,22 @@ export type ProfileUpdatePayload = {
 }
 
 /**
- * Leaderboard entry with ranking data
+ * One row of a pod leaderboard. Pod players include guests, who have no
+ * account: their username is null and their row links nowhere.
  */
-export type LeaderboardEntry = ProfileSummary & {
+export type LeaderboardEntry = {
+  /** Pod player id */
+  id: string
+  /** Account username, or null for a guest */
+  username: string | null
+  displayName: string
+  avatarUrl: string | null
   rating: number
   matchesPlayed: number
   wins: number
   winRate: number
   rank: number
-  formatSlug?: string // Optional format identifier for filtering
+  /** Set on a single format's row; absent on the combined row */
+  formatSlug?: string
+  formatName?: string
 }

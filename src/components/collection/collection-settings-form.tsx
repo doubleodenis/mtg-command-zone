@@ -55,8 +55,8 @@ export function CollectionSettingsForm({
   const [matchAddPermission, setMatchAddPermission] = React.useState<MatchAddPermission>(
     collection.matchAddPermission
   );
-  const [autoApproveMembers, setAutoApproveMembers] = React.useState(
-    collection.autoApproveMembers
+  const [requireConfirmation, setRequireConfirmation] = React.useState(
+    collection.requireConfirmation
   );
   
   // UI state
@@ -72,7 +72,7 @@ export function CollectionSettingsForm({
     description !== (collection.description ?? "") ||
     isPublic !== collection.isPublic ||
     matchAddPermission !== collection.matchAddPermission ||
-    autoApproveMembers !== collection.autoApproveMembers;
+    requireConfirmation !== collection.requireConfirmation;
 
   const canSave = name.trim().length > 0 && hasChanges;
 
@@ -89,7 +89,7 @@ export function CollectionSettingsForm({
         description: description.trim() || null,
         isPublic,
         matchAddPermission,
-        autoApproveMembers,
+        requireConfirmation,
       });
 
       if (!result.success) {
@@ -219,9 +219,9 @@ export function CollectionSettingsForm({
           <div className="flex items-start gap-3">
             <input
               type="checkbox"
-              id="auto-approve-members"
-              checked={autoApproveMembers}
-              onChange={(e) => setAutoApproveMembers(e.target.checked)}
+              id="require-confirmation"
+              checked={requireConfirmation}
+              onChange={(e) => setRequireConfirmation(e.target.checked)}
               className={cn(
                 "mt-1 h-5 w-5 rounded",
                 "border-2 border-card-border bg-card",
@@ -232,15 +232,14 @@ export function CollectionSettingsForm({
             />
             <div>
               <label
-                htmlFor="auto-approve-members"
+                htmlFor="require-confirmation"
                 className="text-text-1 font-medium cursor-pointer"
               >
-                Auto-confirm members
+                Players confirm their own results
               </label>
               <p className="text-text-2 text-sm mt-0.5">
-                When enabled, collection members are automatically confirmed for matches
-                added to this collection — no manual approval needed. Members can still
-                update their deck afterward to keep commander stats accurate.
+                Off: a match counts as soon as it's logged. On: everyone except the
+                person who logged it confirms their seat before it counts.
               </p>
             </div>
           </div>

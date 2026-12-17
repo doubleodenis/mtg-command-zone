@@ -5,13 +5,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader, Section } from "@/components/layout";
 import { MatchPreviewCard } from "@/components/match/match-preview-card";
 import { DashboardStatCard } from "@/components/features/dashboard-stat-card";
-// HIDDEN: Global leaderboards disabled - uncomment to re-enable
-// import { LeaderboardWithFilter } from "@/components/features/leaderboard-with-filter";
 import { TopCommandersList } from "@/components/features/top-commanders-list";
 import { PendingConfirmationCard } from "@/components/features/pending-confirmation-card";
 import { CollectionActivityCard } from "@/components/features/collection-activity-card";
-// HIDDEN: Rating system disabled - uncomment to re-enable
-// import { RatingHistoryChart } from "@/components/features/rating-history-chart";
 import { NavbarSearch } from "@/components/features/navbar-search";
 import { LandingHero } from "@/components/features/landing-hero";
 // Raw database queries
@@ -20,10 +16,7 @@ import {
   getUserStats,
   getActiveDecks,
   getUserDecksWithStats,
-  getFormats,
-  getLeaderboard,
 } from "@/lib/supabase";
-import type { LeaderboardEntry } from "@/types/profile";
 // Business logic / data transformations
 import {
   getPlatformStats,
@@ -57,48 +50,12 @@ async function GlobalDashboard() {
   const supabase = await createClient();
 
   // Fetch real data, with mock fallbacks
-  const [platformStatsResult, 
-    // formatsResult, 
-    recentMatchesResult, 
-    topCommandersResult] = await Promise.all([
+  const [platformStatsResult, recentMatchesResult, topCommandersResult] = await Promise.all([
     getPlatformStats(supabase),
-    // getFormats(supabase),
     getRecentMatchCards(supabase, { limit: 5 }),
     getTopCommanders(supabase, { limit: 5 }),
   ]);
 
-  // HIDDEN: Global leaderboards disabled - uncomment to re-enable
-  // const formats = formatsResult.success ? formatsResult.data : [];
-  // const leaderboardPromises = formats.map((f) => 
-  //   getLeaderboard(supabase, f.id, 20).then(result => ({ format: f, result }))
-  // );
-  // const leaderboardResults = await Promise.all(leaderboardPromises);
-  // const allEntries: LeaderboardEntry[] = [];
-  // for (const { format, result } of leaderboardResults) {
-  //   if (!result.success) continue;
-  //   for (const entry of result.data) {
-  //     allEntries.push({ ...entry, formatSlug: format.slug });
-  //   }
-  // }
-  // const userMap = new Map<string, LeaderboardEntry>();
-  // for (const entry of allEntries) {
-  //   const existing = userMap.get(entry.id);
-  //   if (existing) {
-  //     existing.matchesPlayed += entry.matchesPlayed;
-  //     existing.wins += entry.wins;
-  //     existing.rating = Math.max(existing.rating, entry.rating);
-  //     existing.winRate = existing.matchesPlayed > 0
-  //       ? Math.round((existing.wins / existing.matchesPlayed) * 100)
-  //       : 0;
-  //   } else {
-  //     userMap.set(entry.id, { ...entry, formatSlug: undefined });
-  //   }
-  // }
-  // const aggregatedEntries = Array.from(userMap.values())
-  //   .sort((a, b) => b.matchesPlayed - a.matchesPlayed || b.rating - a.rating)
-  //   .slice(0, 5)
-  //   .map((entry, index) => ({ ...entry, rank: index + 1 }));
-  // const leaderboard = [...aggregatedEntries, ...allEntries];
 
   // Use real data with empty state fallbacks
   const platformStats = platformStatsResult.success 
@@ -133,23 +90,6 @@ async function GlobalDashboard() {
         </div>
       </Section>
 
-      {/* HIDDEN: Global leaderboards disabled - uncomment to re-enable
-      <Section title="TOP PLAYERS" action={
-        <Link href="/leaderboards" className="text-sm text-accent hover:text-accent-fill transition-colors">
-          View All
-        </Link>
-      }>
-        <Card>
-          <CardContent className="p-0">
-            {leaderboard.length > 0 ? (
-              <LeaderboardWithFilter entries={leaderboard} />
-            ) : (
-              <p className="text-text-2 text-center py-8">No rankings yet. Be the first to play!</p>
-            )}
-          </CardContent>
-        </Card>
-      </Section>
-      */}
 
       {/* Recent Matches */}
       <Section title="RECENT MATCHES" action={
@@ -220,7 +160,6 @@ async function PersonalDashboard({ userId }: { userId: string }) {
     userDecksResult,
     userDecksWithStatsResult,
     topCommandersResult,
-    formatsResult,
   ] = await Promise.all([
     getProfileById(supabase, userId),
     getUserStats(supabase, userId),
@@ -230,44 +169,7 @@ async function PersonalDashboard({ userId }: { userId: string }) {
     getActiveDecks(supabase, userId),
     getUserDecksWithStats(supabase, userId),
     getTopCommanders(supabase, { limit: 1 }),
-    getFormats(supabase),
   ]);
-
-  // Fetch leaderboard for all formats to find top win rate player
-  const formats = formatsResult.success ? formatsResult.data : [];
-  const leaderboardPromises = formats.map((f) =>
-    getLeaderboard(supabase, f.id, 50).then(result => ({ format: f, result }))
-  );
-  const leaderboardResults = await Promise.all(leaderboardPromises);
-
-  // Aggregate leaderboard entries across all formats
-  const allEntries: LeaderboardEntry[] = [];
-  for (const { result } of leaderboardResults) {
-    if (!result.success) continue;
-    for (const entry of result.data) {
-      allEntries.push(entry);
-    }
-  }
-
-  // Merge entries by user (sum matches/wins, recalculate win rate)
-  const userMap = new Map<string, LeaderboardEntry>();
-  for (const entry of allEntries) {
-    const existing = userMap.get(entry.id);
-    if (existing) {
-      existing.matchesPlayed += entry.matchesPlayed;
-      existing.wins += entry.wins;
-      existing.winRate = existing.matchesPlayed > 0
-        ? Math.round((existing.wins / existing.matchesPlayed) * 100)
-        : 0;
-    } else {
-      userMap.set(entry.id, { ...entry });
-    }
-  }
-
-  // Find player with highest win rate (minimum 5 matches)
-  const topWinRatePlayer = Array.from(userMap.values())
-    .filter(p => p.matchesPlayed >= 5)
-    .sort((a, b) => b.winRate - a.winRate)[0] ?? null;
 
   // Extract data with fallbacks
   const displayName = profileResult.success 
@@ -343,19 +245,12 @@ async function PersonalDashboard({ userId }: { userId: string }) {
             sublabel={topCommander?.commanderName ?? TOP_COMMANDER_EMPTY_LABEL}
           />
           <DashboardStatCard 
-            label="Top Player WR" 
-            animatedValue={topWinRatePlayer?.winRate ?? 0} 
-            suffix="%"
-            sublabel={topWinRatePlayer?.displayName ?? topWinRatePlayer?.username ?? "No data"}
+            label="Games Played" 
+            animatedValue={stats.totalMatches} 
           />
         </div>
       </Section>
 
-      {/* HIDDEN: Rating system disabled - uncomment to re-enable
-      <Section title="RATING HISTORY">
-        <RatingHistoryChart data={ratingHistory} height={180} />
-      </Section>
-      */}
 
       {/* Collections Activity */}
       <Section 

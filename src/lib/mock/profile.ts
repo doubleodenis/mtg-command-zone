@@ -112,9 +112,12 @@ export function createMockLeaderboardEntry(
   rank: number,
   overrides: Partial<LeaderboardEntry> = {}
 ): LeaderboardEntry {
-  const profile = createMockProfileSummary(overrides)
+  const profile = createMockProfileSummary()
   return {
-    ...profile,
+    id: profile.id,
+    username: profile.username,
+    displayName: profile.displayName ?? profile.username,
+    avatarUrl: profile.avatarUrl,
     rating: 1200 - (rank - 1) * 25,
     matchesPlayed: 50 + Math.floor(Math.random() * 100),
     wins: 25 + Math.floor(Math.random() * 50),

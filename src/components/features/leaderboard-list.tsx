@@ -5,37 +5,29 @@ import Link from 'next/link'
 import { Avatar, RatingDisplay } from '@/components/ui'
 import { MotionList, MotionListItem } from '@/components/ui/motion'
 import { cn } from '@/lib/utils'
-import type { LeaderboardEntry, FormatSlug } from '@/types'
+import type { LeaderboardEntry } from '@/types'
 
-const FORMAT_OPTIONS: { value: FormatSlug | 'all'; label: string }[] = [
-  { value: 'all', label: 'All Formats' },
-  { value: 'ffa', label: 'FFA' },
-  { value: '1v1', label: '1v1' },
-  { value: 'pentagram', label: 'Pentagram' },
-]
+const COMBINED = 'combined'
+
+export type LeaderboardFormat = {
+  slug: string
+  name: string
+  entries: LeaderboardEntry[]
+}
 
 // ============================================================================
-// LeaderboardRow - Shared row component for consistent rendering
+// LeaderboardRow
 // ============================================================================
 
 interface LeaderboardRowProps {
   entry: LeaderboardEntry
-  /** Show win rate column (hidden on small screens in filtered view) */
-  showWinRate?: boolean
-  /** Additional class for responsive win rate visibility */
+  /** Class for the win rate column (lets callers hide it on small screens) */
   winRateClassName?: string
 }
 
-function LeaderboardRow({ 
-  entry, 
-  showWinRate = true,
-  winRateClassName = "w-32 text-right" 
-}: LeaderboardRowProps) {
-  return (
-    <Link
-      href={`/player/${entry.username}`}
-      className="flex items-center gap-4 px-4 py-3 hover:bg-bg-raised/50 transition-colors"
-    >
+function LeaderboardRow({ entry, winRateClassName = 'w-32 text-right' }: LeaderboardRowProps) {
+  const content = (
+    <>
       {/* Rank */}
       <span
         className={cn(
@@ -49,127 +41,123 @@ function LeaderboardRow({
         {entry.rank}
       </span>
 
-      {/* Avatar */}
-      <Avatar src={entry.avatarUrl} fallback={entry.displayName || entry.username} size="sm" />
+      <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" />
 
-      {/* Name & Stats */}
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-text-1 truncate">{entry.displayName || entry.username}</p>
-        <p className="text-mono-xs text-text-2">@{entry.username}</p>
+        <p className="font-medium text-text-1 truncate">{entry.displayName}</p>
+        <p className="text-mono-xs text-text-2">
+          {entry.username ? `@${entry.username}` : 'Guest'} · {entry.matchesPlayed}{' '}
+          {entry.matchesPlayed === 1 ? 'game' : 'games'}
+        </p>
       </div>
 
-      {/* Win Rate */}
-      {showWinRate && (
-        <span className={cn("text-sm font-medium text-text-2", winRateClassName)}>
-          {entry.winRate}% WR
-        </span>
-      )}
+      <span className={cn('text-sm font-medium text-text-2', winRateClassName)}>
+        {entry.winRate}% WR
+      </span>
 
-      {/* Rating */}
       <RatingDisplay rating={entry.rating} animated />
+    </>
+  )
+
+  const className = 'flex items-center gap-4 px-4 py-3'
+
+  // Guests have no profile page, so their row isn't a link.
+  if (!entry.username) {
+    return <div className={className}>{content}</div>
+  }
+
+  return (
+    <Link
+      href={`/player/${entry.username}`}
+      className={cn(className, 'hover:bg-bg-raised/50 transition-colors')}
+    >
+      {content}
     </Link>
   )
 }
 
 // ============================================================================
-// LeaderboardList - Main component with optional format filter
+// LeaderboardList
 // ============================================================================
 
 interface LeaderboardListProps {
+  /** Combined pod ratings, ranked */
   entries: LeaderboardEntry[]
-  /** Show format filter tabs */
-  showFormatFilter?: boolean
-  /** Empty state message when no entries */
+  /** Per-format rankings; when given, tabs switch between combined and each format */
+  formats?: LeaderboardFormat[]
+  /** Show at most this many rows */
+  limit?: number
   emptyMessage?: string
-  /** Secondary empty state message */
   emptySubMessage?: string
 }
 
 /**
- * Unified leaderboard list component.
- * Can display a simple list or include format filter tabs.
- * 
- * @example
- * // Simple leaderboard preview
- * <LeaderboardList entries={topPlayers} />
- * 
- * // With format filter
- * <LeaderboardList entries={allEntries} showFormatFilter />
+ * A pod's leaderboard. Leads with the combined rating (the games-weighted
+ * average of a player's format ratings in the pod) and can switch to one
+ * format. Guests are ranked like everyone else.
  */
-export function LeaderboardList({ 
-  entries, 
-  showFormatFilter = false,
+export function LeaderboardList({
+  entries,
+  formats = [],
+  limit,
   emptyMessage = 'No players ranked yet',
   emptySubMessage = 'Play some matches to see the leaderboard',
 }: LeaderboardListProps) {
-  const [selectedFormat, setSelectedFormat] = useState<FormatSlug | 'all'>('all')
+  const [selected, setSelected] = useState<string>(COMBINED)
 
-  // Filter and rank entries based on format selection
-  const displayEntries = showFormatFilter
-    ? (() => {
-        const filtered = selectedFormat === 'all'
-          ? entries.filter(e => !e.formatSlug)
-          : entries.filter(e => e.formatSlug === selectedFormat)
-        
-        return filtered
-          .sort((a, b) => b.matchesPlayed - a.matchesPlayed || b.rating - a.rating)
-          .slice(0, 10)
-          .map((entry, index) => ({ ...entry, rank: index + 1 }))
-      })()
-    : entries
+  const showTabs = formats.length > 0
+  const current =
+    selected === COMBINED ? null : (formats.find((f) => f.slug === selected) ?? null)
+  const list = current ? current.entries : entries
+  const displayEntries = limit ? list.slice(0, limit) : list
 
-  const formatLabel = showFormatFilter && selectedFormat !== 'all'
-    ? FORMAT_OPTIONS.find(o => o.value === selectedFormat)?.label || selectedFormat
-    : null
-
-  const isEmpty = displayEntries.length === 0
+  const tabs = [
+    { value: COMBINED, label: 'Combined' },
+    ...formats.map((f) => ({ value: f.slug, label: f.name })),
+  ]
 
   return (
     <div className="overflow-hidden">
-      {/* Format filter tabs (optional) */}
-      {showFormatFilter && (
-        <div className="flex gap-1 px-4 py-3 border-b border-card-border overflow-x-auto">
-          {FORMAT_OPTIONS.map((option) => (
+      {showTabs && (
+        <div
+          role="tablist"
+          aria-label="Leaderboard format"
+          className="flex gap-1 px-4 py-3 border-b border-card-border overflow-x-auto"
+        >
+          {tabs.map((tab) => (
             <button
-              key={option.value}
-              onClick={() => setSelectedFormat(option.value)}
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={selected === tab.value}
+              onClick={() => setSelected(tab.value)}
               className={cn(
                 'px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap',
-                selectedFormat === option.value
+                selected === tab.value
                   ? 'bg-accent text-white'
                   : 'text-text-2 hover:text-text-1 hover:bg-surface'
               )}
             >
-              {option.label}
+              {tab.label}
             </button>
           ))}
         </div>
       )}
 
-      {/* Leaderboard entries */}
-      {isEmpty ? (
+      {displayEntries.length === 0 ? (
         <div className="px-4 py-8 text-center">
           <p className="text-text-3 text-sm">
-            {formatLabel 
-              ? `No players ranked in ${formatLabel}` 
-              : emptyMessage
-            }
+            {current ? `No players ranked in ${current.name}` : emptyMessage}
           </p>
-          {emptySubMessage && (
-            <p className="text-text-3 text-xs mt-1">{emptySubMessage}</p>
-          )}
+          {emptySubMessage && <p className="text-text-3 text-xs mt-1">{emptySubMessage}</p>}
         </div>
       ) : (
-        <MotionList 
-          className="divide-y divide-card-border" 
-          key={showFormatFilter ? selectedFormat : 'static'}
-          fast
-        >
+        <MotionList className="divide-y divide-card-border" key={selected} fast>
           {displayEntries.map((entry) => (
-            <MotionListItem key={`${entry.id}-${entry.formatSlug ?? 'all'}`}>
-              <LeaderboardRow 
-                entry={entry} 
-                winRateClassName={showFormatFilter ? "hidden sm:block w-20 text-right" : "w-32 text-right"}
+            <MotionListItem key={`${entry.id}-${entry.formatSlug ?? COMBINED}`}>
+              <LeaderboardRow
+                entry={entry}
+                winRateClassName={showTabs ? 'hidden sm:block w-20 text-right' : 'w-32 text-right'}
               />
             </MotionListItem>
           ))}
@@ -177,18 +165,4 @@ export function LeaderboardList({
       )}
     </div>
   )
-}
-
-// ============================================================================
-// Backwards compatibility exports
-// ============================================================================
-
-/** @deprecated Use LeaderboardList instead */
-export function LeaderboardPreview({ entries }: { entries: LeaderboardEntry[] }) {
-  return <LeaderboardList entries={entries} />
-}
-
-/** @deprecated Use LeaderboardList with showFormatFilter prop instead */
-export function LeaderboardWithFilter({ entries }: { entries: LeaderboardEntry[] }) {
-  return <LeaderboardList entries={entries} showFormatFilter />
 }

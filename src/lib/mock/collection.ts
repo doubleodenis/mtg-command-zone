@@ -42,7 +42,7 @@ export function createMockCollection(
     description: 'A collection of epic Commander matches',
     isPublic: true,
     matchAddPermission: 'any_member',
-    autoApproveMembers: false,
+    requireConfirmation: false,
     isPersonal: false,
     createdAt: generateMockDate(90),
     ...overrides,

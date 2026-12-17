@@ -86,8 +86,8 @@ npm install
 Expected tables (main ones):
 - `profiles`, `friends`, `decks`, `formats`
 - `matches`, `match_participants` (guests are participants with a `placeholder_name`)
-- `collections`, `collection_members`, `collection_matches`
-- `ratings`, `rating_history`, `notifications`
+- `collections` (pods), `collection_members`, `collection_matches`, `pod_players`
+- `pod_ratings`, `pod_rating_history`, `notifications`
 
 ### 6. Configure OAuth Providers
 
@@ -172,7 +172,9 @@ supabase/migrations/
 ├── 005_match_invite_tokens.sql
 ├── 006_rating_write_functions.sql
 ├── 007_rating_recalc_functions.sql
-├── ...                           # And more
+├── ...
+├── 033_pod_players.sql          # Guests are pod players, claimed by invite link
+├── 034_pod_ratings.sql          # Per-pod, per-format ratings; optional confirmation
 ```
 
 ### Seed Data
@@ -286,7 +288,7 @@ The project uses GitHub Actions for CI. On every pull request to `main`, the fol
 
 #### End-to-end Tests (`ci.yml`)
 - Starts a local Supabase instance, builds the app and runs the Playwright tests in `e2e/` against it with freshly created test users
-- Covers logging a match with a friend, a guest and a winner, confirming a match, sending and accepting a friend request, the notification bell, logging in a pod, and claiming a guest with their invite link
+- Covers logging a match in a pod with a guest and a winner, the pod leaderboard, confirming a match in a pod that asks for it, sending and accepting a friend request, the notification bell, logging in a pod, and claiming a guest with their invite link
 - Never touches production: the test helpers refuse any Supabase address that isn't local. See [`e2e/README.md`](e2e/README.md) to run them yourself
 
 ### Continuous Deployment
@@ -350,7 +352,7 @@ src/
 - [ ] Mobile app with React Native
 - [ ] Match comments/notes
 - [ ] Deck list integration
-- [ ] Elo/rating system
+- [x] Pod ratings per format, with a combined rating per player
 
 ---
 

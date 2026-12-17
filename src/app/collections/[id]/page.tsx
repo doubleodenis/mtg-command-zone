@@ -5,7 +5,7 @@ import { Avatar, Badge } from "@/components/ui";
 import { Section } from "@/components/layout";
 import { MatchLog } from "@/components/match";
 import { PendingMatchApprovals } from "@/components/collection";
-import { LeaderboardWithFilter } from "@/components/features/leaderboard-with-filter";
+import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { TopCommandersList } from "@/components/features/top-commanders-list";
 import { DashboardStatCard } from "@/components/features/dashboard-stat-card";
 import { createClient } from "@/lib/supabase/server";
@@ -13,13 +13,12 @@ import {
   getCollectionWithMembers,
   isCollectionMember,
   getPendingMatchApprovalsWithDetails,
+  getPodLeaderboard,
 } from "@/lib/supabase";
 import {
   getRecentMatchCards,
   getTopCommanders,
   getUserStats,
-  getLeaderboardData,
-  getTopPlayerBy,
   TOP_COMMANDER_EMPTY_LABEL,
 } from "@/lib/services";
 import type { CollectionMemberWithProfile, PendingMatchApproval } from "@/types";
@@ -64,14 +63,14 @@ export default async function CollectionPage({ params }: PageProps) {
 
   // Fetch additional data in parallel
   const [leaderboardResult, matchesResult, commandersResult] = await Promise.all([
-    getLeaderboardData(supabase, { collectionId: id, limitPerFormat: 50, aggregatedLimit: 10 }),
+    getPodLeaderboard(supabase, id),
     getRecentMatchCards(supabase, { limit: 8, collectionId: id, viewerUserId: user?.id }),
     getTopCommanders(supabase, { limit: 5, collectionId: id }),
   ]);
 
-  const { entries: leaderboard, aggregatedEntries } = leaderboardResult.success
+  const leaderboard = leaderboardResult.success
     ? leaderboardResult.data
-    : { entries: [], aggregatedEntries: [] };
+    : { combined: [], formats: [] };
 
   const recentMatches = matchesResult.success ? matchesResult.data : [];
   const topCommanders = commandersResult.success ? commandersResult.data : [];
@@ -90,8 +89,11 @@ export default async function CollectionPage({ params }: PageProps) {
   // Highest win rate among commanders with enough games to rank
   const topCommander = topCommanders.find((c) => c.qualified) ?? null;
   
-  // Get highest win rate player from aggregated leaderboard
-  const topWinRatePlayer = getTopPlayerBy(aggregatedEntries, 'winRate') ?? null;
+  // Highest win rate among players with at least 5 rated games in the pod
+  const topWinRatePlayer =
+    [...leaderboard.combined]
+      .filter((p) => p.matchesPlayed >= 5)
+      .sort((a, b) => b.winRate - a.winRate || b.matchesPlayed - a.matchesPlayed)[0] ?? null;
 
   // Get current user's stats for this collection
   let myWinRate = 0;
@@ -224,7 +226,11 @@ export default async function CollectionPage({ params }: PageProps) {
       >
         <Card>
           <CardContent className="p-0">
-            <LeaderboardWithFilter entries={leaderboard} />
+            <LeaderboardList
+              entries={leaderboard.combined}
+              formats={leaderboard.formats}
+              limit={10}
+            />
           </CardContent>
         </Card>
       </Section>

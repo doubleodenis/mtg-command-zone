@@ -18,7 +18,7 @@ type CollectionFormData = {
   description: string;
   isPublic: boolean;
   matchAddPermission: MatchAddPermission;
-  autoApproveMembers: boolean;
+  requireConfirmation: boolean;
 };
 
 interface CollectionFormProps {
@@ -70,7 +70,7 @@ export function CollectionForm({
   const [isPublic, setIsPublic] = React.useState(false);
   const [matchAddPermission, setMatchAddPermission] =
     React.useState<MatchAddPermission>("any_member");
-  const [autoApproveMembers, setAutoApproveMembers] = React.useState(true);
+  const [requireConfirmation, setRequireConfirmation] = React.useState(false);
 
   const canSubmit = name.trim().length > 0;
 
@@ -87,7 +87,7 @@ export function CollectionForm({
         description: description.trim(),
         isPublic,
         matchAddPermission,
-        autoApproveMembers,
+        requireConfirmation,
       };
 
       if (onSubmit) {
@@ -108,7 +108,7 @@ export function CollectionForm({
           description: formData.description || null,
           isPublic: formData.isPublic,
           matchAddPermission: formData.matchAddPermission,
-          autoApproveMembers: formData.autoApproveMembers,
+          requireConfirmation: formData.requireConfirmation,
         };
 
         const result = await createCollection(supabase, user.id, payload);
@@ -237,9 +237,9 @@ export function CollectionForm({
           <div className="flex items-start gap-3">
             <input
               type="checkbox"
-              id="auto-approve-members"
-              checked={autoApproveMembers}
-              onChange={(e) => setAutoApproveMembers(e.target.checked)}
+              id="require-confirmation"
+              checked={requireConfirmation}
+              onChange={(e) => setRequireConfirmation(e.target.checked)}
               className={cn(
                 "mt-1 h-5 w-5 rounded",
                 "border-2 border-card-border bg-card",
@@ -250,15 +250,14 @@ export function CollectionForm({
             />
             <div>
               <label
-                htmlFor="auto-approve-members"
+                htmlFor="require-confirmation"
                 className="text-text-1 font-medium cursor-pointer"
               >
-                Auto-confirm members
+                Players confirm their own results
               </label>
               <p className="text-text-2 text-sm mt-0.5">
-                Collection members are automatically confirmed for matches added
-                to this collection — no manual approval needed. Members can still
-                update their deck afterward to keep commander stats accurate.
+                Off: a match counts as soon as it's logged. On: everyone except the
+                person who logged it confirms their seat before it counts.
               </p>
             </div>
           </div>

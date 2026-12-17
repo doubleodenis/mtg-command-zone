@@ -348,7 +348,6 @@ export function MatchPreviewCard({
                 <RatingDelta 
                   delta={userParticipant.ratingDelta.delta} 
                   size="lg" 
-                  isPreview={userParticipant.ratingDelta.isPreview}
                   animated
                 />
               )}

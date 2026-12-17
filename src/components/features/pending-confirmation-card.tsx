@@ -23,12 +23,11 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
   const { match, participantId } = confirmation
   const [isConfirming, setIsConfirming] = React.useState(false)
   const [showDeckSelect, setShowDeckSelect] = React.useState(false)
-  const [showNoDeckWarning, setShowNoDeckWarning] = React.useState(false)
   const [selectedDeck, setSelectedDeck] = React.useState<string>('')
   const [error, setError] = React.useState<string | null>(null)
-  const [result, setResult] = React.useState<{ delta: number } | null>(null)
+  const [result, setResult] = React.useState<{ delta: number | null } | null>(null)
 
-  // Spec F4: the Unknown Deck placeholder never counts as a deck to confirm with.
+  // The Unknown Deck placeholder isn't offered as a deck to pick.
   const selectableDecks = React.useMemo(
     () => userDecks.filter((d) => d.deckName !== PLACEHOLDER_DECK_NAME),
     [userDecks]
@@ -57,20 +56,12 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
   }
 
   const onConfirmClick = () => {
-    // If user has no deck assigned
-    if (!confirmation.hasDeckAssigned) {
-      // Show deck selector if they have decks to choose from
-      if (selectableDecks.length > 0 && !selectedDeck) {
-        setShowDeckSelect(true)
-        return
-      }
-      // Show warning if they have no decks at all
-      if (selectableDecks.length === 0) {
-        setShowNoDeckWarning(true)
-        return
-      }
+    // Offer to pick a deck first when none is set; picking one is optional.
+    if (!confirmation.hasDeckAssigned && selectableDecks.length > 0) {
+      setShowDeckSelect(true)
+      return
     }
-    handleConfirm(selectedDeck || undefined)
+    handleConfirm()
   }
 
   // Show result state
@@ -85,9 +76,11 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
               </div>
               <div>
                 <p className="text-sm font-medium text-text-1">Match Confirmed!</p>
-                <p className="text-sm text-text-2">
-                  Rating change: {result.delta >= 0 ? '+' : ''}{result.delta}
-                </p>
+                {result.delta !== null && (
+                  <p className="text-sm text-text-2">
+                    Rating change: {result.delta >= 0 ? '+' : ''}{result.delta}
+                  </p>
+                )}
               </div>
             </div>
             <Link href={`/match/${match.id}`}>
@@ -104,7 +97,7 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
     return (
       <Card className="border-accent/30 bg-accent/5">
         <CardContent className="p-4 space-y-3">
-          <p className="text-sm font-medium text-text-1">Select your deck for this match:</p>
+          <p className="text-sm font-medium text-text-1">Which deck did you play? (optional)</p>
           <Select
             value={selectedDeck}
             onChange={(value) => setSelectedDeck(value)}
@@ -118,8 +111,8 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
             <Button size="sm" variant="secondary" onClick={() => setShowDeckSelect(false)}>
               Cancel
             </Button>
-            <Button size="sm" onClick={() => handleConfirm(selectedDeck)} disabled={!selectedDeck || isConfirming}>
-              {isConfirming ? 'Confirming...' : 'Confirm'}
+            <Button size="sm" onClick={() => handleConfirm(selectedDeck || undefined)} disabled={isConfirming}>
+              {isConfirming ? 'Confirming...' : selectedDeck ? 'Confirm' : 'Confirm without a deck'}
             </Button>
           </div>
         </CardContent>
@@ -127,37 +120,6 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
     )
   }
 
-  // Show warning when user has no deck
-  if (showNoDeckWarning) {
-    return (
-      <Card className="border-warning/30 bg-warning/5">
-        <CardContent className="p-4 space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-warning/20 flex items-center justify-center shrink-0">
-              <span className="text-warning text-lg">⚠</span>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-text-1">No deck selected</p>
-              <p className="text-sm text-text-2 mt-1">
-                You don't have any decks yet. Add a deck to confirm this match.
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-2 justify-end">
-            <Button size="sm" variant="secondary" onClick={() => setShowNoDeckWarning(false)}>
-              Cancel
-            </Button>
-            <Link href="/decks/new">
-              <Button size="sm" variant="outline">
-                Add Deck
-              </Button>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    )
-  }
-  
   return (
     <Card className="border-warning/30 bg-warning/5">
       <CardContent className="p-4">

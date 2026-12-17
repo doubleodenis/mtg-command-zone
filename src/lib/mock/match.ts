@@ -92,9 +92,6 @@ export function createMockMatch(overrides: Partial<Match> = {}): Match {
     matchData: createMockMatchData('ffa'),
     createdAt,
     locksAt: createdAt, // Mock matches are already locked
-    isDirty: false,
-    lastRecalculatedAt: null,
-    ratingsAppliedAt: createdAt,
     ...overrides,
   }
 }
@@ -112,8 +109,6 @@ export function createMockMatchParticipant(
     isWinner: false,
     confirmedAt: generateMockDate(7),
     participantStatus: 'confirmed',
-    claimedBy: null,
-    claimStatus: 'none',
     guestCommanderName: null,
     participantData: createMockParticipantData('ffa'),
     createdAt: generateMockDate(7),
@@ -132,9 +127,6 @@ export function createMockMatchParticipantWithDetails(
       : null,
     deck: participant.deckId
       ? createMockDeckSummary({ id: participant.deckId })
-      : null,
-    claimant: participant.claimedBy
-      ? createMockProfileSummary({ id: participant.claimedBy })
       : null,
     ...overrides,
   }
@@ -159,7 +151,6 @@ export function createMockParticipantDisplayInfo(
     isWinner: false,
     ratingDelta: { before: 1000, after: 1012, delta: 12, isPositive: true },
     participantData: null,
-    claimStatus: 'none',
     ...overrides,
   }
 }
@@ -225,9 +216,6 @@ export function createMockMatchWithParticipants(
     matchData: createMockMatchData(formatSlug),
     createdAt,
     locksAt: createdAt,
-    isDirty: false,
-    lastRecalculatedAt: null,
-    ratingsAppliedAt: createdAt,
     format,
     creator: createMockProfileSummary({ id: creatorId }),
     participants,
@@ -249,7 +237,6 @@ export function createMockMatchSummary(
     isFullyConfirmed: true,
     locksAt: playedAt,
     isLocked: true,
-    ratingsApplied: true,
     ...overrides,
   }
 }
@@ -266,9 +253,7 @@ export function createMockMatchCardData(
   return {
     ...createMockMatchSummary({ participantCount }),
     participants,
-    userParticipant: null, // Default to no user participant for global view
-    isDirty: false,
-    ratingsAppliedAt: null,
+    userParticipant: null,
     ...overrides,
   }
 }
@@ -407,8 +392,6 @@ export function createMockDashboardMatches(): MatchCardData[] {
       }),
       participants,
       userParticipant: null,
-      isDirty: false,
-      ratingsAppliedAt: null,
     };
   });
 }
@@ -483,8 +466,6 @@ export function createMockUserMatches(userId: string): MatchCardData[] {
       }),
       participants,
       userParticipant,
-      isDirty: false,
-      ratingsAppliedAt: null,
     };
   });
 }
@@ -642,8 +623,6 @@ export function createMockCollectionMatches(count = 10): MatchCardData[] {
       }),
       participants,
       userParticipant: null, // No specific user context
-      isDirty: false,
-      ratingsAppliedAt: null,
     }
   })
 }

@@ -30,16 +30,6 @@ export { rankCommanders, MIN_GAMES_TO_RANK, TOP_COMMANDER_EMPTY_LABEL } from './
 export type { CommanderStats, CommanderParticipationRow } from './top-commanders'
 export type { GetTopCommandersOptions } from './deck'
 
-// Leaderboard service
-export {
-  getLeaderboardData,
-  getLeaderboardByFormat,
-  aggregateLeaderboardEntries,
-  findPlayerInLeaderboard,
-  getTopPlayerBy,
-} from './leaderboard'
-export type { GetLeaderboardDataOptions, LeaderboardData } from './leaderboard'
-
 // Stats service
 export { getPlatformStats, getUserStats, getHeadToHeadComparison } from './stats'
 export type { PlatformStats, UserStats, GetUserStatsOptions, HeadToHeadComparison } from './stats'

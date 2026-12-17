@@ -4,7 +4,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, ColorIdentity } from "@/components/ui";
 import { Section } from "@/components/layout";
 import { DashboardStatCard } from "@/components/features/dashboard-stat-card";
-import { RatingHistoryChart } from "@/components/features/rating-history-chart";
 import { ColorRadarChart } from "@/components/features/color-radar-chart";
 import { PlayerComparisonCard } from "@/components/features/player-comparison-card";
 import { MatchPreviewCard } from "@/components/match/match-preview-card";
@@ -13,19 +12,15 @@ import { createClient } from "@/lib/supabase/server";
 import {
   getProfileByUsername,
   getUserStats,
-  getUserRatings,
   getFormatStats,
   getUserDecksWithStats,
-  getRatingHistory,
+  getPlayerPodStandings,
 } from "@/lib/supabase";
 import {
   getRecentMatchCards,
   getHeadToHeadComparison,
 } from "@/lib/services";
-import {
-  createMockRatingTimeline,
-} from "@/lib/mock";
-import type { RatingHistoryEntry } from "@/types";
+import type { PodStanding } from "@/types";
 
 // Type for color stats used in radar chart
 type ColorStats = {
@@ -40,7 +35,6 @@ type ColorStats = {
 type FormatStatEntry = {
   formatSlug: string;
   formatName: string;
-  rating: number;
   matchesPlayed: number;
   winRate: number;
 };
@@ -70,13 +64,12 @@ export default async function PlayerProfilePage({ params }: PageProps) {
   const isOwnProfile = currentUser?.id === profile.id;
 
   // Fetch all user data in parallel
-  const [statsResult, ratingsResult, formatStatsResult, recentMatchesResult, userDecksResult, ratingHistoryResult] = await Promise.all([
+  const [statsResult, standingsResult, formatStatsResult, recentMatchesResult, userDecksResult] = await Promise.all([
     getUserStats(supabase, profile.id),
-    getUserRatings(supabase, profile.id),
+    getPlayerPodStandings(supabase, profile.id),
     getFormatStats(supabase, profile.id),
     getRecentMatchCards(supabase, { userId: profile.id, viewerUserId: currentUser?.id, limit: 5 }),
     getUserDecksWithStats(supabase, profile.id),
-    getRatingHistory(supabase, profile.id, { limit: 20 }),
   ]);
 
   // Extract data with fallbacks
@@ -89,7 +82,10 @@ export default async function PlayerProfilePage({ params }: PageProps) {
     longestWinStreak: 0,
   };
   
-  const ratings = ratingsResult.success ? ratingsResult.data : [];
+  // Pod ratings the viewer can see (pods they share with this player)
+  const podStandings = standingsResult.success
+    ? [...standingsResult.data].sort((a, b) => b.matchesPlayed - a.matchesPlayed)
+    : [];
   const formatStats = formatStatsResult.success ? formatStatsResult.data : [];
   const recentMatches = recentMatchesResult.success ? recentMatchesResult.data : [];
   
@@ -99,24 +95,13 @@ export default async function PlayerProfilePage({ params }: PageProps) {
     .sort((a, b) => b.stats.gamesPlayed - a.stats.gamesPlayed)
     .slice(0, 5);
 
-  // Transform RatingHistory to RatingHistoryEntry for the chart
-  // Data is fetched in descending order (newest first), reverse for chronological display
-  const ratingTimeline: RatingHistoryEntry[] = ratingHistoryResult.success && ratingHistoryResult.data.length > 0
-    ? ratingHistoryResult.data.map(entry => ({
-        ...entry,
-        matchDate: entry.createdAt,
-        isWin: entry.delta > 0,
-        opponentCount: 3, // Default, would need additional query for accurate count
-      })).reverse()
-    : createMockRatingTimeline(20, ratings.length > 0 
-        ? Math.round(ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length)
-        : 1000
-      );
-
-  // Calculate overall rating (average of format ratings or default)
-  const overallRating = ratings.length > 0
-    ? Math.round(ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length)
-    : 1000;
+  // Best commander: highest win rate among decks with 3+ games, else the most played
+  const bestCommander =
+    [...userDecks]
+      .filter((d) => d.stats.gamesPlayed >= 3)
+      .sort((a, b) => b.stats.winRate - a.stats.winRate || b.stats.gamesPlayed - a.stats.gamesPlayed)[0] ??
+    topCommanders[0] ??
+    null;
 
   // Get real head-to-head comparison only when viewing another user's profile
   let comparisonData = null;
@@ -147,7 +132,6 @@ export default async function PlayerProfilePage({ params }: PageProps) {
   const formattedFormatStats = formatStats.map((s) => ({
     formatSlug: s.formatName.toLowerCase().replace(/ /g, '-'),
     formatName: s.formatName,
-    rating: ratings.find(r => r.formatId === s.formatId)?.rating ?? 1000,
     matchesPlayed: s.totalMatches,
     winRate: s.winRate,
   }));
@@ -167,10 +151,6 @@ export default async function PlayerProfilePage({ params }: PageProps) {
       {/* Stats Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <DashboardStatCard
-          label="Overall Rating"
-          animatedValue={overallRating}
-        />
-        <DashboardStatCard
           label="Win Rate"
           animatedValue={stats.winRate}
           suffix="%"
@@ -181,10 +161,14 @@ export default async function PlayerProfilePage({ params }: PageProps) {
           animatedValue={stats.totalMatches}
         />
         <DashboardStatCard
-          label="Best Streak"
-          animatedValue={stats.longestWinStreak}
-          suffix=" wins"
-          sublabel={stats.currentStreak > 0 ? `🔥 Current: ${stats.currentStreak}` : undefined}
+          label="Best Commander"
+          animatedValue={bestCommander?.stats.winRate ?? 0}
+          suffix="%"
+          sublabel={bestCommander?.commanderName ?? "No decks yet"}
+        />
+        <DashboardStatCard
+          label="Pods"
+          animatedValue={podStandings.length}
         />
       </div>
 
@@ -192,9 +176,13 @@ export default async function PlayerProfilePage({ params }: PageProps) {
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Left Column - Charts & Stats */}
         <div className="lg:col-span-2 space-y-8">
-          {/* Rating History */}
-          <Section title="RATING HISTORY">
-            <RatingHistoryChart data={ratingTimeline} height={200} />
+          {/* Ratings in each pod */}
+          <Section title="POD RATINGS">
+            <Card>
+              <CardContent className="p-0">
+                <PodStandingsList standings={podStandings} />
+              </CardContent>
+            </Card>
           </Section>
 
           {/* Recent Matches */}
@@ -359,12 +347,43 @@ function FormatStatsList({
             </p>
           </div>
           <div className="text-right">
-            <p className="font-display font-bold text-text-1">
-              {format.rating.toLocaleString()}
-            </p>
-            <p className="text-sm text-text-2">{format.winRate}% WR</p>
+            <p className="font-display font-bold text-text-1">{format.winRate}%</p>
+            <p className="text-sm text-text-2">win rate</p>
           </div>
         </div>
+      ))}
+    </div>
+  );
+}
+
+function PodStandingsList({ standings }: { standings: PodStanding[] }) {
+  if (standings.length === 0) {
+    return <p className="text-text-3 text-sm text-center py-8">No rated pod games yet</p>;
+  }
+
+  return (
+    <div className="divide-y divide-card-border">
+      {standings.map((standing) => (
+        <Link
+          key={standing.podPlayerId}
+          href={`/collections/${standing.collectionId}/leaderboard`}
+          className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-surface transition-colors"
+        >
+          <div className="min-w-0">
+            <p className="font-medium text-text-1 truncate">{standing.collectionName}</p>
+            <p className="text-mono-sm text-text-2 truncate">
+              {standing.formats
+                .map((f) => `${f.formatName} ${f.rating.toLocaleString()}`)
+                .join(" · ")}
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="font-display font-bold text-text-1">{standing.rating.toLocaleString()}</p>
+            <p className="text-sm text-text-2">
+              {standing.matchesPlayed} games · {standing.wins}W
+            </p>
+          </div>
+        </Link>
       ))}
     </div>
   );

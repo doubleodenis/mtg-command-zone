@@ -41,7 +41,6 @@ interface ParticipantListProps {
   matchCreatorId: string;
   matchCreatorUsername: string;
   /** Whether ratings have already been applied to this match */
-  ratingsApplied?: boolean;
 }
 
 /**
@@ -53,7 +52,6 @@ export function ParticipantList({
   participants,
   currentUserId,
   userDecks,
-  ratingsApplied = false,
 }: ParticipantListProps) {
   const router = useRouter();
   
@@ -163,12 +161,11 @@ export function ParticipantList({
 
               {/* Badges and actions - stacks below on mobile */}
               <div className="flex items-center gap-2 pl-9 sm:pl-0 flex-wrap">
-                {/* Rating delta for confirmed participants or preview for pending */}
+                {/* Pod rating change, once the seat has been rated */}
                 {participant.ratingDelta && (
                   <RatingDelta 
                     delta={participant.ratingDelta.delta} 
                     size="md"
-                    isPreview={participant.ratingDelta.isPreview}
                   />
                 )}
 
@@ -209,7 +206,6 @@ export function ParticipantList({
         currentDeckId={selectedDeckId}
         decks={userDecks}
         isConfirmed={selectedIsConfirmed}
-        ratingsApplied={ratingsApplied}
       />
 
     </>

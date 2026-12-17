@@ -10,17 +10,9 @@ import type { ProfileSummary } from './profile'
  */
 export type NotificationType =
   | 'match_pending_confirmation'
-  | 'match_confirmed'
-  | 'match_disputed'
-  | 'match_result_edited'
-  | 'elo_milestone'
-  | 'rank_changed'
+  | 'match_pending_approval'
   | 'collection_invite'
-  | 'collection_match_added'
   | 'collection_join_request'
-  | 'claim_available'
-  | 'claim_accepted'
-  | 'deck_retroactively_updated'
   | 'friend_request'
   | 'friend_accepted'
 
@@ -63,15 +55,11 @@ export type NotificationWithActor = Notification & {
  */
 export type NotificationData =
   | MatchPendingConfirmationData
-  | MatchConfirmedData
+  | MatchPendingApprovalData
   | FriendRequestData
   | FriendAcceptedData
   | CollectionInviteData
   | CollectionJoinRequestData
-  | ClaimAvailableData
-  | ClaimAcceptedData
-  | EloMilestoneData
-  | RankChangedData
   | GenericNotificationData
 
 /**
@@ -90,13 +78,17 @@ export type MatchPendingConfirmationData = {
 }
 
 /**
- * Match confirmed notification data
+ * Match waiting for the pod owner's approval (sent to the pod owner when
+ * someone else adds a match to their pod)
  */
-export type MatchConfirmedData = {
+export type MatchPendingApprovalData = {
   match_id: UUID
+  collection_id: UUID
+  collection_name: string
   format_name: string
-  rating_delta: number
-  new_rating: number
+  played_at: ISODateString
+  adder_username: string
+  adder_avatar_url: string | null
 }
 
 /**
@@ -143,54 +135,6 @@ export type CollectionJoinRequestData = {
 }
 
 /**
- * Claim available notification data (for match creator)
- */
-export type ClaimAvailableData = {
-  match_id: UUID
-  participant_id: UUID
-  claimant_id: UUID
-  claimant_username: string
-  claimant_avatar_url: string | null
-  placeholder_name: string
-  format_name: string
-  played_at: ISODateString
-}
-
-/**
- * Claim accepted notification data
- */
-export type ClaimAcceptedData = {
-  match_id: UUID
-  participant_id: UUID
-  approver_username: string
-  approver_avatar_url: string | null
-  format_name: string
-  played_at: ISODateString
-  is_winner: boolean
-}
-
-/**
- * ELO milestone notification data
- */
-export type EloMilestoneData = {
-  format_id: UUID
-  format_name: string
-  milestone: number
-  new_rating: number
-}
-
-/**
- * Rank changed notification data
- */
-export type RankChangedData = {
-  format_id: UUID
-  format_name: string
-  old_rank: number
-  new_rank: number
-  direction: 'up' | 'down'
-}
-
-/**
  * Generic notification data fallback
  */
 export type GenericNotificationData = Record<string, unknown>
@@ -205,17 +149,9 @@ export type GenericNotificationData = Record<string, unknown>
 export function getNotificationTitle(type: NotificationType): string {
   const titles: Record<NotificationType, string> = {
     match_pending_confirmation: 'Match Confirmation Required',
-    match_confirmed: 'Match Confirmed',
-    match_disputed: 'Match Disputed',
-    match_result_edited: 'Match Result Edited',
-    elo_milestone: 'Rating Milestone',
-    rank_changed: 'Rank Changed',
+    match_pending_approval: 'Match Waiting for Your Approval',
     collection_invite: 'Added to Collection',
-    collection_match_added: 'Match Added to Collection',
     collection_join_request: 'Collection Join Request',
-    claim_available: 'Placeholder Claim Request',
-    claim_accepted: 'Claim Approved',
-    deck_retroactively_updated: 'Deck Updated',
     friend_request: 'Friend Request',
     friend_accepted: 'Friend Request Accepted',
   }
@@ -236,7 +172,12 @@ export function getCollectionName(data: NotificationData): string | null {
  * Get URL path for notification click-through
  */
 export function getNotificationUrl(notification: Notification): string {
-  const { entityType, entityId, data } = notification
+  const { type, entityType, entityId, data } = notification
+
+  // Approvals happen on the pod's page, not the match page.
+  if (type === 'match_pending_approval' && 'collection_id' in data && typeof data.collection_id === 'string') {
+    return `/collections/${data.collection_id}`
+  }
 
   switch (entityType) {
     case 'match':
@@ -264,17 +205,9 @@ export function getNotificationUrl(notification: Notification): string {
  */
 export const NOTIFICATION_TTL: Record<NotificationType, number | null> = {
   match_pending_confirmation: 7,
-  match_confirmed: 90,
-  match_disputed: null, // never expires
-  match_result_edited: 90,
-  elo_milestone: null, // never expires
-  rank_changed: 90,
+  match_pending_approval: 30,
   collection_invite: 14,
-  collection_match_added: 90,
   collection_join_request: 30,
-  claim_available: 30,
-  claim_accepted: null, // never expires
-  deck_retroactively_updated: 90,
   friend_request: 30,
   friend_accepted: 90,
 }

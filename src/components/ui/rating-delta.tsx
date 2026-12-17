@@ -7,8 +7,6 @@ interface RatingDeltaProps {
   delta: number;
   size?: "sm" | "md" | "lg";
   showSign?: boolean;
-  /** True if this is a preview (not yet confirmed) rating change */  
-  isPreview?: boolean;
   /** Enable counting animation */
   animated?: boolean;
   className?: string;
@@ -19,13 +17,11 @@ interface RatingDeltaProps {
  * Positive deltas are green, negative are red, zero is neutral.
  * 
  * Per design requirements: always shows sign (+12, −8), never just "12"
- * Preview ratings are shown with reduced opacity to indicate they're estimates.
  */
 export function RatingDelta({ 
   delta, 
   size = "md", 
   showSign = true,
-  isPreview = false,
   animated = false,
   className 
 }: RatingDeltaProps) {
@@ -59,8 +55,7 @@ export function RatingDelta({
     return (
       <span
         className={baseClasses}
-        aria-label={`${isPreview ? "Estimated " : ""}Rating change: ${isPositive ? "plus" : isNegative ? "minus" : ""} ${Math.abs(delta)}`}
-        title={isPreview ? "Preview — will be confirmed after match is accepted" : undefined}
+        aria-label={`Rating change: ${isPositive ? "plus" : isNegative ? "minus" : ""} ${Math.abs(delta)}`}
       >
         <AnimatedNumber
           value={Math.abs(delta)}
@@ -74,8 +69,7 @@ export function RatingDelta({
   return (
     <span
       className={baseClasses}
-      aria-label={`${isPreview ? "Estimated " : ""}Rating change: ${isPositive ? "plus" : isNegative ? "minus" : ""} ${Math.abs(delta)}`}
-      title={isPreview ? "Preview — will be confirmed after match is accepted" : undefined}
+      aria-label={`Rating change: ${isPositive ? "plus" : isNegative ? "minus" : ""} ${Math.abs(delta)}`}
     >
       {showSign ? formattedDelta : Math.abs(delta)}
     </span>

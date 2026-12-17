@@ -87,14 +87,6 @@ export {
 } from './match'
 
 // Re-export rating factories
-export {
-  createMockRating,
-  createMockRatingDelta,
-  createMockRatingHistory,
-  createMockRatingHistoryEntry,
-  createMockRatingTimeline,
-  createMockRatingWithFormat,
-} from './rating'
 
 // ============================================
 // Scenario Factories
@@ -102,11 +94,9 @@ export {
 
 import { createMockCollectionSummary } from './collection'
 import { createMockDeckWithStats } from './deck'
-import { createAllMockFormats } from './format'
 import { createMockFriend } from './friendship'
 import { createMockDashboardMatches } from './match'
 import { createMockPlayerStats, createMockProfile } from './profile'
-import { createMockRatingTimeline, createMockRatingWithFormat } from './rating'
 
 /**
  * Create a complete mock scenario for testing dashboard views
@@ -121,17 +111,6 @@ export function createMockDashboardData() {
     createMockCollectionSummary()
   )
   const recentMatches = createMockDashboardMatches()
-  const ratingHistory = createMockRatingTimeline(30)
-  const ratings = createAllMockFormats().map((format) =>
-    createMockRatingWithFormat({
-      userId: currentUser.id,
-      formatId: format.id,
-      formatName: format.name,
-      formatSlug: format.slug,
-      rating: 1000 + Math.floor(Math.random() * 300),
-      matchesPlayed: Math.floor(Math.random() * 50),
-    })
-  )
 
   return {
     currentUser,
@@ -139,8 +118,6 @@ export function createMockDashboardData() {
     decks,
     collections,
     recentMatches,
-    ratingHistory,
-    ratings,
     stats: createMockPlayerStats(),
   }
 }

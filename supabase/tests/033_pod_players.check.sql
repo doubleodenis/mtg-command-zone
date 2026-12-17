@@ -44,12 +44,10 @@ INSERT INTO matches (format_id, created_by, played_at, pod_id) VALUES (:'fmt', '
 -- 2. Expect no change (C can't see the slot): C writes themselves into Jake's slot (the old "Claim This Slot" write).
 UPDATE match_participants SET user_id = '00000000-0000-0000-0000-0000000c0033', placeholder_name = NULL
  WHERE id = '00000000-0000-0000-0000-0000000001a2';
--- 3. Expect no change: C asks for a claim on Jake's slot (the old name-search request).
-UPDATE match_participants SET claimed_by = '00000000-0000-0000-0000-0000000c0033', claim_status = 'pending'
- WHERE id = '00000000-0000-0000-0000-0000000001a2';
+-- (Step 3, the old per-slot claim request, went with its columns in 034.)
 RESET ROLE;
 -- Expect: slot_untouched=true
-SELECT 'slot_untouched=' || (user_id IS NULL AND claimed_by IS NULL AND claim_status = 'none')
+SELECT 'slot_untouched=' || (user_id IS NULL)
   FROM match_participants WHERE id = '00000000-0000-0000-0000-0000000001a2';
 SET LOCAL ROLE authenticated;
 -- 4. Expect ERROR: C asks for Jake's invite link.

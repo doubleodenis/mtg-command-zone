@@ -9,6 +9,7 @@ import type { Database } from '@/types/database.types'
 import type { Result } from '@/types'
 import type { CollectionActivity, CollectionSummary } from '@/types/collection'
 import type { ProfileSummary } from '@/types/profile'
+import { RATING_CONFIG } from '@/types/rating'
 
 // ============================================
 // Collection Activities
@@ -118,12 +119,13 @@ async function calculateUserCollectionStats(
 }> {
   // Run initial queries in parallel
   const [ratingResult, approvedMatchesResult, pendingMatchesResult] = await Promise.all([
+    // Combined pod rating (games-weighted across formats)
     client
-      .from('ratings')
+      .from('pod_player_ratings')
       .select('rating')
       .eq('user_id', userId)
       .eq('collection_id', collectionId)
-      .single(),
+      .maybeSingle(),
     client
       .from('collection_matches')
       .select('match_id')
@@ -168,13 +170,14 @@ async function calculateUserCollectionStats(
             .eq('user_id', userId)
             .in('match_id', pendingMatchIds)
         : Promise.resolve({ count: 0 }),
-      // Most recent rating history entry for delta
+      // Most recent pod rating change for the delta
       client
-        .from('rating_history')
-        .select('rating_after, rating_before')
-        .eq('user_id', userId)
+        .from('pod_rating_history')
+        .select('delta, pod_player:pod_players!pod_rating_history_pod_player_id_fkey!inner(user_id)')
         .eq('collection_id', collectionId)
-        .order('created_at', { ascending: false })
+        .eq('pod_player.user_id', userId)
+        .order('played_at', { ascending: false })
+        .order('match_id', { ascending: false })
         .limit(1),
     ])
 
@@ -183,16 +186,13 @@ async function calculateUserCollectionStats(
   const gamesPlayed = participations.length
   const winRate = gamesPlayed > 0 ? Math.round((wins / gamesPlayed) * 100) : 0
 
-  const ratingDelta =
-    historyResult.data?.[0]
-      ? historyResult.data[0].rating_after - historyResult.data[0].rating_before
-      : 0
+  const ratingDelta = historyResult.data?.[0]?.delta ?? 0
 
   return {
     gamesPlayed,
     wins,
     winRate,
-    rating: ratingResult.data?.rating ?? 1000,
+    rating: ratingResult.data?.rating ?? RATING_CONFIG.defaultRating,
     ratingDelta,
     unconfirmedMatchCount: unconfirmedResult.count ?? 0,
     pendingApprovalCount: pendingParticipantResult.count ?? 0,

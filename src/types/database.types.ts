@@ -145,7 +145,6 @@ export type Database = {
       }
       collections: {
         Row: {
-          auto_approve_members: boolean
           created_at: string | null
           description: string | null
           id: string
@@ -154,9 +153,9 @@ export type Database = {
           match_add_permission: Database["public"]["Enums"]["match_add_permission"]
           name: string
           owner_id: string
+          require_confirmation: boolean
         }
         Insert: {
-          auto_approve_members?: boolean
           created_at?: string | null
           description?: string | null
           id?: string
@@ -165,9 +164,9 @@ export type Database = {
           match_add_permission?: Database["public"]["Enums"]["match_add_permission"]
           name: string
           owner_id: string
+          require_confirmation?: boolean
         }
         Update: {
-          auto_approve_members?: boolean
           created_at?: string | null
           description?: string | null
           id?: string
@@ -176,6 +175,7 @@ export type Database = {
           match_add_permission?: Database["public"]["Enums"]["match_add_permission"]
           name?: string
           owner_id?: string
+          require_confirmation?: boolean
         }
         Relationships: [
           {
@@ -320,8 +320,6 @@ export type Database = {
       }
       match_participants: {
         Row: {
-          claim_status: Database["public"]["Enums"]["claim_status"]
-          claimed_by: string | null
           confirmed_at: string | null
           created_at: string | null
           deck_id: string | null
@@ -337,8 +335,6 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
-          claim_status?: Database["public"]["Enums"]["claim_status"]
-          claimed_by?: string | null
           confirmed_at?: string | null
           created_at?: string | null
           deck_id?: string | null
@@ -354,8 +350,6 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
-          claim_status?: Database["public"]["Enums"]["claim_status"]
-          claimed_by?: string | null
           confirmed_at?: string | null
           created_at?: string | null
           deck_id?: string | null
@@ -372,13 +366,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "match_participants_claimed_by_fkey"
-            columns: ["claimed_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "match_participants_deck_id_fkey"
             columns: ["deck_id"]
             isOneToOne: false
@@ -391,6 +378,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "matches"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_participants_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_player_ratings"
+            referencedColumns: ["pod_player_id"]
           },
           {
             foreignKeyName: "match_participants_pod_player_id_fkey"
@@ -414,42 +408,33 @@ export type Database = {
           created_by: string
           format_id: string
           id: string
-          is_dirty: boolean
-          last_recalculated_at: string | null
           locks_at: string | null
           match_data: Json
           notes: string | null
           played_at: string
           pod_id: string | null
-          ratings_applied_at: string | null
         }
         Insert: {
           created_at?: string | null
           created_by: string
           format_id: string
           id?: string
-          is_dirty?: boolean
-          last_recalculated_at?: string | null
           locks_at?: string | null
           match_data?: Json
           notes?: string | null
           played_at?: string
           pod_id?: string | null
-          ratings_applied_at?: string | null
         }
         Update: {
           created_at?: string | null
           created_by?: string
           format_id?: string
           id?: string
-          is_dirty?: boolean
-          last_recalculated_at?: string | null
           locks_at?: string | null
           match_data?: Json
           notes?: string | null
           played_at?: string
           pod_id?: string | null
-          ratings_applied_at?: string | null
         }
         Relationships: [
           {
@@ -576,6 +561,13 @@ export type Database = {
             foreignKeyName: "pod_player_invites_pod_player_id_fkey"
             columns: ["pod_player_id"]
             isOneToOne: true
+            referencedRelation: "pod_player_ratings"
+            referencedColumns: ["pod_player_id"]
+          },
+          {
+            foreignKeyName: "pod_player_invites_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: true
             referencedRelation: "pod_players"
             referencedColumns: ["id"]
           },
@@ -636,6 +628,155 @@ export type Database = {
           },
         ]
       }
+      pod_rating_history: {
+        Row: {
+          collection_id: string
+          created_at: string
+          delta: number
+          format_id: string
+          id: string
+          is_win: boolean
+          k_factor: number
+          match_id: string
+          opponent_avg_bracket: number
+          opponent_avg_rating: number
+          played_at: string
+          player_bracket: number
+          pod_player_id: string
+          rating_after: number
+          rating_before: number
+        }
+        Insert: {
+          collection_id: string
+          created_at?: string
+          delta: number
+          format_id: string
+          id?: string
+          is_win: boolean
+          k_factor: number
+          match_id: string
+          opponent_avg_bracket: number
+          opponent_avg_rating: number
+          played_at: string
+          player_bracket: number
+          pod_player_id: string
+          rating_after: number
+          rating_before: number
+        }
+        Update: {
+          collection_id?: string
+          created_at?: string
+          delta?: number
+          format_id?: string
+          id?: string
+          is_win?: boolean
+          k_factor?: number
+          match_id?: string
+          opponent_avg_bracket?: number
+          opponent_avg_rating?: number
+          played_at?: string
+          player_bracket?: number
+          pod_player_id?: string
+          rating_after?: number
+          rating_before?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pod_rating_history_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_rating_history_format_id_fkey"
+            columns: ["format_id"]
+            isOneToOne: false
+            referencedRelation: "formats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_rating_history_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_rating_history_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_player_ratings"
+            referencedColumns: ["pod_player_id"]
+          },
+          {
+            foreignKeyName: "pod_rating_history_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pod_ratings: {
+        Row: {
+          collection_id: string
+          format_id: string
+          matches_played: number
+          pod_player_id: string
+          rating: number
+          updated_at: string
+          wins: number
+        }
+        Insert: {
+          collection_id: string
+          format_id: string
+          matches_played?: number
+          pod_player_id: string
+          rating?: number
+          updated_at?: string
+          wins?: number
+        }
+        Update: {
+          collection_id?: string
+          format_id?: string
+          matches_played?: number
+          pod_player_id?: string
+          rating?: number
+          updated_at?: string
+          wins?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pod_ratings_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_ratings_format_id_fkey"
+            columns: ["format_id"]
+            isOneToOne: false
+            referencedRelation: "formats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_ratings_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_player_ratings"
+            referencedColumns: ["pod_player_id"]
+          },
+          {
+            foreignKeyName: "pod_ratings_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -659,147 +800,6 @@ export type Database = {
           username?: string
         }
         Relationships: []
-      }
-      rating_history: {
-        Row: {
-          algorithm_version: number
-          collection_id: string | null
-          created_at: string | null
-          delta: number
-          format_id: string
-          id: string
-          is_win: boolean
-          k_factor: number
-          match_id: string
-          opponent_avg_bracket: number
-          opponent_avg_rating: number
-          player_bracket: number
-          rating_after: number
-          rating_before: number
-          recalculated_at: string | null
-          user_id: string
-        }
-        Insert: {
-          algorithm_version?: number
-          collection_id?: string | null
-          created_at?: string | null
-          delta: number
-          format_id: string
-          id?: string
-          is_win?: boolean
-          k_factor: number
-          match_id: string
-          opponent_avg_bracket: number
-          opponent_avg_rating: number
-          player_bracket: number
-          rating_after: number
-          rating_before: number
-          recalculated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          algorithm_version?: number
-          collection_id?: string | null
-          created_at?: string | null
-          delta?: number
-          format_id?: string
-          id?: string
-          is_win?: boolean
-          k_factor?: number
-          match_id?: string
-          opponent_avg_bracket?: number
-          opponent_avg_rating?: number
-          player_bracket?: number
-          rating_after?: number
-          rating_before?: number
-          recalculated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "rating_history_collection_id_fkey"
-            columns: ["collection_id"]
-            isOneToOne: false
-            referencedRelation: "collections"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "rating_history_format_id_fkey"
-            columns: ["format_id"]
-            isOneToOne: false
-            referencedRelation: "formats"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "rating_history_match_id_fkey"
-            columns: ["match_id"]
-            isOneToOne: false
-            referencedRelation: "matches"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "rating_history_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      ratings: {
-        Row: {
-          collection_id: string | null
-          format_id: string
-          id: string
-          matches_played: number
-          rating: number
-          updated_at: string | null
-          user_id: string
-          wins: number
-        }
-        Insert: {
-          collection_id?: string | null
-          format_id: string
-          id?: string
-          matches_played?: number
-          rating?: number
-          updated_at?: string | null
-          user_id: string
-          wins?: number
-        }
-        Update: {
-          collection_id?: string | null
-          format_id?: string
-          id?: string
-          matches_played?: number
-          rating?: number
-          updated_at?: string | null
-          user_id?: string
-          wins?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "ratings_collection_id_fkey"
-            columns: ["collection_id"]
-            isOneToOne: false
-            referencedRelation: "collections"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ratings_format_id_fkey"
-            columns: ["format_id"]
-            isOneToOne: false
-            referencedRelation: "formats"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ratings_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       recalculation_log: {
         Row: {
@@ -839,7 +839,33 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      pod_player_ratings: {
+        Row: {
+          collection_id: string | null
+          display_name: string | null
+          matches_played: number | null
+          pod_player_id: string | null
+          rating: number | null
+          user_id: string | null
+          wins: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pod_players_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_players_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       _personal_pod_for: { Args: { p_user_id: string }; Returns: string }
@@ -856,78 +882,10 @@ export type Database = {
         Args: { p_collection_id: string; p_user_id: string }
         Returns: string
       }
-      apply_rating_change: {
-        Args: {
-          p_algorithm_version: number
-          p_collection_id: string
-          p_delta: number
-          p_format_id: string
-          p_is_win: boolean
-          p_k_factor: number
-          p_match_id: string
-          p_new_rating: number
-          p_opponent_avg_bracket: number
-          p_opponent_avg_rating: number
-          p_player_bracket: number
-          p_user_id: string
-        }
-        Returns: undefined
-      }
-      apply_rating_replay: {
-        Args: {
-          p_clear_dirty_match_ids: string[]
-          p_expected_confirmed: number
-          p_history: Json
-          p_ratings: Json
-          p_triggered_by?: string
-        }
-        Returns: number
-      }
-      auto_confirm_collection_members: {
-        Args: { p_collection_id: string; p_match_id: string }
-        Returns: number
-      }
-      calculate_bracket_modifier: {
-        Args: { p_opponent_avg_bracket: number; p_player_bracket: number }
-        Returns: number
-      }
-      calculate_expected_score: {
-        Args: { p_all_ratings: number[]; p_player_rating: number }
-        Returns: number
-      }
-      calculate_rating_delta: {
-        Args: {
-          p_is_winner: boolean
-          p_opponent_brackets: number[]
-          p_opponent_ratings: number[]
-          p_player_bracket: number
-          p_player_match_count: number
-          p_player_rating: number
-        }
-        Returns: {
-          bracket_modifier: number
-          delta: number
-          expected_score: number
-          k_factor: number
-          opponent_avg_bracket: number
-          opponent_avg_rating: number
-        }[]
-      }
+      _replay_pod_ratings: { Args: { p_pod: string }; Returns: number }
+      _replay_pods: { Args: { p_pods: string[] }; Returns: undefined }
       claim_pod_player: { Args: { p_token: string }; Returns: string }
       cleanup_expired_notifications: { Args: never; Returns: number }
-      clear_match_dirty_flag: {
-        Args: { p_match_id: string }
-        Returns: undefined
-      }
-      complete_recalculation_log: {
-        Args: {
-          p_error_message?: string
-          p_log_id: string
-          p_matches_failed?: number
-          p_matches_processed: number
-        }
-        Returns: undefined
-      }
       create_notification: {
         Args: {
           p_actor_id: string
@@ -959,10 +917,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      delete_match_rating_history: {
-        Args: { p_match_id: string }
-        Returns: number
-      }
       dismiss_notifications: {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
@@ -981,54 +935,6 @@ export type Database = {
           wins: number
         }[]
       }
-      get_dirty_matches: {
-        Args: never
-        Returns: {
-          format_id: string
-          match_id: string
-          participant_count: number
-          played_at: string
-        }[]
-      }
-      get_dirty_matches_batch: {
-        Args: { p_limit?: number }
-        Returns: {
-          created_by: string
-          format_id: string
-          match_id: string
-          played_at: string
-        }[]
-      }
-      get_k_factor: { Args: { p_matches_played: number }; Returns: number }
-      get_leaderboard: {
-        Args: {
-          p_collection_id?: string
-          p_format_id: string
-          p_limit?: number
-        }
-        Returns: {
-          avatar_url: string
-          display_name: string
-          matches_played: number
-          rank: number
-          rating: number
-          user_id: string
-          username: string
-          win_rate: number
-          wins: number
-        }[]
-      }
-      get_match_participants_for_recalc: {
-        Args: { p_match_id: string }
-        Returns: {
-          deck_bracket: number
-          deck_id: string
-          is_winner: boolean
-          participant_id: string
-          team: string
-          user_id: string
-        }[]
-      }
       get_notification_ttl: {
         Args: { p_type: Database["public"]["Enums"]["notification_type"] }
         Returns: string
@@ -1037,29 +943,6 @@ export type Database = {
       get_or_create_pod_player_invite: {
         Args: { p_pod_player_id: string }
         Returns: string
-      }
-      get_or_create_rating: {
-        Args: {
-          p_collection_id?: string
-          p_format_id: string
-          p_user_id: string
-        }
-        Returns: {
-          collection_id: string | null
-          format_id: string
-          id: string
-          matches_played: number
-          rating: number
-          updated_at: string | null
-          user_id: string
-          wins: number
-        }
-        SetofOptions: {
-          from: "*"
-          to: "ratings"
-          isOneToOne: true
-          isSetofReturn: false
-        }
       }
       get_pod_player_invite: {
         Args: { p_token: string }
@@ -1073,15 +956,6 @@ export type Database = {
           match_count: number
           pod_player_id: string
         }[]
-      }
-      get_rating_before_match: {
-        Args: {
-          p_collection_id: string
-          p_format_id: string
-          p_match_played_at: string
-          p_user_id: string
-        }
-        Returns: number
       }
       get_unread_notification_count: {
         Args: { p_recipient_id: string }
@@ -1112,15 +986,6 @@ export type Database = {
         Args: { p_collection_id: string }
         Returns: boolean
       }
-      mark_collection_matches_dirty: {
-        Args: {
-          p_collection_id: string
-          p_match_id?: string
-          p_user_id?: string
-        }
-        Returns: number
-      }
-      mark_match_dirty: { Args: { p_match_id: string }; Returns: boolean }
       mark_notifications_read: {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
@@ -1129,66 +994,13 @@ export type Database = {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
       }
-      mark_ratings_applied: { Args: { p_match_id: string }; Returns: undefined }
-      reset_ratings_for_recalculation: {
-        Args: { confirm_reset?: boolean }
-        Returns: undefined
-      }
-      start_recalculation_log: {
-        Args: { p_batch_size: number; p_triggered_by?: string }
-        Returns: string
-      }
-      update_rating_history: {
-        Args: {
-          p_algorithm_version: number
-          p_collection_id: string
-          p_delta: number
-          p_format_id: string
-          p_is_win: boolean
-          p_k_factor: number
-          p_match_id: string
-          p_opponent_avg_bracket: number
-          p_opponent_avg_rating: number
-          p_player_bracket: number
-          p_rating_after: number
-          p_rating_before: number
-          p_user_id: string
-        }
-        Returns: undefined
-      }
-      update_user_rating: {
-        Args: {
-          p_adjust_matches?: number
-          p_adjust_wins?: number
-          p_collection_id: string
-          p_format_id: string
-          p_new_rating: number
-          p_user_id: string
-        }
-        Returns: undefined
-      }
-      upsert_rating_history: {
-        Args: {
-          p_algorithm_version: number
-          p_collection_id: string
-          p_delta: number
-          p_format_id: string
-          p_is_win: boolean
-          p_k_factor: number
-          p_match_id: string
-          p_opponent_avg_bracket: number
-          p_opponent_avg_rating: number
-          p_player_bracket: number
-          p_rating_after: number
-          p_rating_before: number
-          p_user_id: string
-        }
-        Returns: undefined
+      replay_all_pod_ratings: {
+        Args: { p_dry_run?: boolean; p_triggered_by?: string }
+        Returns: Json
       }
     }
     Enums: {
       approval_status: "approved" | "pending" | "rejected"
-      claim_status: "none" | "pending" | "approved" | "rejected"
       collection_role: "owner" | "member"
       friendship_status: "pending" | "accepted" | "blocked"
       match_add_permission:
@@ -1198,19 +1010,11 @@ export type Database = {
       notification_entity_type: "match" | "collection" | "player" | "deck"
       notification_type:
         | "match_pending_confirmation"
-        | "match_confirmed"
-        | "match_disputed"
-        | "match_result_edited"
-        | "elo_milestone"
-        | "rank_changed"
+        | "match_pending_approval"
         | "collection_invite"
-        | "collection_match_added"
-        | "claim_available"
-        | "claim_accepted"
-        | "deck_retroactively_updated"
+        | "collection_join_request"
         | "friend_request"
         | "friend_accepted"
-        | "collection_join_request"
       participant_status: "pending" | "confirmed" | "auto_confirmed"
       win_condition_type:
         | "last_standing"
@@ -1347,7 +1151,6 @@ export const Constants = {
   public: {
     Enums: {
       approval_status: ["approved", "pending", "rejected"],
-      claim_status: ["none", "pending", "approved", "rejected"],
       collection_role: ["owner", "member"],
       friendship_status: ["pending", "accepted", "blocked"],
       match_add_permission: [
@@ -1358,19 +1161,11 @@ export const Constants = {
       notification_entity_type: ["match", "collection", "player", "deck"],
       notification_type: [
         "match_pending_confirmation",
-        "match_confirmed",
-        "match_disputed",
-        "match_result_edited",
-        "elo_milestone",
-        "rank_changed",
+        "match_pending_approval",
         "collection_invite",
-        "collection_match_added",
-        "claim_available",
-        "claim_accepted",
-        "deck_retroactively_updated",
+        "collection_join_request",
         "friend_request",
         "friend_accepted",
-        "collection_join_request",
       ],
       participant_status: ["pending", "confirmed", "auto_confirmed"],
       win_condition_type: [

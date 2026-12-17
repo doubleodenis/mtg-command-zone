@@ -96,12 +96,10 @@ function getNotificationDescription(
       return data.creator_username
         ? `${data.creator_username} logged a match`
         : "A match needs your confirmation";
-    case "match_confirmed":
-      if (typeof data.rating_delta === "number") {
-        const delta = data.rating_delta;
-        return delta > 0 ? `+${delta} rating` : `${delta} rating`;
-      }
-      return undefined;
+    case "match_pending_approval":
+      return data.adder_username && data.collection_name
+        ? `@${data.adder_username} added a match to "${data.collection_name}"`
+        : "A match needs your approval";
     case "friend_request":
       return data.requester_username
         ? `From @${data.requester_username}`
@@ -118,10 +116,6 @@ function getNotificationDescription(
       return data.requester_username && data.collection_name
         ? `@${data.requester_username} wants to join "${data.collection_name}"`
         : undefined;
-    case "elo_milestone":
-      return data.new_rating
-        ? `New rating: ${data.new_rating}`
-        : undefined;
     default:
       return undefined;
   }
@@ -131,18 +125,13 @@ function getToastType(
   type: NotificationType
 ): "default" | "success" | "error" | "warning" | "info" {
   switch (type) {
-    case "match_confirmed":
     case "friend_accepted":
-    case "claim_accepted":
-    case "elo_milestone":
       return "success";
-    case "match_disputed":
-      return "warning";
     case "match_pending_confirmation":
+    case "match_pending_approval":
     case "friend_request":
     case "collection_invite":
     case "collection_join_request":
-    case "claim_available":
       return "info";
     default:
       return "default";

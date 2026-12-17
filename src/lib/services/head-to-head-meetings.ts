@@ -10,7 +10,6 @@
 export type SharedMatchInfo = {
   matchId: string
   playedAt: string
-  isDirty: boolean
   formatSlug: string
   formatName: string
   isWin: boolean
@@ -43,8 +42,8 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
 
 /**
  * Build the last (up to 12) shared meetings with confirmed ratings for both
- * players, oldest first. Matches without a rating_history row for both users
- * (unconfirmed) or still is_dirty (pending recalculation) are excluded.
+ * players, oldest first. Matches without a pod rating history row for both
+ * players (not rated yet) are excluded.
  */
 export function buildMeetings(
   sharedMatches: SharedMatchInfo[],
@@ -59,9 +58,7 @@ export function buildMeetings(
   for (const row of ratingRows) {
     const entry = ratingsByMatch.get(row.matchId) ?? {}
     if (row.userId === currentUserId) {
-      // Last-write-wins if a caller ever passes multiple rows per match+user
-      // (e.g. unfiltered collection-scoped rows) — determinism for the real
-      // query is enforced by the collection_id IS NULL filter at the SQL layer.
+      // A match belongs to one pod, so there is one row per player per match.
       entry.yours = row.ratingAfter
       entry.yoursBefore = row.ratingBefore
     }
@@ -71,7 +68,6 @@ export function buildMeetings(
 
   const meetings: Meeting[] = []
   for (const m of sharedMatches) {
-    if (m.isDirty) continue
     const ratings = ratingsByMatch.get(m.matchId)
     if (
       !ratings ||

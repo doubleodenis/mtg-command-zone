@@ -25,7 +25,7 @@ const valueProps: ValueProp[] = [
   {
     icon: <Trophy className="w-8 h-8" strokeWidth={1.5} />,
     title: "Compete",
-    description: "Elo ratings and leaderboards for you and your playgroup",
+    description: "Ratings and leaderboards for each of your pods",
   },
   {
     icon: <Users className="w-8 h-8" strokeWidth={1.5} />,

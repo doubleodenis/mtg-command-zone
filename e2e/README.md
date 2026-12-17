@@ -1,8 +1,9 @@
 # End-to-end tests
 
-Playwright tests for the core flows: logging a match (registered friend,
-another player, a guest with a commander, a winner), confirming a match from
-the notification bell, sending and accepting a friend request, and logging in a
+Playwright tests for the core flows: logging a match in a pod (members, a
+guest with a commander, a winner) where every seat counts at once and the pod
+leaderboard ranks everyone, confirming a match from the notification bell in a
+pod that asks for confirmation, sending and accepting a friend request, and logging in a
 pod: a guest typed once is offered again next time with their commander, and
 the guest's invite link from the members page moves every match they played
 onto the account that opens it.
