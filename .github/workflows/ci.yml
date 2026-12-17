@@ -143,10 +143,20 @@ jobs:
       # The app needs the database, auth (gotrue), the REST API (postgrest)
       # and the gateway (kong). Everything else stays off to keep the job
       # fast. Realtime is off too; the tests don't rely on live updates.
+      # Docker Hub turns away bursts of anonymous pulls from shared runner
+      # IPs and clears within seconds, so the start is tried up to three
+      # times, like the migrations job.
       - name: Start Supabase locally
         env:
           SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
-        run: npx supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: |
+          for attempt in 1 2 3; do
+            npx supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor && exit 0
+            echo "supabase start failed (attempt $attempt); retrying in 30s"
+            npx supabase stop --no-backup || true
+            sleep 30
+          done
+          exit 1
 
       # These are the local stack's built-in development keys, not secrets.
       - name: Point the app and tests at the local stack
@@ -191,16 +201,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
+      # Use the project's own Supabase CLI (`npx supabase`, pinned by
+      # package-lock.json), the same version the other jobs and local
+      # development use. setup-cli's "latest" jumped to CLI 3.x, whose
+      # `db push` targets the local stack unless told otherwise, so every
+      # deploy since then failed without touching production (issue #28).
+      # It also looked "latest" up through the rate-limited GitHub API
+      # (issue #30).
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          version: latest
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Link to Supabase project
-        run: supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: npx supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
+      # --linked names the production project explicitly, so a CLI whose
+      # default target changes can't quietly point this at a local database.
       - name: Push migrations to production
-        run: supabase db push --include-all --debug
+        run: npx supabase db push --linked --include-all --debug
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
