@@ -24,23 +24,34 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: supabase/setup-cli@v1
+      # Use the project's own Supabase CLI (`npx supabase`, pinned by
+      # package-lock.json) instead of setup-cli's "latest", which is looked
+      # up through the rate-limited GitHub API (issue #30) and can change
+      # behaviour between runs (issue #28).
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          version: latest
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Dump database (roles, schema, data)
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          # setup-cli points the CLI at ghcr.io, which rate-limits anonymous
+          # The CLI defaults to ghcr.io, which rate-limits anonymous
           # pulls from shared GitHub Actions IPs -- `toomanyrequests` on the
           # pg_dump image, with nothing wrong on our side. Supabase mirrors
           # the same images to Docker Hub, a separate limit bucket.
           SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
         run: |
           mkdir -p dump
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/roles.sql --role-only
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/schema.sql
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/data.sql --use-copy --data-only
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/roles.sql --role-only
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/schema.sql
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/data.sql --use-copy --data-only
 
       - name: Archive dump
         run: |
