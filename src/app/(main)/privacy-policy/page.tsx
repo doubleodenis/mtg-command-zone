@@ -5,7 +5,7 @@ export default function PrivacyPolicyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Privacy Policy"
+        title="Privacy policy"
         description="How CommandZone handles account, match, and activity data."
       />
 
@@ -28,7 +28,7 @@ export default function PrivacyPolicyPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Data We Store</CardTitle>
+          <CardTitle>Data we store</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-text-2">
           <ul className="list-disc pl-5 space-y-1">
@@ -43,7 +43,7 @@ export default function PrivacyPolicyPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>How Data Is Used</CardTitle>
+          <CardTitle>How data is used</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-text-2">
           <ul className="list-disc pl-5 space-y-1">

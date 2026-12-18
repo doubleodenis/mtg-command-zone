@@ -32,7 +32,7 @@ export default async function DecksPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="My Decks"
+        title="Your decks"
         description="Manage your Commander decks and track their performance"
         actions={
           <Button asChild>
@@ -47,7 +47,7 @@ export default async function DecksPage() {
           {activeDecks.length > 0 && (
             <section className="space-y-4">
               <div className="flex items-center gap-2">
-                <h2 className="text-label text-accent">Active Decks</h2>
+                <h2 className="text-label text-accent">Active</h2>
                 <Badge variant="default">{activeDecks.length}</Badge>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -62,7 +62,7 @@ export default async function DecksPage() {
           {retiredDecks.length > 0 && (
             <section className="space-y-4">
               <div className="flex items-center gap-2">
-                <h2 className="text-label text-text-2">Retired Decks</h2>
+                <h2 className="text-label text-text-2">Retired</h2>
                 <Badge variant="default">{retiredDecks.length}</Badge>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

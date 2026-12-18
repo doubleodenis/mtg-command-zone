@@ -30,11 +30,10 @@ export default async function MatchesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <PageHeader
-          title="My Matches"
-          description="Your complete match history"
-        />
+          title="Your games"
+                  />
         <Button asChild>
-          <Link href="/matches/new">Log Match</Link>
+          <Link href="/matches/new">Log game</Link>
         </Button>
       </div>
       
@@ -43,12 +42,12 @@ export default async function MatchesPage() {
         showElo
         showFilters
         currentUserId={user.id}
-        title="Match History"
+        title="All games"
         emptyTitle="No matches yet"
         emptyDescription="Log your first match to start tracking your performance"
         emptyAction={
           <Button asChild>
-            <Link href="/matches/new">Log Match</Link>
+            <Link href="/matches/new">Log game</Link>
           </Button>
         }
       />

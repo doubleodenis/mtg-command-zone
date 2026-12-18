@@ -52,7 +52,7 @@ export function AddToCollectionButton({
           <line x1="12" y1="10" x2="12" y2="16" />
           <line x1="9" y1="13" x2="15" y2="13" />
         </svg>
-        Add to Collection
+        Add to pod
       </Button>
 
       <AddToCollectionModal

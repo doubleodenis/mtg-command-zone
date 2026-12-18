@@ -34,7 +34,7 @@ describe("TopCommandersList", () => {
       />
     );
     expect(screen.getByText("–")).toBeInTheDocument();
-    expect(screen.getByText(/1 game • needs 3 to rank/)).toBeInTheDocument();
+    expect(screen.getByText(/1 game\. Ranked after 3\./)).toBeInTheDocument();
     expect(screen.queryByText(/100% WR/)).not.toBeInTheDocument();
   });
 

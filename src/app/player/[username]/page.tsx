@@ -143,7 +143,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
 
       {/* Head-to-Head Comparison (only when viewing someone else's profile) */}
       {comparisonData && (
-        <Section title="COMPARED TO YOU">
+        <Section title="Compared to you">
           <PlayerComparisonCard data={comparisonData} />
         </Section>
       )}
@@ -151,17 +151,17 @@ export default async function PlayerProfilePage({ params }: PageProps) {
       {/* Stats Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <DashboardStatCard
-          label="Win Rate"
+          label="Win rate"
           animatedValue={stats.winRate}
           suffix="%"
           sublabel={`${stats.wins}W - ${stats.losses}L`}
         />
         <DashboardStatCard
-          label="Total Matches"
+          label="Games"
           animatedValue={stats.totalMatches}
         />
         <DashboardStatCard
-          label="Best Commander"
+          label="Best commander"
           animatedValue={bestCommander?.stats.winRate ?? 0}
           suffix="%"
           sublabel={bestCommander?.commanderName ?? "No decks yet"}
@@ -177,7 +177,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
         {/* Left Column - Charts & Stats */}
         <div className="lg:col-span-2 space-y-8">
           {/* Ratings in each pod */}
-          <Section title="POD RATINGS">
+          <Section title="Pod ratings">
             <Card>
               <CardContent className="p-0">
                 <PodStandingsList standings={podStandings} />
@@ -187,7 +187,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
 
           {/* Recent Matches */}
           <Section
-            title="RECENT MATCHES"
+            title="Recent games"
             action={
               <Link
                 href={`/player/${username}/matches`}
@@ -216,7 +216,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
         {/* Right Column - Color Identity & Format Stats */}
         <div className="space-y-8">
           {/* Color Identity Radar */}
-          <Section title="COLOR PROFILE">
+          <Section title="Color profile">
             <Card>
               <CardContent className="p-4">
                 <ColorRadarChart colorStats={colorStats} height={220} />
@@ -226,7 +226,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
           </Section>
 
           {/* Format Performance */}
-          <Section title="FORMAT STATS">
+          <Section title="Format stats">
             <Card>
               <CardContent className="p-0">
                 <FormatStatsList formatStats={formattedFormatStats} />
@@ -235,7 +235,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
           </Section>
 
           {/* Top Commanders */}
-          <Section title="TOP COMMANDERS">
+          <Section title="Top commanders">
             <Card>
               <CardContent className="p-0">
                 <TopCommandersList commanders={topCommanders} />

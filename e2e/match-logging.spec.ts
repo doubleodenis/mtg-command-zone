@@ -6,8 +6,18 @@ import {
   participantRow,
   signIn,
 } from "./support/pages";
+import type { Page } from "@playwright/test";
 
-test.describe("logging and confirming a match", () => {
+/** A guest's row on the leaderboard: guests have no profile link. */
+function guestRow(page: Page, name: string) {
+  return page
+    .locator("main div")
+    .filter({ hasText: name })
+    .filter({ hasText: "Guest" })
+    .last();
+}
+
+test.describe("logging and confirming a game", () => {
   test("in a pod that doesn't ask for confirmation, every player counts at once and the pod leaderboard rates everyone, guests included", async ({
     browser,
   }) => {
@@ -43,38 +53,39 @@ test.describe("logging and confirming a match", () => {
       "Edgar Markov",
     );
     await expect(participantRow(loggerPage, logger.username)).toContainText(
-      "Winner",
+      "Won",
     );
+    // Nobody confirms in this pod, so the game page shows no confirmation state.
     for (const player of [logger, member, other]) {
-      await expect(participantRow(loggerPage, player.username)).toContainText(
-        "Confirmed",
+      await expect(participantRow(loggerPage, player.username)).not.toContainText(
+        "Waiting",
       );
     }
 
-    // The pod leaderboard leads with the combined rating, has a tab per
+    // The pod leaderboard leads with the overall rating, has a tab per
     // format, and ranks the guest like everyone else.
     await loggerPage.goto(`/collections/${pod.id}/leaderboard`);
     const tabs = loggerPage.getByRole("tablist", {
       name: "Leaderboard format",
     });
-    await expect(tabs.getByRole("tab", { name: "Combined" })).toHaveAttribute(
+    await expect(tabs.getByRole("tab", { name: "Overall" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await expect(tabs.getByRole("tab", { name: "Free For All" })).toBeVisible();
-    await expect(
-      loggerPage.getByText(`@${logger.username} · 1 game`),
-    ).toBeVisible();
-    await expect(
-      loggerPage.getByText(`@${other.username} · 1 game`),
-    ).toBeVisible();
-    await expect(loggerPage.getByText("Guest · 1 game")).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: "FFA" })).toBeVisible();
+    for (const player of [logger, member, other]) {
+      await expect(
+        loggerPage.getByRole("link", { name: new RegExp(player.username) }),
+      ).toBeVisible();
+    }
+    await expect(guestRow(loggerPage, "Jake")).toBeVisible();
 
-    await tabs.getByRole("tab", { name: "Free For All" }).click();
-    await expect(
-      tabs.getByRole("tab", { name: "Free For All" }),
-    ).toHaveAttribute("aria-selected", "true");
-    await expect(loggerPage.getByText("Guest · 1 game")).toBeVisible();
+    await tabs.getByRole("tab", { name: "FFA" }).click();
+    await expect(tabs.getByRole("tab", { name: "FFA" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(guestRow(loggerPage, "Jake")).toBeVisible();
     await loggerContext.close();
 
     // Nobody was asked to confirm.
@@ -84,7 +95,7 @@ test.describe("logging and confirming a match", () => {
     await otherPage.goto("/notifications");
     await expect(
       otherPage.getByText(
-        `${logger.username} logged a match that needs your confirmation`,
+        `${logger.username} logged a game that needs your confirmation`,
       ),
     ).toHaveCount(0);
     await otherContext.close();
@@ -136,7 +147,7 @@ test.describe("logging and confirming a match", () => {
     await expect(bell).toBeVisible();
     await bell.click();
     const pending = otherPage.getByText(
-      `${logger.username} logged a match that needs your confirmation`,
+      `${logger.username} logged a game that needs your confirmation`,
     );
     await expect(pending).toBeVisible();
     await pending.click();
@@ -144,7 +155,7 @@ test.describe("logging and confirming a match", () => {
 
     const otherRow = participantRow(otherPage, other.username);
     await otherRow
-      .getByRole("button", { name: "Update Deck & Confirm" })
+      .getByRole("button", { name: "Update deck and confirm" })
       .click();
     await otherPage.getByRole("button", { name: /Vampires/ }).click();
     await otherPage.getByRole("button", { name: "Confirm & Update" }).click();
@@ -157,7 +168,7 @@ test.describe("logging and confirming a match", () => {
     await otherPage.reload();
     await expect(otherRow).toContainText("Confirmed");
     await expect(
-      otherRow.getByRole("button", { name: "Update Deck", exact: true }),
+      otherRow.getByRole("button", { name: "Update deck", exact: true }),
     ).toBeVisible();
     await otherContext.close();
   });

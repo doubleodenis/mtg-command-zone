@@ -1,4 +1,5 @@
-import { PageHeader, SiteTabNav } from "@/components/layout";
+import { PageHeader } from "@/components/layout";
+import { SiteTabNav } from "@/components/layout/site-tab-nav";
 import { CollectionForm } from "@/components/collection";
 
 export default function NewCollectionPage() {

@@ -22,7 +22,7 @@ type DashboardStatCardProps = {
  * 
  * @example
  * ```tsx
- * <DashboardStatCard label="Win Rate" animatedValue={50} suffix="%" />
+ * <DashboardStatCard label="Win rate" animatedValue={50} suffix="%" />
  * <DashboardStatCard label="Best Streak" animatedValue={3} suffix=" wins" />
  * <DashboardStatCard label="Rating" animatedValue={1847} />
  * ```

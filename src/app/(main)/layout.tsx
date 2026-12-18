@@ -1,5 +1,5 @@
 import { Navbar } from "@/components/features/navbar";
-import { SiteTabNav } from "@/components/layout";
+import { SiteTabNav } from "@/components/layout/site-tab-nav";
 
 export default function MainLayout({
   children,

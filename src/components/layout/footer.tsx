@@ -5,7 +5,7 @@ export function Footer() {
     <footer className="border-t border-card-border bg-bg-surface">
       {/* pr-16 keeps the right-aligned links clear of the fixed feedback
           trigger (44px wide at right-4), which would otherwise sit on top of
-          "Privacy Policy" and swallow its clicks. Once the viewport is wide
+          "Privacy policy" and swallow its clicks. Once the viewport is wide
           enough that the centred container's own right margin clears the
           trigger, the extra padding is unnecessary. */}
       <div className="max-w-6xl md:mx-auto pl-4 pr-4 sm:pr-16 xl:pr-4 py-5 flex items-center justify-between gap-4">
@@ -18,7 +18,7 @@ export function Footer() {
             href="/privacy-policy"
             className="text-text-2 hover:text-text-1 transition-colors"
           >
-            Privacy Policy
+            Privacy policy
           </Link>
         </nav>
       </div>

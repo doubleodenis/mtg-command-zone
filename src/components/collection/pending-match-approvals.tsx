@@ -70,7 +70,7 @@ export function PendingMatchApprovals({
       <CardHeader>
         <div className="flex items-center gap-2">
           <AlertCircle className="w-5 h-5 text-amber-500" />
-          <CardTitle>Pending Approvals</CardTitle>
+          <CardTitle>Games waiting for approval</CardTitle>
           <Badge variant="default" className="ml-auto">
             {pendingMatches.length}
           </Badge>

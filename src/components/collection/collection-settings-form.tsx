@@ -23,7 +23,7 @@ const PERMISSION_OPTIONS: {
   {
     value: "owner_only",
     label: "Owner only",
-    description: "Only you can add matches to this collection",
+    description: "Only you can log games in this pod",
   },
   {
     value: "any_member",
@@ -102,7 +102,7 @@ export function CollectionSettingsForm({
       // Clear success message after 3 seconds
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update collection");
+      setError(err instanceof Error ? err.message : "Couldn't save. Try again.");
     } finally {
       setIsSaving(false);
     }
@@ -121,7 +121,7 @@ export function CollectionSettingsForm({
 
       router.push("/collections");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete collection");
+      setError(err instanceof Error ? err.message : "Couldn't delete the pod. Try again.");
       setIsDeleting(false);
       setShowDeleteConfirm(false);
     }
@@ -133,7 +133,7 @@ export function CollectionSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle>General</CardTitle>
-          <CardDescription>Basic collection information</CardDescription>
+          
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -144,7 +144,7 @@ export function CollectionSettingsForm({
               id="collection-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Enter collection name"
+              placeholder="Thursday pod"
             />
           </div>
           <div className="space-y-2">
@@ -156,7 +156,7 @@ export function CollectionSettingsForm({
               id="collection-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="A description for your playgroup or tournament..."
+              placeholder="Who plays, where and how often. Optional."
               rows={3}
               className={cn(
                 "flex w-full rounded-md px-4 py-3",
@@ -176,7 +176,7 @@ export function CollectionSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle>Visibility</CardTitle>
-          <CardDescription>Control who can see this collection</CardDescription>
+          <CardDescription>Who can see this pod</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
@@ -249,7 +249,7 @@ export function CollectionSettingsForm({
       {/* Match Permissions */}
       <Card>
         <CardHeader>
-          <CardTitle>Match Permissions</CardTitle>
+          <CardTitle>Who can log games</CardTitle>
           <CardDescription>Control who can add matches</CardDescription>
         </CardHeader>
         <CardContent>
@@ -295,7 +295,7 @@ export function CollectionSettingsForm({
               <p className="text-loss text-sm">{error}</p>
             )}
             {success && (
-              <p className="text-win text-sm">Settings saved successfully</p>
+              <p className="text-win text-sm">Saved</p>
             )}
           </div>
           <Button
@@ -310,9 +310,9 @@ export function CollectionSettingsForm({
       {/* Danger Zone */}
       <Card className="border-loss/30">
         <CardHeader>
-          <CardTitle className="text-loss">Danger Zone</CardTitle>
+          <CardTitle className="text-loss">Delete this pod</CardTitle>
           <CardDescription>
-            Irreversible actions that affect the entire collection
+            This can't be undone.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -338,7 +338,7 @@ export function CollectionSettingsForm({
                 <p className="font-medium text-loss">Are you sure?</p>
                 <p className="text-sm text-text-2 mt-1">
                   This will permanently delete <strong>{collection.name}</strong> and all
-                  associated data including match history and ratings within this collection.
+                  its games and ratings.
                   This action cannot be undone.
                 </p>
               </div>
@@ -348,7 +348,7 @@ export function CollectionSettingsForm({
                   onClick={handleDelete}
                   disabled={isDeleting}
                 >
-                  {isDeleting ? "Deleting..." : "Yes, delete collection"}
+                  {isDeleting ? "Deleting..." : "Yes, delete pod"}
                 </Button>
                 <Button 
                   variant="ghost"

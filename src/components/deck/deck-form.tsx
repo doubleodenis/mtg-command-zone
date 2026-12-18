@@ -365,7 +365,7 @@ export function DeckForm({
       {/* Deck Details */}
       <Card>
         <CardHeader>
-          <CardTitle>Deck Details</CardTitle>
+          <CardTitle>Deck details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -437,7 +437,7 @@ export function DeckForm({
       {isEditMode && (
         <Card>
           <CardHeader>
-            <CardTitle>Deck Status</CardTitle>
+            <CardTitle>Status</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">

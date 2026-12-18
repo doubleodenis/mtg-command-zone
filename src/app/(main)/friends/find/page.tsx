@@ -17,7 +17,7 @@ export default async function FindFriendsPage() {
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
       <PageHeader
-        title="Find Friends"
+        title="Find friends"
         description="Search for players to add as friends"
       />
       <FriendSearch currentUserId={user.id} />

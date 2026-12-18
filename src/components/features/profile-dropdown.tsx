@@ -81,7 +81,7 @@ export function ProfileDropdown({ username, displayName, avatarUrl }: ProfileDro
             </DropdownItem>
             <DropdownItem href="/matches" onClick={() => setIsOpen(false)}>
               <MatchIcon className="w-4 h-4" />
-              Match History
+              Your games
             </DropdownItem>
           </div>
 

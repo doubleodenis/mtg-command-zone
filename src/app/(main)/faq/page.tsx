@@ -9,7 +9,7 @@ export default function FaqPage() {
         description="How the core systems work: ratings, match claims, collections, and placeholders."
       />
 
-      <Section title="RATINGS">
+      <Section title="Ratings">
         <Card>
           <CardHeader>
             <CardTitle>How is rating calculated?</CardTitle>
@@ -53,7 +53,7 @@ export default function FaqPage() {
         </Card>
       </Section>
 
-      <Section title="GUEST PLAYERS">
+      <Section title="Guest players">
         <Card>
           <CardHeader>
             <CardTitle>How do I get the games I played as a guest?</CardTitle>
@@ -75,7 +75,7 @@ export default function FaqPage() {
         </Card>
       </Section>
 
-      <Section title="COLLECTIONS">
+      <Section title="Pods">
         <Card>
           <CardHeader>
             <CardTitle>How do collections and permissions work?</CardTitle>
@@ -98,7 +98,7 @@ export default function FaqPage() {
         </Card>
       </Section>
 
-      <Section title="PLACEHOLDER DECKS">
+      <Section title="Placeholder decks">
         <Card>
           <CardHeader>
             <CardTitle>How does the placeholder deck system work?</CardTitle>

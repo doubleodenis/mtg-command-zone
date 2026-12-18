@@ -8,7 +8,8 @@ import {
 import {
   logFreeForAllMatch,
   participantRow,
-  podPlayerList,
+  addPlayersList,
+  openAddPlayers,
   signIn,
 } from "./support/pages";
 
@@ -48,9 +49,10 @@ test.describe("guests are pod players, claimed with an invite link", () => {
     // --- Next time the log screen opens on that pod, and the guest is one tap away ---
     await ownerPage.goto("/matches/new");
     await expect(ownerPage.getByLabel("Pod")).toHaveValue(pod.id);
-    await ownerPage.getByRole("button", { name: "Free For All" }).click();
-    await expect(podPlayerList(ownerPage)).toContainText(member.username);
-    await expect(podPlayerList(ownerPage)).toContainText(guestName);
+    await openAddPlayers(ownerPage);
+    await expect(addPlayersList(ownerPage)).toContainText(member.username);
+    await expect(addPlayersList(ownerPage)).toContainText(guestName);
+    await ownerPage.keyboard.press("Escape");
 
     const secondMatchId = await logFreeForAllMatch(
       ownerPage,

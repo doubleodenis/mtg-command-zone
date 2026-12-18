@@ -227,7 +227,7 @@ export default function ProfileSettingsContent({
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Profile Settings"
+          title="Profile settings"
           description="Update your public profile information"
         />
         <Card>
@@ -242,7 +242,7 @@ export default function ProfileSettingsContent({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Profile Settings"
+        title="Profile settings"
         description="Update your public profile information"
       />
       <Card>

@@ -95,7 +95,7 @@ function getNotificationDescription(
     case "match_pending_confirmation":
       return data.creator_username
         ? `${data.creator_username} logged a match`
-        : "A match needs your confirmation";
+        : "A game needs your confirmation";
     case "match_pending_approval":
       return data.adder_username && data.collection_name
         ? `@${data.adder_username} added a match to "${data.collection_name}"`

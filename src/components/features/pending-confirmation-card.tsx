@@ -75,7 +75,7 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
                 <span className="text-win text-lg">✓</span>
               </div>
               <div>
-                <p className="text-sm font-medium text-text-1">Match Confirmed!</p>
+                <p className="text-sm font-medium text-text-1">Game confirmed</p>
                 {result.delta !== null && (
                   <p className="text-sm text-text-2">
                     Rating change: {result.delta >= 0 ? '+' : ''}{result.delta}

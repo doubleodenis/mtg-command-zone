@@ -24,9 +24,9 @@ function data(overrides: Partial<ComparisonData> = {}): ComparisonData {
 }
 
 describe("PlayerComparisonCard — sparse rivalry", () => {
-  it("says the chart counts confirmed matches", () => {
+  it("says how many games unlock the chart", () => {
     render(<PlayerComparisonCard data={data()} />);
-    expect(screen.getByText("Rivalry chart unlocks at 3 confirmed matches")).toBeInTheDocument();
+    expect(screen.getByText("Rivalry chart unlocks at 3 games together")).toBeInTheDocument();
   });
 
   it("explains shared matches that don't count yet", () => {

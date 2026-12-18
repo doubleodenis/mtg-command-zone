@@ -43,7 +43,7 @@ export default async function CollectionMatchesPage({ params }: PageProps) {
       emptyAction={
         isMember ? (
           <Button size="sm" asChild>
-            <Link href="/matches/new">Log Match</Link>
+            <Link href={`/matches/new?pod=${id}`}>Log game</Link>
           </Button>
         ) : undefined
       }
