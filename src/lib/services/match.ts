@@ -127,7 +127,8 @@ export async function getRecentMatchCards(
       played_at,
       format_id,
       locks_at,
-      format:formats!matches_format_id_fkey(name, slug)
+      format:formats!matches_format_id_fkey(name, slug),
+      pod:collections!matches_pod_id_fkey(name, is_personal)
     `)
     .order('played_at', { ascending: false })
     .limit(limit)
@@ -194,6 +195,7 @@ async function transformMatchToCardData(
     format_id: string;
     locks_at?: string | null;
     format: { name: string; slug: string };
+    pod?: { name: string; is_personal: boolean } | null;
   },
   userId?: string,
 ): Promise<MatchCardData> {
@@ -271,6 +273,7 @@ async function transformMatchToCardData(
     isFullyConfirmed: participantInfos.every((p) => p.isConfirmed),
     locksAt,
     isLocked,
+    podName: match.pod && !match.pod.is_personal ? match.pod.name : null,
     participants: participantInfos,
     userParticipant,
   };

@@ -408,7 +408,7 @@ export function DeckForm({
                   onClick={() => !isLocked && setBracket(option.value)}
                   disabled={isLocked}
                   className={cn(
-                    "flex items-center gap-4 p-3 rounded-lg border transition-all text-left",
+                    "flex items-center gap-4 p-3 rounded-lg border transition-colors text-left",
                     bracket === option.value
                       ? "border-accent bg-accent/5 ring-1 ring-accent"
                       : "border-card-border hover:border-card-border-hi",

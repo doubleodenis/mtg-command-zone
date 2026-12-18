@@ -7,7 +7,6 @@ import { MatchLog } from "@/components/match";
 import { PendingMatchApprovals } from "@/components/collection";
 import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { TopCommandersList } from "@/components/features/top-commanders-list";
-import { DashboardStatCard } from "@/components/features/dashboard-stat-card";
 import { createClient } from "@/lib/supabase/server";
 import {
   getCollectionWithMembers,
@@ -15,14 +14,8 @@ import {
   getPendingMatchApprovalsWithDetails,
   getPodLeaderboard,
 } from "@/lib/supabase";
-import {
-  getRecentMatchCards,
-  getTopCommanders,
-  getUserStats,
-  TOP_COMMANDER_EMPTY_LABEL,
-} from "@/lib/services";
+import { getRecentMatchCards, getTopCommanders } from "@/lib/services";
 import type { CollectionMemberWithProfile, PendingMatchApproval } from "@/types";
-import type { DeckWithStats } from "@/types/deck";
 
 // Force dynamic rendering
 export const dynamic = "force-dynamic";
@@ -86,90 +79,15 @@ export default async function CollectionPage({ params }: PageProps) {
     }
   }
 
-  // Highest win rate among commanders with enough games to rank
-  const topCommander = topCommanders.find((c) => c.qualified) ?? null;
-  
-  // Highest win rate among players with at least 5 rated games in the pod
-  const topWinRatePlayer =
-    [...leaderboard.combined]
-      .filter((p) => p.matchesPlayed >= 5)
-      .sort((a, b) => b.winRate - a.winRate || b.matchesPlayed - a.matchesPlayed)[0] ?? null;
-
-  // Get current user's stats for this collection
-  let myWinRate = 0;
-  let myBestDeck: DeckWithStats | null = null;
-
-  if (user && isMember) {
-    // Get user stats within collection
-    const userStatsResult = await getUserStats(supabase, user.id, { collectionId: id });
-    if (userStatsResult.success) {
-      myWinRate = userStatsResult.data.winRate;
-    }
-
-    // Get user's best deck in collection by querying participations
-    const { data: deckParticipations } = await supabase
-      .from('match_participants')
-      .select(`
-        is_winner,
-        deck:decks!match_participants_deck_id_fkey (
-          id, deck_name, commander_name, partner_name, color_identity, bracket, is_active, created_at, owner_id
-        )
-      `)
-      .eq('user_id', user.id)
-      .in('match_id', recentMatches.map(m => m.id).length > 0 
-        ? (await supabase.from('collection_matches').select('match_id').eq('collection_id', id)).data?.map(cm => cm.match_id) ?? []
-        : []);
-
-    if (deckParticipations && deckParticipations.length > 0) {
-      // Aggregate stats by deck
-      type DeckData = NonNullable<typeof deckParticipations[0]['deck']>;
-      const deckStatsMap = new Map<string, { deck: DeckData, wins: number, games: number }>();
-      for (const p of deckParticipations) {
-        if (!p.deck) continue;
-        const existing = deckStatsMap.get(p.deck.id);
-        if (existing) {
-          existing.games++;
-          if (p.is_winner) existing.wins++;
-        } else {
-          deckStatsMap.set(p.deck.id, { deck: p.deck, wins: p.is_winner ? 1 : 0, games: 1 });
-        }
-      }
-
-      // Find best deck (highest win rate with at least 2 games, or most games)
-      const sortedDecks = Array.from(deckStatsMap.values())
-        .map(d => ({
-          ...d,
-          winRate: d.games > 0 ? Math.round((d.wins / d.games) * 100) : 0
-        }))
-        .sort((a, b) => {
-          // Prioritize decks with 2+ games, then by win rate
-          if (a.games >= 2 && b.games < 2) return -1;
-          if (b.games >= 2 && a.games < 2) return 1;
-          return b.winRate - a.winRate;
-        });
-
-      if (sortedDecks.length > 0) {
-        const best = sortedDecks[0];
-        const deck = best.deck;
-        myBestDeck = {
-          id: deck.id,
-          ownerId: deck.owner_id,
-          commanderName: deck.commander_name,
-          partnerName: deck.partner_name,
-          deckName: deck.deck_name,
-          colorIdentity: (deck.color_identity ?? []) as ('W' | 'U' | 'B' | 'R' | 'G')[],
-          bracket: (deck.bracket ?? 1) as 1 | 2 | 3 | 4,
-          isActive: deck.is_active,
-          createdAt: deck.created_at ?? new Date().toISOString(),
-          stats: {
-            gamesPlayed: best.games,
-            wins: best.wins,
-            losses: best.games - best.wins,
-            winRate: best.winRate,
-          }
-        };
-      }
-    }
+  // The viewer's username, to mark their leaderboard row
+  let viewerUsername: string | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", user.id)
+      .maybeSingle();
+    viewerUsername = profile?.username ?? null;
   }
 
   return (
@@ -182,45 +100,15 @@ export default async function CollectionPage({ params }: PageProps) {
         />
       )}
 
-      {/* Quick Stats */}
-      <Section title="COLLECTION STATS">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <DashboardStatCard
-            label="Your Win Rate"
-            animatedValue={myWinRate}
-            suffix="%"
-            sublabel={isMember ? undefined : "Join to track"}
-          />
-          <DashboardStatCard
-            label="Your Best Deck"
-            animatedValue={myBestDeck?.stats.winRate ?? 0}
-            suffix="%"
-            sublabel={myBestDeck?.commanderName ?? (isMember ? "No games yet" : "Join to track")}
-          />
-          <DashboardStatCard
-            label="Top Player WR"
-            animatedValue={topWinRatePlayer?.winRate ?? 0}
-            suffix="%"
-            sublabel={topWinRatePlayer?.displayName ?? topWinRatePlayer?.username ?? "No data"}
-          />
-          <DashboardStatCard
-            label="Top Commander"
-            animatedValue={topCommander?.stats?.winRate ?? 0}
-            suffix="%"
-            sublabel={topCommander ? topCommander.commanderName : TOP_COMMANDER_EMPTY_LABEL}
-          />
-        </div>
-      </Section>
-
-      {/* Leaderboard Preview */}
+      {/* Leaderboard first: it's why people open the page */}
       <Section
-        title="LEADERBOARD"
+        title="Leaderboard"
         action={
           <Link
             href={`/collections/${id}/leaderboard`}
             className="text-sm text-accent hover:text-accent-fill transition-colors"
           >
-            View Full
+            Full leaderboard
           </Link>
         }
       >
@@ -229,33 +117,41 @@ export default async function CollectionPage({ params }: PageProps) {
             <LeaderboardList
               entries={leaderboard.combined}
               formats={leaderboard.formats}
+              viewerUsername={viewerUsername}
               limit={10}
             />
           </CardContent>
         </Card>
+        {leaderboard.formats.length > 0 && (
+          <p className="text-xs text-text-3">
+            Overall averages each player&apos;s format ratings, weighted by how many games they played.
+          </p>
+        )}
       </Section>
 
-      {/* Recent Matches */}
+      {/* Recent games */}
       <Section
-        title="RECENT MATCHES"
+        title="Recent games"
         action={
           <Link
             href={`/collections/${id}/matches`}
             className="text-sm text-accent hover:text-accent-fill transition-colors"
           >
-            View All
+            All games
           </Link>
         }
       >
         <MatchLog
           matches={recentMatches.slice(0, 5)}
-          groupByDate
+          groupByDate={false}
           showElo={!!user && isMember}
+          emptyTitle="No games yet"
+          emptyDescription="Games logged in this pod show up here."
         />
       </Section>
 
       {/* Top Commanders */}
-      <Section title="TOP COMMANDERS">
+      <Section title="Top commanders">
         <Card>
           <CardContent className="p-0">
             <TopCommandersList commanders={topCommanders} />
@@ -265,7 +161,7 @@ export default async function CollectionPage({ params }: PageProps) {
 
       {/* Members */}
       <Section
-        title="MEMBERS"
+        title="Members"
         action={
           isOwner ? (
             <Link

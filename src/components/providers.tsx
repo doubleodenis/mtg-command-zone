@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { MotionConfig } from "framer-motion";
 import { ToastProvider } from "@/components/ui/toast";
 import { useNotificationRealtime } from "@/hooks/use-notification-realtime";
 import { emitNotificationsChanged } from "@/lib/notification-events";
@@ -16,10 +17,14 @@ interface ProvidersProps {
  */
 export function Providers({ children, userId }: ProvidersProps) {
   return (
-    <ToastProvider>
-      <RealtimeSubscriber userId={userId ?? null} />
-      {children}
-    </ToastProvider>
+    // reducedMotion="user": with reduced motion on, Framer drops movement and
+    // scale but keeps opacity and color fades.
+    <MotionConfig reducedMotion="user">
+      <ToastProvider>
+        <RealtimeSubscriber userId={userId ?? null} />
+        {children}
+      </ToastProvider>
+    </MotionConfig>
   );
 }
 

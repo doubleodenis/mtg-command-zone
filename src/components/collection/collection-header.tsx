@@ -52,11 +52,11 @@ export function CollectionHeader({
               />
             )}
             <Button size="sm" asChild>
-              <Link href="/matches/new">Log Match</Link>
+              <Link href={`/matches/new?pod=${collection.id}`}>Log game</Link>
             </Button>
           </>
         ) : (
-          <Button size="sm">Request to Join</Button>
+          <Button size="sm">Request to join</Button>
         )}
       </div>
     </div>

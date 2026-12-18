@@ -19,8 +19,8 @@ type DateGroup = "today" | "yesterday" | "this-week" | "this-month" | "older";
 const DATE_GROUP_LABELS: Record<DateGroup, string> = {
   today: "Today",
   yesterday: "Yesterday",
-  "this-week": "This Week",
-  "this-month": "This Month",
+  "this-week": "This week",
+  "this-month": "This month",
   older: "Older",
 };
 
@@ -331,8 +331,8 @@ export function MatchLog({
   isLoading = false,
   skeletonCount = 5,
   groupByDate = true,
-  emptyTitle = "No matches yet",
-  emptyDescription = "Your match history will appear here",
+  emptyTitle = "No games yet",
+  emptyDescription = "Games you play show up here.",
   emptyAction,
   className,
   title,
@@ -403,8 +403,8 @@ export function MatchLog({
           />
         )}
         <MatchLogEmpty
-          title="No matches found"
-          description="Try adjusting your filters"
+          title="No games match these filters"
+          description="Try a different format or result."
           action={
             <Button
               variant="secondary"

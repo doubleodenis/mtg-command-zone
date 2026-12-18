@@ -14,7 +14,13 @@ export default async function CollectionLeaderboardPage({ params }: PageProps) {
   const { id } = await params;
   const supabase = await createClient();
 
-  const leaderboardResult = await getPodLeaderboard(supabase, id);
+  const { data: { user } } = await supabase.auth.getUser();
+  const [leaderboardResult, profileResult] = await Promise.all([
+    getPodLeaderboard(supabase, id),
+    user
+      ? supabase.from("profiles").select("username").eq("id", user.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
   const leaderboard = leaderboardResult.success
     ? leaderboardResult.data
     : { combined: [], formats: [] };
@@ -23,11 +29,15 @@ export default async function CollectionLeaderboardPage({ params }: PageProps) {
     <>
       <Card>
         <CardContent className="p-0">
-          <LeaderboardList entries={leaderboard.combined} formats={leaderboard.formats} />
+          <LeaderboardList
+            entries={leaderboard.combined}
+            formats={leaderboard.formats}
+            viewerUsername={profileResult.data?.username ?? null}
+          />
         </CardContent>
       </Card>
       <p className="mt-3 text-xs text-text-3">
-        Combined is each player&apos;s format ratings in this pod, averaged by games played.
+        Overall averages each player&apos;s format ratings in this pod, weighted by how many games they played.
       </p>
     </>
   );

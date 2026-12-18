@@ -101,7 +101,7 @@ export function CommanderCard({
       <div
         className={cn(
           "relative rounded-lg overflow-hidden bg-card border border-card-border",
-          "transition-all duration-200",
+          "transition-[transform,box-shadow,border-color] duration-200",
           isWinner && "ring-2 ring-gold/50 shadow-lg shadow-gold/20",
           href && "group-hover:ring-2 group-hover:ring-accent/50"
         )}

@@ -24,10 +24,15 @@ interface AnimatedNumberProps {
   prefix?: string;
   /** Suffix to display after the number (e.g., "%", "pts") */
   suffix?: string;
+  /**
+   * Count up from 0 on first render. Off by default: people see ratings and
+   * stats many times a day, so they show as-is and only a change animates.
+   */
+  animateOnMount?: boolean;
 }
 
 /**
- * Animates a number from 0 (or previous value) to the target value.
+ * Shows a number, animating only when the value changes after mount.
  * 
  * @example
  * ```tsx
@@ -43,15 +48,15 @@ export function AnimatedNumber({
   className,
   prefix = "",
   suffix = "",
+  animateOnMount = false,
 }: AnimatedNumberProps) {
   const shouldReduceMotion = useReducedMotion();
   const hasAnimated = React.useRef(false);
-  
-  // Use spring for smooth animation - starts at 0, animates to value
-  // Lower stiffness = slower animation, higher damping = less bounce
-  const spring = useSpring(0, {
-    stiffness: 55,
-    damping: 20,
+
+  // Critically damped so the number settles without overshoot.
+  const spring = useSpring(animateOnMount ? 0 : value, {
+    stiffness: 120,
+    damping: 24,
     mass: 1,
   });
 
@@ -76,17 +81,20 @@ export function AnimatedNumber({
     }
 
     if (!hasAnimated.current) {
-      // First mount - delay slightly so user sees the count-up
+      hasAnimated.current = true;
+      if (!animateOnMount) {
+        spring.jump(value);
+        return;
+      }
       const timeout = setTimeout(() => {
         spring.set(value);
       }, 100);
-      hasAnimated.current = true;
       return () => clearTimeout(timeout);
     } else {
       // Subsequent value changes animate immediately
       spring.set(value);
     }
-  }, [spring, value, shouldReduceMotion]);
+  }, [spring, value, shouldReduceMotion, animateOnMount]);
 
   // For reduced motion, show static value
   if (shouldReduceMotion) {

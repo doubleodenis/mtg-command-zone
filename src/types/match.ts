@@ -121,6 +121,8 @@ export type MatchSummary = {
  * Match card display data
  */
 export type MatchCardData = MatchSummary & {
+  /** Name of the shared pod the game was logged in; null for a personal pod */
+  podName?: string | null
   participants: ParticipantDisplayInfo[]
   userParticipant: ParticipantDisplayInfo | null // current user's slot if participating
 }

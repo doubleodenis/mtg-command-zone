@@ -173,6 +173,12 @@ export type CollectionActivity = {
     winRate: number
     rating: number
     ratingDelta: number
+    /** Place on the pod's overall leaderboard; null before their first rated game */
+    rank: number | null
+    /** Players on the pod's leaderboard */
+    rankedCount: number
+    /** When the pod's last game was played */
+    lastPlayedAt: ISODateString | null
     /** Matches in this collection where the user is a participant but hasn't confirmed yet */
     unconfirmedMatchCount: number
     /** Matches the user submitted to this collection that are awaiting owner approval */

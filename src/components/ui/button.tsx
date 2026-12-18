@@ -3,6 +3,9 @@ import { Slot } from "@radix-ui/react-slot";
 import { cn } from "@/lib/utils";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "outline" | "destructive";
+
+// Only primary buttons glow. Brand sign-in buttons (Discord, Google) and
+// secondary actions stay flat so the one main action on a screen stands out.
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 export interface ButtonProps
@@ -22,7 +25,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   outline:
     "bg-transparent text-text-1 border border-card-border hover:bg-bg-overlay hover:border-card-border-hi",
   destructive:
-    "bg-loss text-text-1 hover:bg-loss/90",
+    "bg-loss text-white hover:bg-loss/90",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -39,8 +42,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(
           "text-ui inline-flex items-center justify-center whitespace-nowrap rounded-md font-semibold cursor-pointer",
-          "transition-all duration-150 ease-out",
-          "active:scale-[0.98] active:transition-none",
+          "transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          "active:scale-[0.97]",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base",
           "disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100",
           variantClasses[variant],

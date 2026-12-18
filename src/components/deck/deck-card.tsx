@@ -34,7 +34,7 @@ export function DeckCard({ deck, className }: DeckCardProps) {
     <Link href={`/decks/${deck.id}/edit`}>
       <Card
         className={cn(
-          "overflow-hidden group hover:ring-2 hover:ring-accent/50 transition-all duration-200",
+          "overflow-hidden group hover:ring-2 hover:ring-accent/50 transition-shadow duration-200",
           !deck.isActive && "opacity-60",
           className
         )}
@@ -53,7 +53,7 @@ export function DeckCard({ deck, className }: DeckCardProps) {
               alt={deck.commanderName}
               fill
               className={cn(
-                "object-cover object-top transition-all duration-300",
+                "object-cover object-top transition-transform duration-300",
                 "group-hover:scale-105",
                 isLoading ? "opacity-0" : "opacity-100"
               )}

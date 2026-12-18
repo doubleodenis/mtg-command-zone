@@ -89,9 +89,8 @@ export async function Navbar() {
     <header className="sticky top-0 z-50 w-full h-topbar bg-bg-surface/90 backdrop-blur-md border-b border-card-border">
       <div className="max-w-6xl md:mx-auto px-4 h-full flex items-center justify-between">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 text-wordmark text-text-1 hover:text-accent transition-colors shrink-0">
-          {/* <span className="text-accent">⚔️</span> */}
-          <span className="hidden min-[360px]:inline">Command<span className="text-accent">Zone</span></span>
+        <Link href="/" className="flex items-center gap-2 text-wordmark text-text-1 shrink-0">
+          <span className="hidden min-[360px]:inline">CommandZone</span>
         </Link>
 
         {/* Search Bar — always visible */}
@@ -105,10 +104,10 @@ export async function Navbar() {
             <>
               {/* Icon button on mobile, text button on desktop */}
               <Button asChild size="sm" className="hidden sm:inline-flex">
-                <Link href="/matches/new">New Match</Link>
+                <Link href="/matches/new">Log game</Link>
               </Button>
               <Button asChild size="sm" className="sm:hidden !px-2">
-                <Link href="/matches/new" aria-label="New Match">
+                <Link href="/matches/new" aria-label="Log game">
                   <PlusIcon className="w-4 h-4" />
                 </Link>
               </Button>
@@ -154,27 +153,6 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
   );
 }
 
-// Lucide version:
 function PlusIcon({ className }: { className?: string }) {
   return <Plus className={className} />;
 }
-
-/* Original SVG version for comparison:
-function PlusIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M12 5v14" />
-      <path d="M5 12h14" />
-    </svg>
-  );
-}
-*/
