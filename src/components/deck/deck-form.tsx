@@ -264,7 +264,7 @@ export function DeckForm({
                   This deck is retired
                 </p>
                 <p className="text-xs text-text-2 mt-1">
-                  Retired decks are hidden from match creation but their history is preserved.
+                  Retired decks are hidden when logging games. Their history stays.
                 </p>
               </div>
             </div>
@@ -447,8 +447,8 @@ export function DeckForm({
                 </p>
                 <p className="text-xs text-text-2 mt-1">
                   {activeState
-                    ? "Retired decks are hidden from match creation but their history is preserved."
-                    : "Reactivating will make this deck available for match creation again."}
+                    ? "Retired decks are hidden when logging games. Their history stays."
+                    : "Reactivating will make this deck available when logging games again."}
                 </p>
               </div>
               <Button

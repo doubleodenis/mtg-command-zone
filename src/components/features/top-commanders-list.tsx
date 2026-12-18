@@ -66,7 +66,7 @@ export function TopCommandersList({ commanders }: TopCommandersListProps) {
               <p className="text-sm text-text-2">
                 {isRanked
                   ? `${games} games • ${deck.stats.winRate}% WR`
-                  : `${games} ${games === 1 ? "game" : "games"}. Ranked after ${MIN_GAMES_TO_RANK}.`}
+                  : `${games} ${games === 1 ? "game" : "games"} • needs ${MIN_GAMES_TO_RANK} to rank`}
               </p>
             </div>
 

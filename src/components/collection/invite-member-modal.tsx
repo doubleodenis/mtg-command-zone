@@ -110,7 +110,7 @@ export function InviteMemberModal({
       <div className="relative w-full max-w-md mx-4 bg-card border border-card-border rounded-xl shadow-lg overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-card-border">
-          <h2 className="text-lg font-semibold text-text-1">Invite Member</h2>
+          <h2 className="text-lg font-semibold text-text-1">Invite member</h2>
           <button
             onClick={onClose}
             className="p-1.5 text-text-3 hover:text-text-1 hover:bg-surface rounded transition-colors"

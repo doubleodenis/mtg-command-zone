@@ -29,7 +29,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "CommandZone — Commander Tracker",
-  description: "Track your Magic: The Gathering Commander matches, stats, and compete with friends",
+  description: "Ratings and stats for your Magic: The Gathering Commander pod",
   keywords: ["MTG", "Magic The Gathering", "Commander", "EDH", "match tracker", "stats"],
 };
 

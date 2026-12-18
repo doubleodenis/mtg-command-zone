@@ -42,12 +42,12 @@ const PERMISSION_OPTIONS: {
   {
     value: "any_member",
     label: "Any member",
-    description: "All members can add matches directly",
+    description: "Every member can log games",
   },
   {
     value: "any_member_approval_required",
     label: "Members with approval",
-    description: "Members can add matches, but you must approve them",
+    description: "Members log games, you approve them",
   },
 ];
 

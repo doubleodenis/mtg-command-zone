@@ -38,8 +38,8 @@ export default async function CollectionMatchesPage({ params }: PageProps) {
       matches={matches}
       groupByDate
       showElo={isMember}
-      emptyTitle="No matches yet"
-      emptyDescription="Be the first to log a match in this collection"
+      emptyTitle="No games yet"
+      emptyDescription="Log the first game in this pod."
       emptyAction={
         isMember ? (
           <Button size="sm" asChild>

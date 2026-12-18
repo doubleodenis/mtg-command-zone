@@ -204,13 +204,31 @@ Phases 1–10 are complete. Active work:
 - Writing Supabase query helper tests
 - Writing database mapper tests
 - Integration tests for collection membership flow
-- E2E tests with Playwright live in `e2e/` (match logging, the pod leaderboard, confirmation in pods that ask for it, friend requests, the notification bell, logging in a pod and claiming a guest by invite link); see `e2e/README.md`
+- E2E tests with Playwright live in `e2e/`: the main flows, plus every main page empty and filled (`page-states.spec.ts`); see Testing Rules and `e2e/README.md`
 
 **Known issues:**
 - None currently tracked.
 
 **Resolved (previously listed here, verified fixed in code):**
 - Deck bracket update not recalculating ratings, nightly dirty-match recalc not running, missing `algorithm_version` stamps — all historical; the global rating tables, dirty flags, `/api/debug/recalculate` and `MatchDebugPanel` were removed in migration 034, and a bracket change now replays the pod at once
+
+---
+
+## Testing Rules
+
+**End-to-end tests cover the main flows only.** Each one runs the real app against a local Supabase stack (never mocks of our own code or database). The main flows are:
+- Signing in
+- Logging a game in a pod: players from the add-players sheet, a guest with a commander, a winner
+- The pod leaderboard after a game
+- Confirming a game from the bell in a pod that asks for confirmation
+- Claiming a guest with the pod's invite link
+- Sending and accepting a friend request
+
+A change that alters one of these flows updates its spec in `e2e/` in the same PR. Don't add e2e tests for edge cases or single components; those are Vitest tests. Only Scryfall and Sentry are stubbed (`e2e/support/pages.ts`), because they are outside services.
+
+**Every main page is checked empty and filled.** `e2e/page-states.spec.ts` opens each page as a brand new account (empty) and as a member of a pod with decks and games (filled), asserts what each state must show (the empty-state message, or the data), fails on the error boundary or any sideways scroll, and attaches a full-page screenshot at desktop (1280) and phone (390) width. A new page, or a redesign of one, adds both of its states there. Review the screenshots before asking for review; CI uploads them as the `playwright-report` artifact on every PR.
+
+**Before opening a PR that touches UI:** run `npx tsc --noEmit`, `npm run lint`, `npm run test:run`, `npm run build` and `npm run test:e2e` against the local stack (see `e2e/README.md`), and look at the page-state screenshots for the pages you changed.
 
 ---
 

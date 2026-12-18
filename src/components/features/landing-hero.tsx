@@ -19,7 +19,7 @@ const EXAMPLE: LeaderboardEntry[] = [
 export function LandingHero() {
   return (
     <>
-      <section className="grid items-center gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-12">
+      <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12">
         <div className="space-y-5">
           <h1 className="font-display text-4xl font-bold leading-[1.08] text-text-1 md:text-5xl">
             Keep score with your Commander pod.
@@ -34,7 +34,7 @@ export function LandingHero() {
         </div>
 
         {/* Example leaderboard. Not interactive, so links are hidden from it. */}
-        <div className="pointer-events-none select-none" aria-label="Example pod leaderboard">
+        <div className="min-w-0 pointer-events-none select-none" aria-label="Example pod leaderboard">
           <Card className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-card-border px-4 py-3">
               <span className="font-display font-bold text-text-1">Thursday pod</span>

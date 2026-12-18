@@ -281,7 +281,7 @@ function SparseRivalryUnlock({ matchesTogether, meetings, pendingCount }: Sparse
         </div>
         {pendingCount > 0 && (
           <p className="text-xs text-text-3 text-center">
-            {pendingCount} shared {pendingCount === 1 ? "match" : "matches"} waiting on confirmation
+            {pendingCount} shared {pendingCount === 1 ? "game" : "games"} waiting on confirmation
           </p>
         )}
       </div>
@@ -357,7 +357,7 @@ function RelationshipCard({ title, icon, record }: RelationshipCardProps) {
           </div>
         </>
       ) : (
-        <p className="text-sm text-text-3">No matches yet</p>
+        <p className="text-sm text-text-3">No games yet</p>
       )}
     </div>
   );

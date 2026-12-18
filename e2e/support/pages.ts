@@ -9,6 +9,10 @@ import type { TestUser } from "./supabase-admin";
 export async function isolateExternalServices(page: Page): Promise<void> {
   await page.route("https://api.scryfall.com/**", async (route) => {
     const url = new URL(route.request().url());
+    if (url.searchParams.get("format") === "image") {
+      await route.fulfill({ status: 200, contentType: "image/svg+xml", body: fakeArt(url.searchParams.get("exact") ?? "") });
+      return;
+    }
     const query = (url.searchParams.get("q") ?? "").toLowerCase();
     const cards = FAKE_COMMANDERS.filter((name) =>
       query.includes(name.split(",")[0].split(" ")[0].toLowerCase())
@@ -28,6 +32,18 @@ export async function isolateExternalServices(page: Page): Promise<void> {
     });
   });
   await page.route("**/monitoring**", (route) => route.abort());
+}
+
+/** A stand-in for Scryfall card art: a gradient picked from the card name. */
+function fakeArt(name: string): string {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const hue = hash % 360;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="626" height="457" viewBox="0 0 626 457">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="hsl(${hue} 55% 42%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360} 45% 18%)"/>
+</linearGradient></defs><rect width="626" height="457" fill="url(#g)"/>
+<circle cx="440" cy="170" r="120" fill="hsl(${(hue + 30) % 360} 60% 60% / 0.35)"/></svg>`;
 }
 
 export const FAKE_COMMANDERS = ["Edgar Markov", "Krenko, Mob Boss", "Atraxa, Praetors' Voice"];
@@ -62,7 +78,7 @@ export async function logFreeForAllMatch(
 ): Promise<string> {
   await page.goto("/matches/new");
   if (options.pod) {
-    await page.getByLabel("Pod").selectOption({ label: options.pod });
+    await page.getByLabel("Pod", { exact: true }).selectOption({ label: options.pod });
   }
   await chooseFormat(page, "Free For All");
 
@@ -80,12 +96,13 @@ export async function logFreeForAllMatch(
     }
     const row = rows.nth(index);
     if ("user" in player) {
-      await row.getByRole("button", { name: /^Pick .*commander$/ }).click();
-      await page.getByRole("option", { name: new RegExp(escapeRegExp(player.deck)) }).click();
+      await row.getByRole("button", { name: /^Pick (your|.+'s) commander$/ }).click();
+      await page.getByRole("listbox").getByRole("option", { name: new RegExp(escapeRegExp(player.deck)) }).click();
     } else if (player.commander && !player.fromPod) {
-      await row.getByRole("button", { name: /^Pick .*commander$/ }).click();
-      await page.getByLabel("Search commanders").fill(player.commander);
-      await page
+      await row.getByRole("button", { name: /^Pick (your|.+'s) commander$/ }).click();
+      const picker = page.getByRole("dialog").filter({ has: page.getByLabel("Search commanders") });
+      await picker.getByLabel("Search commanders").fill(player.commander);
+      await picker
         .getByRole("button", { name: new RegExp(`^${escapeRegExp(player.commander)}`) })
         .first()
         .click();

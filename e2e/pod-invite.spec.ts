@@ -48,7 +48,7 @@ test.describe("guests are pod players, claimed with an invite link", () => {
 
     // --- Next time the log screen opens on that pod, and the guest is one tap away ---
     await ownerPage.goto("/matches/new");
-    await expect(ownerPage.getByLabel("Pod")).toHaveValue(pod.id);
+    await expect(ownerPage.getByLabel("Pod", { exact: true })).toHaveValue(pod.id);
     await openAddPlayers(ownerPage);
     await expect(addPlayersList(ownerPage)).toContainText(member.username);
     await expect(addPlayersList(ownerPage)).toContainText(guestName);

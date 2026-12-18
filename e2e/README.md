@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Playwright tests for the core flows: logging a match in a pod (members, a
+Playwright tests for the main flows (and every main page, empty and filled): logging a match in a pod (members, a
 guest with a commander, a winner) where every seat counts at once and the pod
 leaderboard ranks everyone, confirming a match from the notification bell in a
 pod that asks for confirmation, sending and accepting a friend request, and logging in a
@@ -31,6 +31,22 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 ```
+
+### If something won't start
+
+- **Realtime fails with `eafnosupport`** (a machine without IPv6): add
+  `[realtime]` / `enabled = false` to `supabase/config.toml` for your local
+  run. Don't commit it.
+- **Playwright can't download its browser**: use an installed Chrome with
+  `E2E_BROWSER_CHANNEL=chrome npm run test:e2e`.
+
+## Page states
+
+`page-states.spec.ts` opens every main page empty (a new account) and filled
+(a pod with decks and games), checks what each state must show, fails on the
+error page or sideways scrolling, and attaches desktop and phone screenshots.
+Find them under `test-results/` after a run, or open the HTML report with
+`npx playwright show-report`. Scryfall art is replaced by colored gradients.
 
 To test a dev server you already started, set `E2E_BASE_URL=http://127.0.0.1:3001`
 and Playwright won't start one itself.

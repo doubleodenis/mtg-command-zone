@@ -43,8 +43,8 @@ export default async function MatchesPage() {
         showFilters
         currentUserId={user.id}
         title="All games"
-        emptyTitle="No matches yet"
-        emptyDescription="Log your first match to start tracking your performance"
+        emptyTitle="No games yet"
+        emptyDescription="Log your first game to start your record."
         emptyAction={
           <Button asChild>
             <Link href="/matches/new">Log game</Link>

@@ -207,7 +207,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
                   />
                 ))
               ) : (
-                <p className="text-text-3 text-center py-8">No matches yet</p>
+                <p className="text-text-3 text-center py-8">No games yet</p>
               )}
             </div>
           </Section>

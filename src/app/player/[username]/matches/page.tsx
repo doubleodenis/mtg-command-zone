@@ -60,8 +60,8 @@ export default async function PlayerMatchHistoryPage({ params }: PageProps) {
         currentUserId={profile.id}
         groupByDate
         title="Games"
-        emptyTitle="No matches yet"
-        emptyDescription={`${username} hasn't played any matches yet.`}
+        emptyTitle="No games yet"
+        emptyDescription={`${username} hasn't played any games yet.`}
       />
     </div>
   );

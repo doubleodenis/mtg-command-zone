@@ -84,7 +84,7 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
               </div>
             </div>
             <Link href={`/match/${match.id}`}>
-              <Button size="sm" variant="secondary">View Match</Button>
+              <Button size="sm" variant="secondary">View game</Button>
             </Link>
           </div>
         </CardContent>

@@ -28,12 +28,12 @@ const PERMISSION_OPTIONS: {
   {
     value: "any_member",
     label: "Any member",
-    description: "All members can add matches directly",
+    description: "Every member can log games",
   },
   {
     value: "any_member_approval_required",
     label: "Members with approval",
-    description: "Members can add matches, but you must approve them",
+    description: "Members log games, you approve them",
   },
 ];
 
@@ -213,7 +213,7 @@ export function CollectionSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle>Participation</CardTitle>
-          <CardDescription>Control how members interact with match results</CardDescription>
+          <CardDescription>How games count in this pod</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
@@ -250,7 +250,7 @@ export function CollectionSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle>Who can log games</CardTitle>
-          <CardDescription>Control who can add matches</CardDescription>
+          <CardDescription>Who can log games</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
