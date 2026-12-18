@@ -171,3 +171,63 @@ export async function claimPodPlayer(
   }
   return { success: true, data };
 }
+
+/**
+ * What a pod's recent games say about the next one: the format played last,
+ * the deck each registered player used last, and when each pod player last
+ * played (for sorting the add-players list by recent opponents).
+ */
+export type PodRecentPlay = {
+  lastFormatId: string | null;
+  lastDeckByUser: Record<string, string>;
+  lastPlayedByPodPlayer: Record<string, string>;
+};
+
+export async function getPodRecentPlay(
+  client: SupabaseClient<Database>,
+  collectionId: string,
+): Promise<Result<PodRecentPlay>> {
+  const { data, error } = await client
+    .from("matches")
+    .select(
+      "format_id, played_at, participants:match_participants!match_participants_match_id_fkey(user_id, deck_id, pod_player_id)",
+    )
+    .eq("pod_id", collectionId)
+    .order("played_at", { ascending: false })
+    .limit(40);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  type Row = {
+    format_id: string;
+    played_at: string;
+    participants: Array<{
+      user_id: string | null;
+      deck_id: string | null;
+      pod_player_id: string | null;
+    }>;
+  };
+
+  const rows = (data ?? []) as unknown as Row[];
+  const recent: PodRecentPlay = {
+    lastFormatId: rows[0]?.format_id ?? null,
+    lastDeckByUser: {},
+    lastPlayedByPodPlayer: {},
+  };
+
+  // Newest first, so the first value seen for each key wins.
+  for (const row of rows) {
+    for (const seat of row.participants ?? []) {
+      if (seat.user_id && seat.deck_id && !(seat.user_id in recent.lastDeckByUser)) {
+        recent.lastDeckByUser[seat.user_id] = seat.deck_id;
+      }
+      if (seat.pod_player_id && !(seat.pod_player_id in recent.lastPlayedByPodPlayer)) {
+        recent.lastPlayedByPodPlayer[seat.pod_player_id] = row.played_at;
+      }
+    }
+  }
+
+  return { success: true, data: recent };
+}

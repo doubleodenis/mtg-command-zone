@@ -171,6 +171,10 @@
   --animate-scale-in: scale-in 200ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
   --animate-scale-out: scale-out 150ms ease-in forwards;
   --animate-glow-pulse: glow-pulse 2s ease-in-out infinite;
+  --animate-sheet-up: sheet-up 240ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-sheet-down: sheet-down 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  --animate-sheet-left: sheet-left 240ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-sheet-right: sheet-right 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
   --animate-card-hover: card-hover 200ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
 
   @keyframes shimmer {
@@ -251,6 +255,26 @@
     50% {
       box-shadow: 0 0 20px rgba(170, 40, 216, 0.5);
     }
+  }
+
+  @keyframes sheet-up {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  @keyframes sheet-down {
+    from { transform: translateY(0); }
+    to { transform: translateY(100%); }
+  }
+
+  @keyframes sheet-left {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes sheet-right {
+    from { transform: translateX(0); }
+    to { transform: translateX(100%); }
   }
 
   @keyframes card-hover {
