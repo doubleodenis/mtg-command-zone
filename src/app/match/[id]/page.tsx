@@ -2,9 +2,13 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getMatchById } from '@/lib/services'
 import { getActiveDecks } from '@/lib/supabase'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { MatchPreviewCard } from '@/components/match'
+import Link from 'next/link'
+import { Card, CardContent } from '@/components/ui/card'
+import { CommanderArt } from '@/components/ui/commander-art'
+import { FORMAT_SHORT, MetaBadge } from '@/components/match/match-preview-card'
+import { cn } from '@/lib/utils'
+import { BRACKET_NAMES } from '@/types'
+import type { Bracket } from '@/types'
 import { AddToCollectionButton } from '@/components/match/add-to-collection-button'
 import { ParticipantList } from '@/components/match/participant-list'
 import type { MatchCardData, DeckSummary } from '@/types'
@@ -12,24 +16,17 @@ import type { MatchCardData, DeckSummary } from '@/types'
 // Force dynamic rendering
 export const dynamic = 'force-dynamic'
 
-// Bracket name mapping
-const BRACKET_NAMES: Record<number, string> = {
-  1: 'Beginner',
-  2: 'Casual',
-  3: 'Upgraded',
-  4: 'cEDH',
-}
-
-function getAverageBracket(match: MatchCardData): number {
+function getAverageBracket(match: MatchCardData): number | null {
   const brackets: number[] = []
   for (const p of match.participants) {
-    if (p.deck?.bracket != null) {
-      brackets.push(p.deck.bracket)
-    }
+    if (p.deck?.bracket != null) brackets.push(p.deck.bracket)
   }
-  if (brackets.length === 0) return 2
-  const avg = brackets.reduce((a, b) => a + b, 0) / brackets.length
-  return Math.round(avg)
+  if (brackets.length === 0) return null
+  return Math.round(brackets.reduce((a, b) => a + b, 0) / brackets.length)
+}
+
+function isBracket(n: number): n is Bracket {
+  return n >= 1 && n <= 4
 }
 
 type PageProps = {
@@ -48,9 +45,16 @@ export default async function MatchDetailsPage({ params }: PageProps) {
     user ? getActiveDecks(supabase, user.id) : Promise.resolve({ success: true as const, data: [] }),
     supabase.from('matches').select(`
       created_by,
+      notes,
       creator:profiles!matches_created_by_fkey (
         id,
         username
+      ),
+      pod:collections!matches_pod_id_fkey (
+        id,
+        name,
+        is_personal,
+        require_confirmation
       )
     `).eq('id', matchId).single(),
   ])
@@ -76,147 +80,117 @@ export default async function MatchDetailsPage({ params }: PageProps) {
   const matchCreatorId = creatorData?.id ?? matchCreatorResult.data?.created_by ?? ''
   const matchCreatorUsername = creatorData?.username ?? 'Unknown'
   
-  // Determine if user is creator and if there are placeholder slots
-    
+  const pod = matchCreatorResult.data?.pod as
+    | { id: string; name: string; is_personal: boolean; require_confirmation: boolean }
+    | null
+  const notes = matchCreatorResult.data?.notes ?? null
+  const askConfirmation = pod?.require_confirmation ?? false
+
   const avgBracket = getAverageBracket(match)
-  
   const winners = match.participants.filter((p) => p.isWinner)
-  const confirmedCount = match.participants.filter((p) => p.isConfirmed).length
+  const registered = match.participants.filter((p) => p.isRegistered)
+  const confirmedCount = registered.filter((p) => p.isConfirmed).length
+  const strip = [...match.participants].sort(
+    (a, b) => Number(b.isWinner) - Number(a.isWinner),
+  )
 
   return (
-    <main className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="border-b border-card-border bg-card">
-        <div className="max-w-4xl md:mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-display font-bold text-text-1">
-                Match Details
-              </h1>
-              <p className="text-sm text-text-3 mt-1">
-                {new Date(match.playedAt).toLocaleDateString('en-US', {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </p>
+    <main className="max-w-4xl md:mx-auto w-full px-4 py-8 flex flex-col gap-5">
+      {/* Commander art strip, winner first and outlined */}
+      <div
+        className="grid gap-2"
+        style={{ gridTemplateColumns: `repeat(${Math.min(strip.length, 6)}, minmax(0, 1fr))` }}
+      >
+        {strip.map((p) => {
+          const commander = p.deck?.commanderName ?? p.guestCommanderName ?? null
+          return (
+            <div
+              key={p.id}
+              className={cn(
+                'rounded-lg',
+                p.isWinner ? 'ring-2 ring-win' : user && p.userId === user.id ? 'ring-2 ring-accent-fill' : 'ring-1 ring-card-border',
+              )}
+            >
+              <CommanderArt commanderName={commander} fallbackName={p.name} className="h-28 rounded-lg sm:h-40">
+                <p className="truncate text-sm font-semibold text-white drop-shadow">{p.name}</p>
+              </CommanderArt>
             </div>
-            <div className="flex items-center gap-2">
-              {user && <AddToCollectionButton matchId={matchId} />}
-              <Badge variant="accent">
-                {match.formatSlug.toUpperCase()}
-              </Badge>
-              <Badge variant="outline">
-                {match.participantCount} Players
-              </Badge>
-            </div>
-          </div>
+          )
+        })}
+      </div>
+
+      {/* Winner headline and the game's facts as badges */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-win">{winners.length > 1 ? 'Winners' : 'Winner'}</p>
+          <h1 className="font-display text-2xl font-bold text-text-1 sm:text-3xl">
+            {winners.map((w) => w.name).join(', ') || 'No winner logged'}
+          </h1>
+          {winners.length === 1 && (
+            <p className="text-text-2">
+              {winners[0].deck?.commanderName ?? winners[0].guestCommanderName ?? ''}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 sm:max-w-[55%] sm:justify-end">
+          {pod && !pod.is_personal && (
+            <Link href={`/collections/${pod.id}`}>
+              <MetaBadge className="hover:border-card-border-hi hover:text-text-1">{pod.name}</MetaBadge>
+            </Link>
+          )}
+          <MetaBadge>{FORMAT_SHORT[match.formatSlug] ?? match.formatName}</MetaBadge>
+          <MetaBadge>{match.participantCount}P</MetaBadge>
+          {avgBracket !== null && isBracket(avgBracket) && <MetaBadge>{BRACKET_NAMES[avgBracket]}</MetaBadge>}
+          <MetaBadge>
+            {new Date(match.playedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          </MetaBadge>
+          {user && <AddToCollectionButton matchId={matchId} />}
         </div>
       </div>
 
-      {/* Main content */}
-      <div className="max-w-4xl md:mx-auto px-4 py-8 flex flex-col gap-4">
-        {/* Match Preview Card - larger display */}
-        {/* <div className="pointer-events-none"> */}
-          <MatchPreviewCard match={match} showElo />
-        {/* </div> */}
+      {/* Players with their rating change */}
+      <Card>
+        <CardContent className="py-1">
+          <ParticipantList
+            participants={match.participants.map((p) => ({
+              id: p.id,
+              name: p.name,
+              username: p.username,
+              avatarUrl: p.avatarUrl,
+              userId: p.userId,
+              isWinner: p.isWinner,
+              isConfirmed: p.isConfirmed,
+              ratingDelta: p.ratingDelta,
+              deck: p.deck ? {
+                id: p.deck.id,
+                commanderName: p.deck.commanderName,
+                deckName: p.deck.deckName,
+                bracket: p.deck.bracket,
+                colorIdentity: p.deck.colorIdentity,
+              } : null,
+              guestCommanderName: p.guestCommanderName,
+            }))}
+            currentUserId={user?.id ?? null}
+            userDecks={userDecks}
+            matchCreatorId={matchCreatorId}
+            matchCreatorUsername={matchCreatorUsername}
+            showConfirmation={askConfirmation}
+          />
+        </CardContent>
+      </Card>
 
-        {/* Match Info Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Winner(s) */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-text-3">Winner</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-1">
-                {winners.map((winner) => (
-                  <div key={winner.id} className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-win" />
-                    <span className="font-medium text-text-1">{winner.name}</span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+      {askConfirmation && registered.length > 1 && (
+        <p className="text-sm text-text-3">
+          <span className="font-data text-text-2">{confirmedCount}/{registered.length}</span> players with accounts confirmed
+        </p>
+      )}
 
-          {/* Power Level */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-text-3">Power Level</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <span className="text-xl font-bold text-text-1">
-                {BRACKET_NAMES[avgBracket] || `Bracket ${avgBracket}`}
-              </span>
-            </CardContent>
-          </Card>
-
-          {/* Confirmation Status */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-text-3">Confirmations</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-bold text-text-1">
-                  {confirmedCount}/{match.participantCount}
-                </span>
-                {match.isFullyConfirmed ? (
-                  <Badge variant="win" className="text-xs">Verified</Badge>
-                ) : (
-                  <Badge variant="default" className="text-xs">Pending</Badge>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Participants Detail */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Participants</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ParticipantList
-              participants={match.participants.map((p) => ({
-                id: p.id,
-                name: p.name,
-                username: p.username,
-                avatarUrl: p.avatarUrl,
-                userId: p.userId,
-                isWinner: p.isWinner,
-                isConfirmed: p.isConfirmed,
-                ratingDelta: p.ratingDelta,
-                deck: p.deck ? {
-                  id: p.deck.id,
-                  commanderName: p.deck.commanderName,
-                  deckName: p.deck.deckName,
-                  bracket: p.deck.bracket,
-                  colorIdentity: p.deck.colorIdentity,
-                } : null,
-                guestCommanderName: p.guestCommanderName,
-              }))}
-              currentUserId={user?.id ?? null}
-              userDecks={userDecks}
-              matchCreatorId={matchCreatorId}
-              matchCreatorUsername={matchCreatorUsername}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Match Notes (placeholder) */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Notes</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-text-3 italic">No notes for this match.</p>
-          </CardContent>
-        </Card>
-
-      </div>
+      {notes && (
+        <section className="space-y-2">
+          <h2 className="text-label text-text-2">Note</h2>
+          <p className="whitespace-pre-wrap text-text-1">{notes}</p>
+        </section>
+      )}
     </main>
   )
 }

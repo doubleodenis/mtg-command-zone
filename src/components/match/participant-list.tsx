@@ -40,7 +40,8 @@ interface ParticipantListProps {
   userDecks: DeckSummary[];
   matchCreatorId: string;
   matchCreatorUsername: string;
-  /** Whether ratings have already been applied to this match */
+  /** Show who confirmed; only pods that ask for confirmation need it */
+  showConfirmation?: boolean;
 }
 
 /**
@@ -52,6 +53,7 @@ export function ParticipantList({
   participants,
   currentUserId,
   userDecks,
+  showConfirmation = true,
 }: ParticipantListProps) {
   const router = useRouter();
   
@@ -76,7 +78,7 @@ export function ParticipantList({
   return (
     <>
       <div className="space-y-3" role="list" aria-label="Participants">
-        {participants.map((participant, index) => {
+        {participants.map((participant) => {
           const isOwnSlot = currentUserId && participant.userId === currentUserId;
           const canUpdateDeck = isOwnSlot;
           const hasPlaceholderDeck = participant.deck && 
@@ -93,13 +95,10 @@ export function ParticipantList({
             <div
               key={participant.id}
               role="listitem"
-              className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 py-3 border-b border-card-border last:border-0 ${
-                isGuestSlot ? "bg-accent-dim/20 -mx-4 px-4 rounded-lg" : ""
-              }`}
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 py-3 border-b border-card-border last:border-0"
             >
               {/* Profile info */}
               <div className="flex items-center gap-3">
-                <span className="text-sm text-text-3 w-6 shrink-0">#{index + 1}</span>
                 {profileHref ? (
                   <Link href={profileHref} className="shrink-0" aria-hidden tabIndex={-1}>
                     <Avatar
@@ -107,7 +106,7 @@ export function ParticipantList({
                       alt={participant.name}
                       fallback={participant.name}
                       size="lg"
-                      className="h-10! w-10! sm:h-14! sm:w-14! shrink-0"
+                      className="h-10! w-10! sm:h-12! sm:w-12! shrink-0"
                     />
                   </Link>
                 ) : (
@@ -116,7 +115,7 @@ export function ParticipantList({
                     alt={participant.name}
                     fallback={participant.name}
                     size="lg"
-                    className="h-10! w-10! sm:h-14! sm:w-14! shrink-0"
+                    className="h-10! w-10! sm:h-12! sm:w-12! shrink-0"
                   />
                 )}
                 <div className="min-w-0">
@@ -124,28 +123,31 @@ export function ParticipantList({
                     {profileHref ? (
                       <Link
                         href={profileHref}
-                        className="font-medium text-text-1 truncate hover:text-accent transition-colors"
+                        className="font-bold text-text-1 truncate hover:text-accent transition-colors"
                       >
                         {participant.name}
                       </Link>
                     ) : (
-                      <p className="font-medium text-text-1 truncate">{participant.name}</p>
+                      <p className="font-bold text-text-1 truncate">{participant.name}</p>
                     )}
                     {isGuestSlot && (
-                      <Badge variant="outline" className="text-accent border-accent/30 text-xs">
+                      <span className="shrink-0 rounded-[5px] border border-card-border px-1.5 text-[11px] leading-4 text-text-2">
                         Guest
-                      </Badge>
+                      </span>
                     )}
                   </div>
+                  {!participant.deck && !participant.guestCommanderName && (
+                    <p className="text-sm text-text-3">No commander logged</p>
+                  )}
                   {!participant.deck && participant.guestCommanderName && (
-                    <p className="text-sm text-text-3 truncate">
+                    <p className="text-sm text-text-2 truncate">
                       {participant.guestCommanderName}
                     </p>
                   )}
                   {participant.deck && (
                     <div className="flex items-center gap-2 min-w-0">
-                      <p className="text-sm text-text-3 truncate">
-                        {participant.deck.commanderName || "Unknown Commander"}
+                      <p className="text-sm text-text-2 truncate">
+                        {participant.deck.commanderName || "No commander picked"}
                         {hasPlaceholderDeck && canUpdateDeck && (
                           <span className="text-accent ml-1">(placeholder)</span>
                         )}
@@ -160,12 +162,13 @@ export function ParticipantList({
               </div>
 
               {/* Badges and actions - stacks below on mobile */}
-              <div className="flex items-center gap-2 pl-9 sm:pl-0 flex-wrap">
+              <div className="flex items-center gap-2 pl-[52px] sm:pl-0 flex-wrap">
                 {/* Pod rating change, once the seat has been rated */}
                 {participant.ratingDelta && (
-                  <RatingDelta 
-                    delta={participant.ratingDelta.delta} 
-                    size="md"
+                  <RatingDelta
+                    delta={participant.ratingDelta.delta}
+                    size="sm"
+                    className="font-data text-base"
                   />
                 )}
 
@@ -173,23 +176,25 @@ export function ParticipantList({
                 {canUpdateDeck && (
                   <Button
                     size="sm"
-                    variant={participant.isConfirmed ? "outline" : "primary"}
+                    variant={participant.isConfirmed || !showConfirmation ? "outline" : "primary"}
                     onClick={() => handleOpenModal(
                       participant.id,
                       participant.deck?.id ?? null,
                       participant.isConfirmed
                     )}
                   >
-                    {participant.isConfirmed ? "Update Deck" : "Update Deck & Confirm"}
+                    {participant.isConfirmed ? "Update deck" : "Update deck and confirm"}
                   </Button>
                 )}
                 
                 {participant.isWinner && (
-                  <Badge variant="win">Winner</Badge>
+                  <span className="rounded-lg border border-win/60 bg-win/15 px-2.5 py-1 text-sm font-semibold text-win">
+                    Won
+                  </span>
                 )}
-                {!isGuestSlot && participant.isConfirmed && (
-                  <Badge variant="outline" className="text-text-3">
-                    Confirmed
+                {showConfirmation && !isGuestSlot && (
+                  <Badge variant="outline" className={participant.isConfirmed ? "text-text-2" : "text-gold border-gold-ring"}>
+                    {participant.isConfirmed ? "Confirmed" : "Waiting"}
                   </Badge>
                 )}
               </div>

@@ -13,6 +13,7 @@ import type { NotificationWithActor, NotificationType } from "@/types/notificati
 import { getCollectionName, getNotificationTitle, getNotificationUrl } from "@/types/notification";
 import { useClickOutside } from "@/hooks/use-click-outside";
 import { useEscapeKey } from "@/hooks/use-escape-key";
+import { MatchLoggedMessage } from "./match-logged-message";
 
 interface NotificationDropdownProps {
   initialNotifications: NotificationWithActor[];
@@ -166,7 +167,7 @@ export function NotificationDropdown({
           <div className="flex-1 overflow-y-auto">
             {notifications.length === 0 ? (
               <div className="px-4 py-8 text-center text-text-3 text-sm">
-                No notifications yet
+                Nothing new. When someone logs a game with you, it shows up here.
               </div>
             ) : (
               <div className="divide-y divide-card-border">
@@ -287,13 +288,15 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
     case "match_pending_confirmation":
       return (
         <>
-          <span className="font-medium">{actorName}</span> logged a match that needs your confirmation
+          <span className="font-medium">{actorName}</span> logged a game that needs your confirmation
         </>
       );
+    case "match_logged":
+      return <MatchLoggedMessage notification={notification} />;
     case "match_pending_approval":
       return (
         <>
-          <span className="font-medium">{actorName}</span> added a match to{" "}
+          <span className="font-medium">{actorName}</span> added a game to{" "}
           <span className="font-medium">{getCollectionName(data) ?? "your pod"}</span> that needs your approval
         </>
       );
@@ -313,13 +316,13 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
       return (
         <>
           <span className="font-medium">{actorName}</span> added you to{" "}
-          <span className="font-medium">{getCollectionName(data) ?? "a collection"}</span>
+          <span className="font-medium">{getCollectionName(data) ?? "a pod"}</span>
         </>
       );
     case "collection_join_request":
       return (
         <>
-          <span className="font-medium">{actorName}</span> wants to join your collection
+          <span className="font-medium">{actorName}</span> wants to join your pod
         </>
       );
     default:
@@ -334,6 +337,7 @@ function NotificationTypeIcon({ type, className }: { type: NotificationType; cla
   switch (type) {
     case "match_pending_confirmation":
     case "match_pending_approval":
+    case "match_logged":
       return <MatchIcon className={className} />;
     case "friend_request":
     case "friend_accepted":

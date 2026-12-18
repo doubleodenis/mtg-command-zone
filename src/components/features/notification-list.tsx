@@ -13,6 +13,7 @@ import { emitNotificationsChanged } from "@/lib/notification-events";
 import { acceptFriendRequest, rejectFriendRequest } from "@/app/actions/friend";
 import type { NotificationWithActor, NotificationType, FriendRequestData } from "@/types/notification";
 import { getCollectionName, getNotificationTitle, getNotificationUrl } from "@/types/notification";
+import { MatchLoggedMessage } from "./match-logged-message";
 
 interface NotificationListProps {
   initialNotifications: NotificationWithActor[];
@@ -54,7 +55,7 @@ export function NotificationList({
         case "unread":
           return !n.readAt;
         case "matches":
-          return ["match_pending_confirmation", "match_pending_approval"].includes(n.type);
+          return ["match_pending_confirmation", "match_pending_approval", "match_logged"].includes(n.type);
         case "social":
           return ["friend_request", "friend_accepted", "collection_invite", "collection_join_request"].includes(n.type);
         default:
@@ -214,11 +215,11 @@ export function NotificationList({
             <BellOffIcon className="w-12 h-12 mx-auto mb-4 text-text-3" />
             <p className="text-text-2">
               {filter === "all"
-                ? "No notifications yet"
+                ? "Nothing new"
                 : `No ${filter === "unread" ? "unread" : filter} notifications`}
             </p>
             <p className="text-sm text-text-3 mt-1">
-              When you receive notifications, they'll appear here.
+              When someone logs a game with you, it shows up here.
             </p>
           </CardContent>
         </Card>
@@ -390,13 +391,15 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
     case "match_pending_confirmation":
       return (
         <>
-          <span className="font-medium">{actorName}</span> logged a match that needs your confirmation
+          <span className="font-medium">{actorName}</span> logged a game that needs your confirmation
         </>
       );
+    case "match_logged":
+      return <MatchLoggedMessage notification={notification} />;
     case "match_pending_approval":
       return (
         <>
-          <span className="font-medium">{actorName}</span> added a match to{" "}
+          <span className="font-medium">{actorName}</span> added a game to{" "}
           <span className="font-medium">{getCollectionName(data) ?? "your pod"}</span> that needs your approval
         </>
       );
@@ -416,13 +419,13 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
       return (
         <>
           <span className="font-medium">{actorName}</span> added you to{" "}
-          <span className="font-medium">{getCollectionName(data) ?? "a collection"}</span>
+          <span className="font-medium">{getCollectionName(data) ?? "a pod"}</span>
         </>
       );
     case "collection_join_request":
       return (
         <>
-          <span className="font-medium">{actorName}</span> wants to join your collection
+          <span className="font-medium">{actorName}</span> wants to join your pod
         </>
       );
     default:
@@ -437,6 +440,7 @@ function NotificationTypeIcon({ type, className }: { type: NotificationType; cla
   switch (type) {
     case "match_pending_confirmation":
     case "match_pending_approval":
+    case "match_logged":
       return <MatchIcon className={className} />;
     case "friend_request":
     case "friend_accepted":

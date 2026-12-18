@@ -1011,6 +1011,7 @@ export type Database = {
       notification_type:
         | "match_pending_confirmation"
         | "match_pending_approval"
+        | "match_logged"
         | "collection_invite"
         | "collection_join_request"
         | "friend_request"
@@ -1162,6 +1163,7 @@ export const Constants = {
       notification_type: [
         "match_pending_confirmation",
         "match_pending_approval",
+        "match_logged",
         "collection_invite",
         "collection_join_request",
         "friend_request",
