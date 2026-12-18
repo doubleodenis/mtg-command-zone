@@ -185,7 +185,7 @@ export function NotificationList({
             active={filter === "matches"}
             onClick={() => setFilter("matches")}
           >
-            Matches
+            Games
           </FilterButton>
           <FilterButton
             active={filter === "social"}
