@@ -626,7 +626,7 @@ export function MatchForm({
       )}
 
       <div className="flex items-center gap-3">
-        <Button type="submit" size="lg" disabled={isSubmitting} className="flex-1 sm:flex-none sm:px-10">
+        <Button type="submit" disabled={isSubmitting} className="flex-1 sm:flex-none sm:px-8">
           {isSubmitting ? "Logging…" : "Log game"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isSubmitting}>
