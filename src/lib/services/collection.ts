@@ -10,6 +10,7 @@ import type { Result } from '@/types'
 import type { CollectionActivity, CollectionSummary } from '@/types/collection'
 import type { ProfileSummary } from '@/types/profile'
 import { RATING_CONFIG } from '@/types/rating'
+import { PERSONAL_POD_NAME } from '@/types/database-mappers'
 
 // ============================================
 // Collection Activities
@@ -32,7 +33,8 @@ export async function getUserCollectionActivities(
         id,
         name,
         description,
-        is_public
+        is_public,
+        is_personal
       )
     `)
     .eq('user_id', userId)
@@ -46,12 +48,26 @@ export async function getUserCollectionActivities(
     return { success: true, data: [] }
   }
 
-  // Build collection activities with stats
+  // Build collection activities with stats. The personal pod is called
+  // Personal, and is left out until it has a game.
   const activities = await Promise.all(
-    memberships.map((m) => buildCollectionActivity(client, m, userId))
+    memberships.map((m) =>
+      buildCollectionActivity(
+        client,
+        m.collection.is_personal
+          ? { ...m, collection: { ...m.collection, name: PERSONAL_POD_NAME, description: null } }
+          : m,
+        userId
+      ).then((activity) => ({ activity, isPersonal: m.collection.is_personal }))
+    )
   )
 
-  return { success: true, data: activities }
+  return {
+    success: true,
+    data: activities
+      .filter(({ activity, isPersonal }) => !isPersonal || activity.userStats.gamesPlayed > 0)
+      .map(({ activity }) => activity),
+  }
 }
 
 /**

@@ -196,8 +196,8 @@ export function CollectionSettingsForm({
                 Public pod
               </label>
               <p className="text-text-2 text-sm mt-0.5">
-                Public collections appear in search results and anyone can view
-                the leaderboard. Private collections are only visible to members.
+                Public pods show up in search and anyone can see the leaderboard.
+                Private pods are only visible to members.
               </p>
             </div>
           </div>
