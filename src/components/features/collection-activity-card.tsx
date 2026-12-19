@@ -98,10 +98,10 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
             </span>
           )}
         </div>
-        <p className="truncate text-sm text-text-2">
-          {userStats.rank ? `${ordinal(userStats.rank)} of ${userStats.rankedCount}` : 'No rated games yet'}
+        <p className="flex gap-3 truncate text-sm text-text-2">
+          <span className="tabular-nums">{userStats.rank ? `${userStats.rankedCount} ranked` : 'Unranked'}</span>
           {userStats.lastPlayedAt && (
-            <span className="text-text-3">{`, last game ${shortDate(userStats.lastPlayedAt)}`}</span>
+            <span className="text-text-3 tabular-nums">{shortDate(userStats.lastPlayedAt)}</span>
           )}
         </p>
       </div>
