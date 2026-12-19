@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getNotifications, getUnseenNotificationCount, markNotificationsSeen } from "@/lib/supabase/notifications";
 import { subscribeToNotificationsChanged } from "@/lib/notification-events";
 import type { NotificationWithActor, NotificationType } from "@/types/notification";
-import { getCollectionName, getNotificationTitle, getNotificationUrl } from "@/types/notification";
+import { getCollectionName, getGuestName, getNotificationTitle, getNotificationUrl } from "@/types/notification";
 import { useClickOutside } from "@/hooks/use-click-outside";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { MatchLoggedMessage } from "./match-logged-message";
@@ -325,6 +325,28 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
           <span className="font-medium">{actorName}</span> wants to join your pod
         </>
       );
+    case "pod_player_claim_request":
+      return (
+        <>
+          <span className="font-medium">{actorName}</span> says they&apos;re{" "}
+          <span className="font-medium">{getGuestName(data) ?? "a guest"}</span> in{" "}
+          <span className="font-medium">{getCollectionName(data) ?? "your pod"}</span>
+        </>
+      );
+    case "pod_player_claim_approved":
+      return (
+        <>
+          You&apos;re now <span className="font-medium">{getGuestName(data) ?? "the guest"}</span> in{" "}
+          <span className="font-medium">{getCollectionName(data) ?? "the pod"}</span>
+        </>
+      );
+    case "pod_player_claim_declined":
+      return (
+        <>
+          <span className="font-medium">{getCollectionName(data) ?? "The pod"}</span>&apos;s owner declined your
+          request to be <span className="font-medium">{getGuestName(data) ?? "the guest"}</span>
+        </>
+      );
     default:
       return <>{getNotificationTitle(type)}</>;
   }
@@ -344,6 +366,9 @@ function NotificationTypeIcon({ type, className }: { type: NotificationType; cla
       return <UserIcon className={className} />;
     case "collection_invite":
     case "collection_join_request":
+    case "pod_player_claim_request":
+    case "pod_player_claim_approved":
+    case "pod_player_claim_declined":
       return <CollectionIcon className={className} />;
     default:
       return <BellIcon className={className} />;

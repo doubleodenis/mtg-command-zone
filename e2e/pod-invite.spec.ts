@@ -14,7 +14,7 @@ import {
 } from "./support/pages";
 
 test.describe("guests are pod players, claimed with an invite link", () => {
-  test("a guest logged in a pod is offered next time, and claims every match with the pod's invite link", async ({
+  test("a guest logged in a pod is offered next time, and claims every match with the invite link once the owner approves", async ({
     browser,
   }) => {
     const owner = await createUser("podowner");
@@ -86,9 +86,8 @@ test.describe("guests are pod players, claimed with an invite link", () => {
     );
     expect(inviteLink).toMatch(/\/join\/[0-9a-f]{64}$/);
     const invitePath = new URL(inviteLink).pathname;
-    await ownerContext.close();
 
-    // --- The newcomer opens the link, sees what they played, and claims it ---
+    // --- The newcomer opens the link, sees what they played, and asks to be the guest ---
     const newcomerContext = await browser.newContext();
     const newcomerPage = await newcomerContext.newPage();
     await signIn(newcomerPage, newcomer);
@@ -99,9 +98,29 @@ test.describe("guests are pod players, claimed with an invite link", () => {
     await expect(newcomerPage.getByText(pod.name).first()).toBeVisible();
     await expect(newcomerPage.getByText("Krenko, Mob Boss")).toBeVisible();
     await newcomerPage
-      .getByRole("button", { name: `This is me, I'm ${guestName}` })
+      .getByRole("button", { name: `This is me, ask to be ${guestName}` })
       .click();
-    await expect(newcomerPage).toHaveURL(new RegExp(`/collections/${pod.id}$`));
+    await expect(
+      newcomerPage.getByRole("heading", { name: "Waiting for the pod owner" }),
+    ).toBeVisible();
+
+    // Nothing moves until the owner approves.
+    await newcomerPage.goto(`/match/${firstMatchId}`);
+    await expect(participantRow(newcomerPage, guestName)).toBeVisible();
+
+    // --- The owner is notified, and approves from the members page ---
+    await ownerPage.goto("/notifications");
+    await expect(
+      ownerPage.getByText(`${newcomer.username} says they're ${guestName}`, { exact: false }),
+    ).toBeVisible();
+    await ownerPage.goto(`/collections/${pod.id}/members`);
+    await ownerPage
+      .getByTestId("claim-request")
+      .filter({ hasText: newcomer.username })
+      .getByRole("button", { name: `Approve ${newcomer.username} as ${guestName}` })
+      .click();
+    await expect(ownerPage.getByTestId("claim-request")).toHaveCount(0, { timeout: 15_000 });
+    await ownerContext.close();
 
     // Both matches now show the newcomer's account in the guest's seat.
     for (const matchId of [firstMatchId, secondMatchId]) {
@@ -114,6 +133,10 @@ test.describe("guests are pod players, claimed with an invite link", () => {
       ).toContainText("Krenko, Mob Boss");
       await expect(participantRow(newcomerPage, guestName)).toHaveCount(0);
     }
+
+    // The newcomer hears the answer.
+    await newcomerPage.goto("/notifications");
+    await expect(newcomerPage.getByText(`You're now ${guestName}`, { exact: false })).toBeVisible();
 
     // The link works once.
     await newcomerPage.goto(invitePath);

@@ -33,7 +33,9 @@ function InviteMessage({ title, body }: { title: string; body: string }) {
 
 /**
  * Invite link for a guest pod player. Opening it signed in shows the pod,
- * the guest's name and what they played; "This is me" claims the guest.
+ * the guest's name and what they played. "This is me" asks the pod owner,
+ * who approves before anything moves (the owner's own claim goes through at
+ * once). Once asked, the page shows that the request is waiting.
  */
 export default async function JoinPodPlayerPage({ params }: PageProps) {
   const { token } = await params;
@@ -76,6 +78,15 @@ export default async function JoinPodPlayerPage({ params }: PageProps) {
     );
   }
 
+  if (invite.requestStatus === "pending") {
+    return (
+      <InviteMessage
+        title="Waiting for the pod owner"
+        body={`You asked to be ${invite.displayName} in ${invite.collectionName}. The pod owner will approve it, and you'll get a notification when they do.`}
+      />
+    );
+  }
+
   return (
     <div className="max-w-xl space-y-6">
       <PageHeader
@@ -98,8 +109,12 @@ export default async function JoinPodPlayerPage({ params }: PageProps) {
               </dd>
             </div>
           </dl>
+          {invite.requestStatus === "declined" && (
+            <p className="text-sm text-loss">The pod owner declined your last request.</p>
+          )}
           <p className="text-text-2 text-sm">
-            Claiming moves every match {invite.displayName} played onto your
+            {invite.isPodOwner ? "" : "Once the pod owner approves, "}
+            {invite.isPodOwner ? "Claiming moves" : "this moves"} every game {invite.displayName} played onto your
             account
             {invite.commanderNames.length > 0
               ? ", adds their commanders to your decks"
@@ -109,7 +124,7 @@ export default async function JoinPodPlayerPage({ params }: PageProps) {
               : `, and adds you to ${invite.collectionName}`}
             .
           </p>
-          <ClaimPodPlayerForm token={token} guestName={invite.displayName} />
+          <ClaimPodPlayerForm token={token} guestName={invite.displayName} isPodOwner={invite.isPodOwner} />
         </CardContent>
       </Card>
     </div>

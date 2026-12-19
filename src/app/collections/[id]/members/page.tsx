@@ -2,12 +2,17 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, Badge } from "@/components/ui";
 import {
+  AddGuestForm,
+  ClaimRequestRow,
   CopyInviteLinkButton,
   RemoveMemberButton,
 } from "@/components/collection";
 import { createClient } from "@/lib/supabase/server";
 import { getCollectionWithMembers } from "@/lib/supabase";
-import { getPodPlayers } from "@/lib/supabase/pod-players";
+import {
+  getPendingClaimRequests,
+  getPodPlayers,
+} from "@/lib/supabase/pod-players";
 
 // Force dynamic rendering
 export const dynamic = "force-dynamic";
@@ -46,8 +51,34 @@ export default async function CollectionMembersPage({ params }: PageProps) {
     ? podPlayersResult.data.filter((p) => !p.userId && !p.claimedAt)
     : [];
 
+  // Requests to be a guest, from invite links: the owner approves each one
+  const claimRequestsResult = isOwner
+    ? await getPendingClaimRequests(supabase, id)
+    : null;
+  const claimRequests = claimRequestsResult?.success
+    ? claimRequestsResult.data
+    : [];
+
   return (
     <div className="space-y-6">
+      {claimRequests.length > 0 && (
+        <section aria-labelledby="claim-requests-heading" className="space-y-2">
+          <h2
+            id="claim-requests-heading"
+            className="text-text-2 text-sm font-medium"
+          >
+            Guest requests
+          </h2>
+          <Card className="border-gold-ring">
+            <CardContent className="divide-card-border divide-y p-0">
+              {claimRequests.map((request) => (
+                <ClaimRequestRow key={request.id} request={request} />
+              ))}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
       <Card>
         <CardContent className="divide-card-border divide-y p-0">
           {collection.members.map((member) => (
@@ -92,47 +123,52 @@ export default async function CollectionMembersPage({ params }: PageProps) {
         </CardContent>
       </Card>
 
-      {guests.length > 0 && (
+      {(guests.length > 0 || isMember) && (
         <section aria-labelledby="pod-guests-heading" className="space-y-2">
-          <h2
-            id="pod-guests-heading"
-            className="text-text-2 text-sm font-medium"
-          >
-            Guests
-          </h2>
-          {isMember && (
+          <div className="flex items-center justify-between gap-4">
+            <h2
+              id="pod-guests-heading"
+              className="text-text-2 text-sm font-medium"
+            >
+              Guests
+            </h2>
+          </div>
+          {isMember && <AddGuestForm collectionId={id} />}
+          {isMember && guests.length > 0 && (
             <p className="text-text-3 text-sm">
-              Send a guest their invite link. Opening it signed in moves every
-              match they played onto their account.
+              Send a guest their invite link. When they open it signed in, the
+              pod owner approves them before their games move to their account.
             </p>
           )}
-          <Card>
-            <CardContent className="divide-card-border divide-y p-0">
-              {guests.map((guest) => (
-                <div
-                  key={guest.id}
-                  data-testid="pod-guest"
-                  className="flex items-center gap-4 px-4 py-3"
-                >
-                  <Avatar fallback={guest.displayName} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-text-1 truncate font-medium">
-                      {guest.displayName}
-                    </p>
-                    <p className="text-text-3 truncate text-sm">
-                      {guest.defaultCommanderName ?? "Guest"}
-                    </p>
+          {guests.length > 0 && (
+            <Card>
+              <CardContent className="divide-card-border divide-y p-0">
+                {guests.map((guest) => (
+                  <div
+                    key={guest.id}
+                    data-testid="pod-guest"
+                    className="flex items-center gap-4 px-4 py-3"
+                  >
+                    <Avatar fallback={guest.displayName} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-text-1 truncate font-medium">
+                        {guest.displayName}
+                      </p>
+                      <p className="text-text-3 truncate text-sm">
+                        {guest.defaultCommanderName ?? "Guest"}
+                      </p>
+                    </div>
+                    {isMember && (
+                      <CopyInviteLinkButton
+                        podPlayerId={guest.id}
+                        guestName={guest.displayName}
+                      />
+                    )}
                   </div>
-                  {isMember && (
-                    <CopyInviteLinkButton
-                      podPlayerId={guest.id}
-                      guestName={guest.displayName}
-                    />
-                  )}
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </section>
       )}
     </div>

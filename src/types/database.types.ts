@@ -530,6 +530,61 @@ export type Database = {
           },
         ]
       }
+      pod_player_claim_requests: {
+        Row: {
+          collection_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          pod_player_id: string
+          requester_id: string
+          status: Database["public"]["Enums"]["pod_player_claim_status"]
+        }
+        Insert: {
+          collection_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          pod_player_id: string
+          requester_id: string
+          status?: Database["public"]["Enums"]["pod_player_claim_status"]
+        }
+        Update: {
+          collection_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          pod_player_id?: string
+          requester_id?: string
+          status?: Database["public"]["Enums"]["pod_player_claim_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pod_player_claim_requests_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_player_claim_requests_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_player_claim_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pod_player_invites: {
         Row: {
           created_at: string
@@ -884,7 +939,10 @@ export type Database = {
       }
       _replay_pod_ratings: { Args: { p_pod: string }; Returns: number }
       _replay_pods: { Args: { p_pods: string[] }; Returns: undefined }
-      claim_pod_player: { Args: { p_token: string }; Returns: string }
+      add_pod_guest: {
+        Args: { p_collection_id: string; p_commander?: string; p_name: string }
+        Returns: string
+      }
       cleanup_expired_notifications: { Args: never; Returns: number }
       create_notification: {
         Args: {
@@ -916,6 +974,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      decide_pod_player_claim: {
+        Args: { p_approve: boolean; p_request_id: string }
+        Returns: string
       }
       dismiss_notifications: {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
@@ -953,8 +1015,10 @@ export type Database = {
           commander_names: string[]
           display_name: string
           is_claimed: boolean
+          is_pod_owner: boolean
           match_count: number
           pod_player_id: string
+          request_status: string | null
         }[]
       }
       get_unread_notification_count: {
@@ -994,6 +1058,13 @@ export type Database = {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
       }
+      request_pod_player_claim: {
+        Args: { p_token: string }
+        Returns: {
+          collection_id: string
+          status: string
+        }[]
+      }
       replay_all_pod_ratings: {
         Args: { p_dry_run?: boolean; p_triggered_by?: string }
         Returns: Json
@@ -1016,7 +1087,11 @@ export type Database = {
         | "collection_join_request"
         | "friend_request"
         | "friend_accepted"
+        | "pod_player_claim_request"
+        | "pod_player_claim_approved"
+        | "pod_player_claim_declined"
       participant_status: "pending" | "confirmed" | "auto_confirmed"
+      pod_player_claim_status: "pending" | "approved" | "declined"
       win_condition_type:
         | "last_standing"
         | "eliminate_team"
@@ -1168,8 +1243,12 @@ export const Constants = {
         "collection_join_request",
         "friend_request",
         "friend_accepted",
+        "pod_player_claim_request",
+        "pod_player_claim_approved",
+        "pod_player_claim_declined",
       ],
       participant_status: ["pending", "confirmed", "auto_confirmed"],
+      pod_player_claim_status: ["pending", "approved", "declined"],
       win_condition_type: [
         "last_standing",
         "eliminate_team",

@@ -16,6 +16,9 @@ export type NotificationType =
   | 'collection_join_request'
   | 'friend_request'
   | 'friend_accepted'
+  | 'pod_player_claim_request'
+  | 'pod_player_claim_approved'
+  | 'pod_player_claim_declined'
 
 /**
  * Entity types that notifications can reference
@@ -175,6 +178,9 @@ export function getNotificationTitle(type: NotificationType): string {
     collection_join_request: 'Request to join your pod',
     friend_request: 'Friend request',
     friend_accepted: 'Friend request accepted',
+    pod_player_claim_request: 'Someone says they are a guest in your pod',
+    pod_player_claim_approved: 'Guest claim approved',
+    pod_player_claim_declined: 'Guest claim declined',
   }
   return titles[type]
 }
@@ -189,11 +195,21 @@ export function getCollectionName(data: NotificationData): string | null {
     : null
 }
 
+/** Guest name carried by guest claim notifications (data.guest_name) */
+export function getGuestName(data: NotificationData): string | null {
+  return 'guest_name' in data && typeof data.guest_name === 'string' ? data.guest_name : null
+}
+
 /**
  * Get URL path for notification click-through
  */
 export function getNotificationUrl(notification: Notification): string {
   const { type, entityType, entityId, data } = notification
+
+  // Guest claim requests are answered on the pod's members page.
+  if (type === 'pod_player_claim_request') {
+    return `/collections/${entityId}/members`
+  }
 
   // Approvals happen on the pod's page, not the match page.
   if (type === 'match_pending_approval' && 'collection_id' in data && typeof data.collection_id === 'string') {
@@ -232,4 +248,7 @@ export const NOTIFICATION_TTL: Record<NotificationType, number | null> = {
   collection_join_request: 30,
   friend_request: 30,
   friend_accepted: 90,
+  pod_player_claim_request: 30,
+  pod_player_claim_approved: 30,
+  pod_player_claim_declined: 30,
 }
