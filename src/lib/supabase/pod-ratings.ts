@@ -11,8 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { LeaderboardEntry } from "@/types/profile";
-import type { ColorIdentity, PodStanding, RatingDelta, Result } from "@/types";
-import { getColorIdentitiesByName } from "@/lib/scryfall/api";
+import type { PodStanding, RatingDelta, Result } from "@/types";
 
 type PlayerInfo = {
   id: string;
@@ -69,61 +68,6 @@ function playerFields(player: PlayerInfo | null, fallbackName: string) {
   };
 }
 
-type SeatRow = {
-  pod_player_id: string | null;
-  guest_commander_name: string | null;
-  deck: { commander_name: string; color_identity: string[] } | null;
-};
-
-/**
- * Each pod player's most played commander in the pod, with its colors.
- * Registered players' colors come from their deck; guests' commanders are
- * stored by name, so their colors are looked up on Scryfall.
- */
-async function getPodCommanders(
-  client: SupabaseClient<Database>,
-  collectionId: string,
-): Promise<Map<string, { name: string; colors: ColorIdentity }>> {
-  const { data } = await client
-    .from("match_participants")
-    .select(
-      "pod_player_id, guest_commander_name, " +
-        "deck:decks!match_participants_deck_id_fkey(commander_name, color_identity), " +
-        "match:matches!match_participants_match_id_fkey!inner(pod_id)",
-    )
-    .eq("match.pod_id", collectionId)
-    .not("pod_player_id", "is", null);
-
-  const counts = new Map<string, Map<string, { n: number; colors: ColorIdentity | null }>>();
-  for (const seat of (data ?? []) as unknown as SeatRow[]) {
-    const name = seat.deck?.commander_name ?? seat.guest_commander_name;
-    if (!seat.pod_player_id || !name) continue;
-    const perPlayer = counts.get(seat.pod_player_id) ?? new Map();
-    const entry = perPlayer.get(name) ?? {
-      n: 0,
-      colors: seat.deck ? (seat.deck.color_identity as ColorIdentity) : null,
-    };
-    entry.n += 1;
-    perPlayer.set(name, entry);
-    counts.set(seat.pod_player_id, perPlayer);
-  }
-
-  const top = new Map<string, { name: string; colors: ColorIdentity | null }>();
-  for (const [playerId, perPlayer] of counts) {
-    const [name, entry] = [...perPlayer.entries()].sort((a, b) => b[1].n - a[1].n)[0];
-    top.set(playerId, { name, colors: entry.colors });
-  }
-
-  const missing = [...top.values()].filter((t) => t.colors === null).map((t) => t.name);
-  const looked = missing.length > 0 ? await getColorIdentitiesByName(missing) : new Map();
-
-  const result = new Map<string, { name: string; colors: ColorIdentity }>();
-  for (const [playerId, t] of top) {
-    result.set(playerId, { name: t.name, colors: t.colors ?? looked.get(t.name) ?? [] });
-  }
-  return result;
-}
-
 export type PodLeaderboard = {
   /** Combined rating rows, ranked */
   combined: LeaderboardEntry[];
@@ -139,7 +83,7 @@ export async function getPodLeaderboard(
   client: SupabaseClient<Database>,
   collectionId: string,
 ): Promise<Result<PodLeaderboard>> {
-  const [formatResult, combinedResult, commanders] = await Promise.all([
+  const [formatResult, combinedResult] = await Promise.all([
     client
       .from("pod_ratings")
       .select(FORMAT_RATING_SELECT)
@@ -149,7 +93,6 @@ export async function getPodLeaderboard(
       .from("pod_player_ratings")
       .select("pod_player_id, display_name, rating, matches_played, wins")
       .eq("collection_id", collectionId),
-    getPodCommanders(client, collectionId),
   ]);
 
   if (formatResult.error) {
@@ -174,8 +117,6 @@ export async function getPodLeaderboard(
     byFormat.get(slug)!.entries.push({
       id: row.pod_player_id,
       ...playerFields(row.pod_player, "Player"),
-      topCommander: commanders.get(row.pod_player_id)?.name ?? null,
-      colors: commanders.get(row.pod_player_id)?.colors ?? [],
       rating: row.rating,
       matchesPlayed: row.matches_played,
       wins: row.wins,
@@ -197,8 +138,6 @@ export async function getPodLeaderboard(
         players.get(row.pod_player_id) ?? null,
         row.display_name ?? "Player",
       ),
-      topCommander: commanders.get(row.pod_player_id)?.name ?? null,
-      colors: commanders.get(row.pod_player_id)?.colors ?? [],
       rating: row.rating,
       matchesPlayed: games,
       wins,

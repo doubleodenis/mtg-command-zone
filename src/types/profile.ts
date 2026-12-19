@@ -2,7 +2,7 @@
  * Profile types for user accounts
  */
 
-import type { ColorIdentity, ISODateString, UUID } from './common'
+import type { ISODateString, UUID } from './common'
 
 /**
  * User profile data (maps to profiles table)
@@ -72,10 +72,6 @@ export type LeaderboardEntry = {
   wins: number
   winRate: number
   rank: number
-  /** Their most played commander in the pod */
-  topCommander?: string | null
-  /** That commander's color identity */
-  colors?: ColorIdentity
   /** Set on a single format's row; absent on the combined row */
   formatSlug?: string
   formatName?: string

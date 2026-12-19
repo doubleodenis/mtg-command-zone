@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Avatar, ColorIdentity } from '@/components/ui'
+import { Avatar } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { ordinal, rankClass } from '@/lib/rank'
 import type { LeaderboardEntry } from '@/types'
@@ -52,14 +52,6 @@ export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
               Guest
             </span>
           )}
-        </div>
-        <div className="flex min-w-0 items-center gap-1.5">
-          {entry.colors && entry.colors.length > 0 && (
-            <ColorIdentity colors={entry.colors} className="shrink-0" />
-          )}
-          <span className="truncate text-sm text-text-2">
-            {entry.topCommander ?? 'No commander logged'}
-          </span>
         </div>
       </div>
 

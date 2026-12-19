@@ -6,10 +6,10 @@ import type { LeaderboardEntry } from "@/types";
 
 // What a pod leaderboard looks like. Shown as an example, so it's labeled.
 const EXAMPLE: LeaderboardEntry[] = [
-  { id: "1", username: "mia", displayName: "Mia", avatarUrl: null, rating: 1064, matchesPlayed: 12, wins: 6, winRate: 50, rank: 1, topCommander: "Teysa Karlov", colors: ["W", "B"] },
-  { id: "2", username: "denis", displayName: "Denis", avatarUrl: null, rating: 1021, matchesPlayed: 12, wins: 4, winRate: 33, rank: 2, topCommander: "Atraxa, Praetors' Voice", colors: ["W", "U", "B", "G"] },
-  { id: "3", username: null, displayName: "Justin", avatarUrl: null, rating: 996, matchesPlayed: 4, wins: 1, winRate: 25, rank: 3, topCommander: "Krenko, Mob Boss", colors: ["R"] },
-  { id: "4", username: "leo", displayName: "Leo", avatarUrl: null, rating: 973, matchesPlayed: 9, wins: 1, winRate: 11, rank: 4, topCommander: "Edgar Markov", colors: ["W", "B", "R"] },
+  { id: "1", username: "mia", displayName: "Mia", avatarUrl: null, rating: 1064, matchesPlayed: 12, wins: 6, winRate: 50, rank: 1 },
+  { id: "2", username: "denis", displayName: "Denis", avatarUrl: null, rating: 1021, matchesPlayed: 12, wins: 4, winRate: 33, rank: 2 },
+  { id: "3", username: null, displayName: "Justin", avatarUrl: null, rating: 996, matchesPlayed: 4, wins: 1, winRate: 25, rank: 3 },
+  { id: "4", username: "leo", displayName: "Leo", avatarUrl: null, rating: 973, matchesPlayed: 9, wins: 1, winRate: 11, rank: 4 },
 ];
 
 /**
