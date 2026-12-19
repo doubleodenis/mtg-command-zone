@@ -288,7 +288,7 @@ function SparseRivalryUnlock({ matchesTogether, meetings, pendingCount }: Sparse
       {lastMeeting && (
         <div className="w-full sm:w-72 space-y-3">
           <h5 className="text-label text-text-2">
-            {matchesTogether === 1 ? "Your One Meeting" : "Your Meetings So Far"}
+            Last game
           </h5>
           <div className="border border-card-border rounded-lg bg-card-raised p-4 space-y-2">
             <div className="flex items-center justify-between">

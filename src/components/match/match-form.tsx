@@ -110,6 +110,7 @@ export function MatchForm({
   // Once the logger picks a format, a pod's last format no longer replaces it.
   const formatTouched = React.useRef(false);
   const [formatSheetOpen, setFormatSheetOpen] = React.useState(false);
+  const [podSheetOpen, setPodSheetOpen] = React.useState(false);
 
   const [playedAt, setPlayedAt] = React.useState(() => new Date().toISOString());
   const [editingDate, setEditingDate] = React.useState(false);
@@ -440,25 +441,15 @@ export function MatchForm({
     <form onSubmit={handleSubmit} className={cn("space-y-4", className)}>
       {/* Pod, format and when, as one line of pills */}
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative inline-flex">
-          <span className="sr-only">Pod</span>
-          <select
-            aria-label="Pod"
-            value={selectedPodId}
-            onChange={(e) => {
-              setSelectedPodId(e.target.value);
-              formatTouched.current = false;
-            }}
-            className="appearance-none rounded-full border border-card-border bg-card py-1.5 pl-3.5 pr-8 text-sm font-semibold text-text-1 transition-colors hover:border-card-border-hi focus:border-accent-ring focus:outline-none"
-          >
-            {pods.map((pod) => (
-              <option key={pod.id} value={pod.id}>
-                {pod.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-2" />
-        </label>
+        <button
+          type="button"
+          onClick={() => setPodSheetOpen(true)}
+          aria-label={`Pod: ${selectedPod?.name ?? "none"}. Change pod`}
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-card-border bg-card py-1.5 pl-3.5 pr-3 text-sm font-semibold text-text-1 transition-colors hover:border-card-border-hi"
+        >
+          <span className="truncate">{selectedPod?.name ?? "Pod"}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-2" />
+        </button>
 
         <button
           type="button"
@@ -509,6 +500,15 @@ export function MatchForm({
               onRemove={() => remove(index)}
               onSelectDeck={(deckId) => update(index, { deckId })}
               onSelectGuestCommander={(name) => update(index, { commanderName: name })}
+              onDeckCreated={
+                slot.type === "registered" && slot.userId === currentUserId
+                  ? (deck) =>
+                      setUserDecks((prev) => ({
+                        ...prev,
+                        [currentUserId]: [...(prev[currentUserId] ?? []), deck],
+                      }))
+                  : undefined
+              }
               seat={
                 isPentagram
                   ? {
@@ -589,6 +589,32 @@ export function MatchForm({
         seatsLeft={seatsLeft}
         onAdd={handleAdd}
       />
+
+      <Sheet open={podSheetOpen} onOpenChange={setPodSheetOpen}>
+        <SheetContent title="Pod">
+          <ul className="divide-y divide-card-border">
+            {pods.map((pod) => {
+              const active = pod.id === selectedPodId;
+              return (
+                <li key={pod.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPodId(pod.id);
+                      formatTouched.current = false;
+                      setPodSheetOpen(false);
+                    }}
+                    className="flex w-full items-center gap-3 py-3 text-left"
+                  >
+                    <span className="min-w-0 flex-1 truncate font-semibold text-text-1">{pod.name}</span>
+                    {active && <Check className="h-4 w-4 text-accent" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={formatSheetOpen} onOpenChange={setFormatSheetOpen}>
         <SheetContent title="Format">

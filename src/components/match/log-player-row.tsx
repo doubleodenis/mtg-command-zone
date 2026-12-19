@@ -2,23 +2,33 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CommanderArt } from "@/components/ui/commander-art";
 import { ColorIdentity } from "@/components/ui/mana-pip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { DeckForm } from "@/components/deck/deck-form";
 import { searchCommanders, type ScryfallCard } from "@/lib/scryfall/api";
 import { BRACKET_NAMES } from "@/types";
 import type { DeckSummary } from "@/types";
 import type { ParticipantSlot } from "./match-form-types";
 
 export function slotName(slot: ParticipantSlot): string {
-  if (slot.type === "registered") return slot.displayName || slot.username || "Player";
+  if (slot.type === "registered")
+    return slot.displayName || slot.username || "Player";
   return slot.placeholderName || "Guest";
 }
 
 /** The commander shown for a seat: the picked deck's, or a guest's picked card */
-export function slotCommander(slot: ParticipantSlot, decks: DeckSummary[]): DeckSummary | { commanderName: string } | null {
+export function slotCommander(
+  slot: ParticipantSlot,
+  decks: DeckSummary[],
+): DeckSummary | { commanderName: string } | null {
   if (slot.type === "registered") {
     return decks.find((d) => d.id === slot.deckId) ?? null;
   }
@@ -33,8 +43,15 @@ interface LogPlayerRowProps {
   onRemove: () => void;
   onSelectDeck: (deckId: string) => void;
   onSelectGuestCommander: (name: string) => void;
+  /** Your row only: a deck made from the picker, added to your list */
+  onDeckCreated?: (deck: DeckSummary) => void;
   /** Pentagram: seat number and the two enemies' names */
-  seat?: { number: number; enemies: [string, string]; onUp?: () => void; onDown?: () => void };
+  seat?: {
+    number: number;
+    enemies: [string, string];
+    onUp?: () => void;
+    onDown?: () => void;
+  };
 }
 
 /**
@@ -50,9 +67,11 @@ export function LogPlayerRow({
   onRemove,
   onSelectDeck,
   onSelectGuestCommander,
+  onDeckCreated,
   seat,
 }: LogPlayerRowProps) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [newDeckOpen, setNewDeckOpen] = React.useState(false);
   const name = slotName(slot);
   const commander = slotCommander(slot, decks);
   const deck = commander && "id" in commander ? commander : null;
@@ -63,27 +82,27 @@ export function LogPlayerRow({
       aria-label={name}
       className={cn(
         "flex items-center gap-3 py-2.5",
-        slot.isWinner && "rounded-lg bg-win-subtle -mx-2 px-2",
+        slot.isWinner && "bg-win-subtle -mx-2 rounded-lg px-2",
       )}
     >
       {seat && (
-        <div className="flex w-6 shrink-0 flex-col items-center text-text-3">
+        <div className="text-text-3 flex w-6 shrink-0 flex-col items-center">
           <button
             type="button"
             onClick={seat.onUp}
             disabled={!seat.onUp}
             aria-label={`Move ${name} up a seat`}
-            className="rounded p-0.5 hover:text-text-1 disabled:opacity-30"
+            className="hover:text-text-1 rounded p-0.5 disabled:opacity-30"
           >
             <ChevronUp className="h-4 w-4" />
           </button>
-          <span className="font-data text-xs text-text-2">{seat.number}</span>
+          <span className="font-data text-text-2 text-xs">{seat.number}</span>
           <button
             type="button"
             onClick={seat.onDown}
             disabled={!seat.onDown}
             aria-label={`Move ${name} down a seat`}
-            className="rounded p-0.5 hover:text-text-1 disabled:opacity-30"
+            className="hover:text-text-1 rounded p-0.5 disabled:opacity-30"
           >
             <ChevronDown className="h-4 w-4" />
           </button>
@@ -96,8 +115,12 @@ export function LogPlayerRow({
             type="button"
             aria-label={`Pick ${isYou ? "your" : `${name}'s`} commander`}
             className={cn(
-              "shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring",
-              slot.isWinner ? "ring-2 ring-win" : isYou ? "ring-2 ring-accent-fill" : "ring-1 ring-card-border",
+              "focus-visible:ring-accent-ring shrink-0 rounded-md focus-visible:ring-2 focus-visible:outline-none",
+              slot.isWinner
+                ? "ring-win ring-2"
+                : isYou
+                  ? "ring-accent-fill ring-2"
+                  : "ring-card-border ring-1",
             )}
           >
             <CommanderArt
@@ -125,16 +148,41 @@ export function LogPlayerRow({
                 onSelectDeck(id);
                 setPickerOpen(false);
               }}
+              onNewDeck={
+                isYou && onDeckCreated
+                  ? () => {
+                      setPickerOpen(false);
+                      setNewDeckOpen(true);
+                    }
+                  : undefined
+              }
             />
           )}
         </PopoverContent>
       </Popover>
 
+      {isYou && onDeckCreated && (
+        <Sheet open={newDeckOpen} onOpenChange={setNewDeckOpen}>
+          <SheetContent title="New deck">
+            <DeckForm
+              onCreated={(created) => {
+                onDeckCreated(created);
+                onSelectDeck(created.id);
+                setNewDeckOpen(false);
+              }}
+              onCancel={() => setNewDeckOpen(false)}
+            />
+          </SheetContent>
+        </Sheet>
+      )}
+
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-bold text-text-1">{isYou ? "You" : name}</span>
+          <span className="text-text-1 truncate font-bold">
+            {isYou ? "You" : name}
+          </span>
           {isGuest && (
-            <span className="shrink-0 rounded-[5px] border border-card-border px-1.5 text-[11px] leading-4 text-text-2">
+            <span className="border-card-border text-text-2 shrink-0 rounded-[5px] border px-1.5 text-[11px] leading-4">
               Guest
             </span>
           )}
@@ -147,16 +195,20 @@ export function LogPlayerRow({
           onClick={() => setPickerOpen(true)}
           className={cn(
             "block max-w-full truncate text-left text-sm",
-            commander ? "text-text-2 hover:text-text-1" : "text-accent hover:underline",
+            commander
+              ? "text-text-2 hover:text-text-1"
+              : "text-accent hover:underline",
           )}
         >
           {commander?.commanderName ?? "Pick a commander"}
         </button>
         {deck && (
-          <span className="text-xs text-text-3">{BRACKET_NAMES[deck.bracket]}</span>
+          <span className="text-text-3 text-xs">
+            {BRACKET_NAMES[deck.bracket]}
+          </span>
         )}
         {seat && (
-          <span className="block truncate text-xs text-text-3">
+          <span className="text-text-3 block truncate text-xs">
             Enemies: {seat.enemies[0]}, {seat.enemies[1]}
           </span>
         )}
@@ -181,7 +233,7 @@ export function LogPlayerRow({
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${name}`}
-        className="shrink-0 rounded-md p-1.5 text-text-3 transition-colors hover:bg-bg-overlay hover:text-text-1"
+        className="text-text-3 hover:bg-bg-overlay hover:text-text-1 shrink-0 rounded-md p-1.5 transition-colors"
       >
         <X className="h-4 w-4" />
       </button>
@@ -199,54 +251,88 @@ function DeckList({
   name,
   selectedId,
   onPick,
+  onNewDeck,
 }: {
   decks: DeckSummary[];
   isYou: boolean;
   name: string;
   selectedId?: string;
   onPick: (deckId: string) => void;
+  onNewDeck?: () => void;
 }) {
+  const newDeckButton = onNewDeck && (
+    <button
+      type="button"
+      onClick={onNewDeck}
+      className="text-accent hover:bg-bg-raised flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm font-semibold"
+    >
+      <Plus className="h-4 w-4" />
+      New deck
+    </button>
+  );
+
   if (decks.length === 0) {
     return (
       <div className="space-y-2 p-4 text-sm">
-        <p className="font-semibold text-text-1">
-          {isYou ? "You don't have a deck yet" : `${name} hasn't added a deck yet`}
+        <p className="text-text-1 font-semibold">
+          {isYou
+            ? "You don't have a deck yet"
+            : `${name} hasn't added a deck yet`}
         </p>
         {isYou ? (
-          <Link href="/decks/new" className="text-accent hover:underline">
-            Make a deck
-          </Link>
+          (newDeckButton ?? (
+            <Link href="/decks/new" className="text-accent hover:underline">
+              Make a deck
+            </Link>
+          ))
         ) : (
-          <p className="text-text-2">They can pick one later from the game&apos;s page.</p>
+          <p className="text-text-2">
+            They can pick one later from the game&apos;s page.
+          </p>
         )}
       </div>
     );
   }
 
   return (
-    <div className="max-h-80 overflow-y-auto p-1.5" role="listbox" aria-label={`${isYou ? "Your" : `${name}'s`} decks`}>
-      {decks.map((deck) => (
-        <button
-          key={deck.id}
-          type="button"
-          role="option"
-          aria-selected={deck.id === selectedId}
-          onClick={() => onPick(deck.id)}
-          className={cn(
-            "flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-bg-overlay",
-            deck.id === selectedId && "bg-accent-dim",
-          )}
-        >
-          <CommanderArt commanderName={deck.commanderName} className="h-10 w-14 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-text-1">{deck.commanderName}</p>
-            <p className="truncate text-xs text-text-2">
-              {deck.deckName ? `${deck.deckName}, ` : ""}bracket {deck.bracket} ({BRACKET_NAMES[deck.bracket]})
-            </p>
-          </div>
-          <ColorIdentity colors={deck.colorIdentity} className="shrink-0" />
-        </button>
-      ))}
+    <div>
+      <div
+        className="max-h-80 overflow-y-auto p-1.5"
+        role="listbox"
+        aria-label={`${isYou ? "Your" : `${name}'s`} decks`}
+      >
+        {decks.map((deck) => (
+          <button
+            key={deck.id}
+            type="button"
+            role="option"
+            aria-selected={deck.id === selectedId}
+            onClick={() => onPick(deck.id)}
+            className={cn(
+              "hover:bg-bg-overlay flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors",
+              deck.id === selectedId && "bg-accent-dim",
+            )}
+          >
+            <CommanderArt
+              commanderName={deck.commanderName}
+              className="h-10 w-14 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-text-1 truncate text-sm font-semibold">
+                {deck.commanderName}
+              </p>
+              <p className="text-text-2 truncate text-xs">
+                {deck.deckName ? `${deck.deckName}, ` : ""}bracket{" "}
+                {deck.bracket} ({BRACKET_NAMES[deck.bracket]})
+              </p>
+            </div>
+            <ColorIdentity colors={deck.colorIdentity} className="shrink-0" />
+          </button>
+        ))}
+      </div>
+      {newDeckButton && (
+        <div className="border-card-border border-t p-1.5">{newDeckButton}</div>
+      )}
     </div>
   );
 }
@@ -278,24 +364,31 @@ function GuestCommanderSearch({ onPick }: { onPick: (name: string) => void }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search commanders"
         aria-label="Search commanders"
-        className="w-full rounded-md border border-card-border bg-bg-raised px-3 py-2 text-sm text-text-1 placeholder:text-text-3 focus:border-accent-ring focus:outline-none"
+        className="border-card-border bg-bg-raised text-text-1 placeholder:text-text-3 focus:border-accent-ring w-full rounded-md border px-3 py-2 text-sm focus:outline-none"
       />
       <div className="mt-1.5 max-h-72 overflow-y-auto">
-        {loading && <p className="px-2 py-3 text-sm text-text-3">Searching…</p>}
+        {loading && <p className="text-text-3 px-2 py-3 text-sm">Searching…</p>}
         {!loading && query.trim().length >= 2 && results.length === 0 && (
-          <p className="px-2 py-3 text-sm text-text-3">No commanders found</p>
+          <p className="text-text-3 px-2 py-3 text-sm">No commanders found</p>
         )}
         {results.map((card) => (
           <button
             key={card.id}
             type="button"
             onClick={() => onPick(card.name)}
-            className="flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-bg-overlay"
+            className="hover:bg-bg-overlay flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors"
           >
-            <CommanderArt commanderName={card.name} className="h-10 w-14 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text-1">{card.name}</span>
+            <CommanderArt
+              commanderName={card.name}
+              className="h-10 w-14 shrink-0"
+            />
+            <span className="text-text-1 min-w-0 flex-1 truncate text-sm font-semibold">
+              {card.name}
+            </span>
             <ColorIdentity
-              colors={(card.color_identity ?? []) as ("W" | "U" | "B" | "R" | "G")[]}
+              colors={
+                (card.color_identity ?? []) as ("W" | "U" | "B" | "R" | "G")[]
+              }
               className="shrink-0"
             />
           </button>

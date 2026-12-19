@@ -52,11 +52,11 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
             </p>
           </div>
           <div className="text-right">
-            <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
-            <p className="text-xs text-text-3">games</p>
+            <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.gamesPlayed}</p>
+            <p className="text-xs text-text-3">{userStats.gamesPlayed === 1 ? 'game' : 'games'}</p>
           </div>
           <div className="text-right">
-            <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
+            <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.winRate}%</p>
             <p className="text-xs text-text-3">WR</p>
           </div>
           <div className="text-right">
@@ -64,7 +64,9 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
               {userStats.rating.toLocaleString()}
             </p>
             {userStats.ratingDelta !== 0 ? (
-              <RatingDelta delta={userStats.ratingDelta} size="sm" className="mt-1 font-data text-xs font-semibold" />
+              <p className="mt-1 text-xs text-text-3">
+                <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-semibold" /> last
+              </p>
             ) : (
               <p className="mt-1 text-xs text-text-3">rating</p>
             )}
@@ -104,17 +106,19 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
         </p>
       </div>
       <div className="hidden w-16 shrink-0 text-right sm:block">
-        <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
-        <p className="text-xs text-text-3">games</p>
+        <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.gamesPlayed}</p>
+        <p className="text-xs text-text-3">{userStats.gamesPlayed === 1 ? 'game' : 'games'}</p>
       </div>
       <div className="w-12 shrink-0 text-right sm:w-16">
-        <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
+        <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.winRate}%</p>
         <p className="text-xs text-text-3">WR</p>
       </div>
       <div className="w-20 shrink-0 text-right sm:w-24">
         <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{userStats.rating.toLocaleString()}</p>
         {userStats.ratingDelta !== 0 ? (
-          <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-data text-sm font-semibold" />
+          <p className="text-xs text-text-3">
+            <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-semibold" /> last
+          </p>
         ) : (
           <p className="text-xs text-text-3">rating</p>
         )}
