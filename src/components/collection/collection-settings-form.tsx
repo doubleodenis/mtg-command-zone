@@ -140,7 +140,7 @@ export function CollectionSettingsForm({
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <label htmlFor="collection-name" className="text-sm font-medium text-text-1">
-              Collection Name
+              Pod name
             </label>
             <Input
               id="collection-name"
@@ -226,7 +226,7 @@ export function CollectionSettingsForm({
                 Players confirm their own results
               </label>
               <p className="text-text-2 text-sm mt-0.5">
-                Off: a match counts as soon as it's logged. On: everyone except the
+                Off: a game counts as soon as it's logged. On: everyone except the
                 person who logged it confirms their seat before it counts.
               </p>
             </div>
@@ -238,7 +238,7 @@ export function CollectionSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle>Who can log games</CardTitle>
-          <CardDescription>Who can log games</CardDescription>
+          <CardDescription>Who adds games to this pod</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -290,7 +290,7 @@ export function CollectionSettingsForm({
             onClick={handleSave}
             disabled={!canSave || isSaving}
           >
-            {isSaving ? "Saving..." : "Save Changes"}
+            {isSaving ? "Saving..." : "Save changes"}
           </Button>
         </div>
       )}
@@ -307,9 +307,9 @@ export function CollectionSettingsForm({
           {!showDeleteConfirm ? (
             <div className="flex items-center justify-between p-4 border border-loss/30 rounded-lg">
               <div>
-                <p className="font-medium text-text-1">Delete Collection</p>
+                <p className="font-medium text-text-1">Delete pod</p>
                 <p className="text-sm text-text-2">
-                  Permanently remove this collection and all its data
+                  Permanently removes this pod and its leaderboard
                 </p>
               </div>
               <Button 
