@@ -86,7 +86,7 @@ export default async function JoinPodPlayerPage({ params }: PageProps) {
         <CardContent className="space-y-4 p-6">
           <dl className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <dt className="text-text-3">Matches</dt>
+              <dt className="text-text-3">Games</dt>
               <dd className="text-text-1 font-medium">{invite.matchCount}</dd>
             </div>
             <div>

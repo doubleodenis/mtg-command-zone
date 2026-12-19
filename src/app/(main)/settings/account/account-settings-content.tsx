@@ -58,14 +58,14 @@ export default function AccountSettingsContent({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Account Settings"
+        title="Account settings"
         description="Manage your account security and data"
       />
 
       {/* Account Info */}
       <Card>
         <CardHeader>
-          <CardTitle>Account Information</CardTitle>
+          <CardTitle>Account</CardTitle>
           <CardDescription>Your account details and authentication method</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -110,8 +110,8 @@ export default function AccountSettingsContent({
       {/* Danger Zone */}
       <Card className="border-negative/30">
         <CardHeader>
-          <CardTitle className="text-negative">Danger Zone</CardTitle>
-          <CardDescription>Irreversible actions that affect your account</CardDescription>
+          <CardTitle className="text-negative">Delete your account</CardTitle>
+          <CardDescription>This can't be undone.</CardDescription>
         </CardHeader>
         <CardContent>
           {!showDeleteConfirm ? (

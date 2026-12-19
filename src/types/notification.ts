@@ -11,6 +11,7 @@ import type { ProfileSummary } from './profile'
 export type NotificationType =
   | 'match_pending_confirmation'
   | 'match_pending_approval'
+  | 'match_logged'
   | 'collection_invite'
   | 'collection_join_request'
   | 'friend_request'
@@ -56,6 +57,7 @@ export type NotificationWithActor = Notification & {
 export type NotificationData =
   | MatchPendingConfirmationData
   | MatchPendingApprovalData
+  | MatchLoggedData
   | FriendRequestData
   | FriendAcceptedData
   | CollectionInviteData
@@ -89,6 +91,24 @@ export type MatchPendingApprovalData = {
   played_at: ISODateString
   adder_username: string
   adder_avatar_url: string | null
+}
+
+/**
+ * A game was logged with you (sent when your seat counts at once, in pods
+ * that don't ask for confirmation). See migration 036.
+ */
+export type MatchLoggedData = {
+  match_id: UUID
+  pod_id: UUID | null
+  /** Null for a personal pod */
+  pod_name: string | null
+  format_name: string
+  format_slug: string
+  played_at: ISODateString
+  is_winner: boolean
+  /** Your commander in the game, if you picked a deck */
+  commander_name: string | null
+  winner_names: string[]
 }
 
 /**
@@ -148,12 +168,13 @@ export type GenericNotificationData = Record<string, unknown>
  */
 export function getNotificationTitle(type: NotificationType): string {
   const titles: Record<NotificationType, string> = {
-    match_pending_confirmation: 'Match Confirmation Required',
-    match_pending_approval: 'Match Waiting for Your Approval',
-    collection_invite: 'Added to Collection',
-    collection_join_request: 'Collection Join Request',
-    friend_request: 'Friend Request',
-    friend_accepted: 'Friend Request Accepted',
+    match_pending_confirmation: 'Confirm a game',
+    match_pending_approval: 'Game waiting for your approval',
+    match_logged: 'Game logged with you',
+    collection_invite: 'Added to a pod',
+    collection_join_request: 'Request to join your pod',
+    friend_request: 'Friend request',
+    friend_accepted: 'Friend request accepted',
   }
   return titles[type]
 }
@@ -206,6 +227,7 @@ export function getNotificationUrl(notification: Notification): string {
 export const NOTIFICATION_TTL: Record<NotificationType, number | null> = {
   match_pending_confirmation: 7,
   match_pending_approval: 30,
+  match_logged: 30,
   collection_invite: 14,
   collection_join_request: 30,
   friend_request: 30,

@@ -72,7 +72,7 @@ export function AddToCollectionModal({
       const message =
         result.data.status === "pending"
           ? "Match submitted for approval"
-          : "Match added to collection";
+          : "Added to pod";
       setSuccessMessage(message);
       
       // Update local state to reflect the change
@@ -118,7 +118,7 @@ export function AddToCollectionModal({
         <CardHeader className="shrink-0">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Add to Collection</CardTitle>
+              <CardTitle>Add to a pod</CardTitle>
               <CardDescription>
                 Choose a collection to add this match to
               </CardDescription>

@@ -114,11 +114,14 @@ async function calculateUserCollectionStats(
   winRate: number
   rating: number
   ratingDelta: number
+  rank: number | null
+  rankedCount: number
+  lastPlayedAt: string | null
   unconfirmedMatchCount: number
   pendingApprovalCount: number
 }> {
   // Run initial queries in parallel
-  const [ratingResult, approvedMatchesResult, pendingMatchesResult] = await Promise.all([
+  const [ratingResult, approvedMatchesResult, pendingMatchesResult, podRatingsResult, lastMatchResult] = await Promise.all([
     // Combined pod rating (games-weighted across formats)
     client
       .from('pod_player_ratings')
@@ -136,6 +139,18 @@ async function calculateUserCollectionStats(
       .select('match_id')
       .eq('collection_id', collectionId)
       .eq('approval_status', 'pending'),
+    // Everyone's combined rating in the pod, for the user's rank
+    client
+      .from('pod_player_ratings')
+      .select('rating')
+      .eq('collection_id', collectionId),
+    client
+      .from('matches')
+      .select('played_at')
+      .eq('pod_id', collectionId)
+      .order('played_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ])
 
   const approvedMatchIds = approvedMatchesResult.data?.map((cm) => cm.match_id) ?? []
@@ -188,12 +203,21 @@ async function calculateUserCollectionStats(
 
   const ratingDelta = historyResult.data?.[0]?.delta ?? 0
 
+  const ratings = (podRatingsResult.data ?? [])
+    .map((r) => r.rating)
+    .filter((r): r is number => r !== null)
+  const myRating = ratingResult.data?.rating ?? null
+  const rank = myRating !== null ? ratings.filter((r) => r > myRating).length + 1 : null
+
   return {
     gamesPlayed,
     wins,
     winRate,
-    rating: ratingResult.data?.rating ?? RATING_CONFIG.defaultRating,
+    rating: myRating ?? RATING_CONFIG.defaultRating,
     ratingDelta,
+    rank,
+    rankedCount: ratings.length,
+    lastPlayedAt: lastMatchResult.data?.played_at ?? null,
     unconfirmedMatchCount: unconfirmedResult.count ?? 0,
     pendingApprovalCount: pendingParticipantResult.count ?? 0,
   }

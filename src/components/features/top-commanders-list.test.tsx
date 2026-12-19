@@ -21,7 +21,8 @@ describe("TopCommandersList", () => {
   it("shows rank and win rate for a qualified commander", () => {
     render(<TopCommandersList commanders={[ranked]} />);
     expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText(/4 games • 75% WR/)).toBeInTheDocument();
+    expect(screen.getByText("4 games")).toBeInTheDocument();
+    expect(screen.getByText("75% WR")).toBeInTheDocument();
   });
 
   it("shows an unqualified commander unranked with the games still needed", () => {
@@ -34,7 +35,8 @@ describe("TopCommandersList", () => {
       />
     );
     expect(screen.getByText("–")).toBeInTheDocument();
-    expect(screen.getByText(/1 game • needs 3 to rank/)).toBeInTheDocument();
+    expect(screen.getByText("1 game")).toBeInTheDocument();
+    expect(screen.getByText("Ranks at 3")).toBeInTheDocument();
     expect(screen.queryByText(/100% WR/)).not.toBeInTheDocument();
   });
 

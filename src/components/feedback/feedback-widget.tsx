@@ -177,7 +177,7 @@ export function FeedbackWidget({ defaultEmail, defaultName }: FeedbackWidgetProp
       // warning toast fires while this panel is open on the empty-message
       // and rate-limited paths, and the panel's own Cancel/Send row must
       // stay clickable rather than being painted over.
-      className="fixed bottom-4 right-4 z-[110] flex flex-col items-end gap-3"
+      className="fixed bottom-4 right-4 z-[110] hidden flex-col items-end gap-3 sm:flex"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <AnimatePresence>
@@ -287,6 +287,7 @@ export function FeedbackWidget({ defaultEmail, defaultName }: FeedbackWidgetProp
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         onClick={() => setIsOpen((open) => !open)}
+        variant="secondary"
         className="h-11 w-11 rounded-full"
       >
         <Bug className="h-5 w-5" />

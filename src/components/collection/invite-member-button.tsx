@@ -18,7 +18,7 @@ export function InviteMemberButton({
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setIsOpen(true)}>
-        Invite Member
+        Invite member
       </Button>
       <InviteMemberModal
         collectionId={collectionId}

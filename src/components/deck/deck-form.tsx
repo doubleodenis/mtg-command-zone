@@ -264,7 +264,7 @@ export function DeckForm({
                   This deck is retired
                 </p>
                 <p className="text-xs text-text-2 mt-1">
-                  Retired decks are hidden from match creation but their history is preserved.
+                  Retired decks are hidden when logging games. Their history stays.
                 </p>
               </div>
             </div>
@@ -365,7 +365,7 @@ export function DeckForm({
       {/* Deck Details */}
       <Card>
         <CardHeader>
-          <CardTitle>Deck Details</CardTitle>
+          <CardTitle>Deck details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -408,7 +408,7 @@ export function DeckForm({
                   onClick={() => !isLocked && setBracket(option.value)}
                   disabled={isLocked}
                   className={cn(
-                    "flex items-center gap-4 p-3 rounded-lg border transition-all text-left",
+                    "flex items-center gap-4 p-3 rounded-lg border transition-colors text-left",
                     bracket === option.value
                       ? "border-accent bg-accent/5 ring-1 ring-accent"
                       : "border-card-border hover:border-card-border-hi",
@@ -437,7 +437,7 @@ export function DeckForm({
       {isEditMode && (
         <Card>
           <CardHeader>
-            <CardTitle>Deck Status</CardTitle>
+            <CardTitle>Status</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
@@ -447,8 +447,8 @@ export function DeckForm({
                 </p>
                 <p className="text-xs text-text-2 mt-1">
                   {activeState
-                    ? "Retired decks are hidden from match creation but their history is preserved."
-                    : "Reactivating will make this deck available for match creation again."}
+                    ? "Retired decks are hidden when logging games. Their history stays."
+                    : "Reactivating will make this deck available when logging games again."}
                 </p>
               </div>
               <Button

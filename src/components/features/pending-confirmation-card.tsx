@@ -75,7 +75,7 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
                 <span className="text-win text-lg">✓</span>
               </div>
               <div>
-                <p className="text-sm font-medium text-text-1">Match Confirmed!</p>
+                <p className="text-sm font-medium text-text-1">Game confirmed</p>
                 {result.delta !== null && (
                   <p className="text-sm text-text-2">
                     Rating change: {result.delta >= 0 ? '+' : ''}{result.delta}
@@ -84,7 +84,7 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
               </div>
             </div>
             <Link href={`/match/${match.id}`}>
-              <Button size="sm" variant="secondary">View Match</Button>
+              <Button size="sm" variant="secondary">View game</Button>
             </Link>
           </div>
         </CardContent>
@@ -134,7 +134,6 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <FormatBadge format={match.formatSlug} />
-                <span className="text-text-2 text-sm">•</span>
                 <span className="text-text-2 text-sm">{match.participantCount} players</span>
               </div>
               <p className="text-text-2 text-sm mt-1">

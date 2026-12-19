@@ -36,22 +36,21 @@
   line-height: 1;
 }
 
-/* 13px JetBrains Mono caps — section labels (OVERVIEW, MATCHES) */
+/* 14px Barlow semibold, sentence case — section labels ("Your pods").
+   Monospace caps on every label read as generated; mono is for numbers. */
 @utility text-label {
-  font-family: var(--font-data);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  letter-spacing: var(--letter-spacing-widest);
-  text-transform: uppercase;
+  font-family: var(--font-body);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
-/* 13px JetBrains Mono caps — stat sublabels (WIN RATE, ELO) */
+/* 13px Barlow semibold, sentence case — stat sublabels ("Win rate") */
 @utility text-sublabel {
-  font-family: var(--font-data);
+  font-family: var(--font-body);
   font-size: var(--font-size-sm);
-  font-weight: 500;
-  letter-spacing: 0.10em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 /* 11px JetBrains Mono — ELO trail (1829 → 1847), timestamps */

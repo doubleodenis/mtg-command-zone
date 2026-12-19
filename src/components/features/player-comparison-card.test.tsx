@@ -24,14 +24,14 @@ function data(overrides: Partial<ComparisonData> = {}): ComparisonData {
 }
 
 describe("PlayerComparisonCard — sparse rivalry", () => {
-  it("says the chart counts confirmed matches", () => {
+  it("says how many games unlock the chart", () => {
     render(<PlayerComparisonCard data={data()} />);
-    expect(screen.getByText("Rivalry chart unlocks at 3 confirmed matches")).toBeInTheDocument();
+    expect(screen.getByText("Rivalry chart unlocks at 3 games together")).toBeInTheDocument();
   });
 
   it("explains shared matches that don't count yet", () => {
     render(<PlayerComparisonCard data={data()} />);
-    expect(screen.getByText("1 shared match waiting on confirmation")).toBeInTheDocument();
+    expect(screen.getByText("1 shared game waiting on confirmation")).toBeInTheDocument();
   });
 
   it("pluralises the pending count across enemy and teammate matches", () => {
@@ -40,7 +40,7 @@ describe("PlayerComparisonCard — sparse rivalry", () => {
         data={data({ asTeammates: { wins: 1, losses: 0, matchesPlayed: 1, winRate: 100 } })}
       />
     );
-    expect(screen.getByText("2 shared matches waiting on confirmation")).toBeInTheDocument();
+    expect(screen.getByText("2 shared games waiting on confirmation")).toBeInTheDocument();
   });
 
   it("shows no pending hint when every shared match is confirmed", () => {

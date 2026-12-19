@@ -35,15 +35,16 @@ export default async function CollectionMatchesPage({ params }: PageProps) {
 
   return (
     <MatchLog
+        wide
       matches={matches}
       groupByDate
       showElo={isMember}
-      emptyTitle="No matches yet"
-      emptyDescription="Be the first to log a match in this collection"
+      emptyTitle="No games yet"
+      emptyDescription="Log the first game in this pod."
       emptyAction={
         isMember ? (
           <Button size="sm" asChild>
-            <Link href="/matches/new">Log Match</Link>
+            <Link href={`/matches/new?pod=${id}`}>Log game</Link>
           </Button>
         ) : undefined
       }

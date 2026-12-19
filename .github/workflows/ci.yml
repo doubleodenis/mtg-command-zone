@@ -181,8 +181,10 @@ jobs:
       - name: Run end-to-end tests
         run: npm run test:e2e
 
-      - name: Upload Playwright report
-        if: failure()
+      # Always uploaded: test-results/ holds the page-states screenshots
+      # (every main page, empty and filled, desktop and phone) for review.
+      - name: Upload Playwright report and page screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report

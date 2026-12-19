@@ -1,0 +1,226 @@
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { createDeck, createPod, createUser, type TestUser } from "./support/supabase-admin";
+import { isolateExternalServices, logFreeForAllMatch, signIn } from "./support/pages";
+
+/**
+ * Every main page in both of its states: empty (a brand new account) and
+ * filled (a pod with players, decks and games). Each state is checked for
+ * the content it must show, and a screenshot is attached at desktop and
+ * phone width so the design can be reviewed. See e2e/README.md.
+ */
+
+const VIEWPORTS = [
+  { name: "desktop", width: 1280, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+] as const;
+
+/** Fails on the error boundary, then attaches a full-page screenshot per viewport. */
+async function capture(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    // Let lazy images and layout settle after the resize.
+    await page.waitForLoadState("networkidle");
+    // Measure once sheets and other entrances have finished moving.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+    );
+    // Nothing may push the page wider than the screen. The body hides
+    // sideways scroll, so measure the page's own boxes instead.
+    // Content inside a horizontal scroller (a tab strip) may run past the edge.
+    const overflow = await page.evaluate(() => {
+      const inScroller = (el: Element) => {
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const x = getComputedStyle(p).overflowX;
+          if (x === "auto" || x === "scroll") return true;
+        }
+        return false;
+      };
+      let widest = 0;
+      for (const el of document.querySelectorAll("body *")) {
+        const box = el.getBoundingClientRect();
+        if (box.width === 0 || box.right <= widest || inScroller(el)) continue;
+        widest = box.right;
+      }
+      return Math.round(widest - window.innerWidth);
+    });
+    expect(overflow, `${name} is wider than the screen at ${viewport.name} width`).toBeLessThanOrEqual(0);
+    const path = testInfo.outputPath(`${name}-${viewport.name}.png`);
+    await page.screenshot({ path, fullPage: true, animations: "disabled" });
+    await testInfo.attach(`${name}-${viewport.name}`, { path, contentType: "image/png" });
+  }
+  await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
+}
+
+async function visit(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+}
+
+test.describe("page states", () => {
+  test("signed out", async ({ page }, testInfo) => {
+    await isolateExternalServices(page);
+
+    await visit(page, "/");
+    await expect(page.getByRole("link", { name: "Make a pod" }).first()).toBeVisible();
+    await capture(page, testInfo, "home-signed-out");
+
+    await visit(page, "/login");
+    await expect(page.getByRole("button", { name: /Discord/ })).toBeVisible();
+    await capture(page, testInfo, "login");
+  });
+
+  test("empty: a brand new account", async ({ page }, testInfo) => {
+    const user = await createUser("empty");
+    await signIn(page, user);
+
+    await visit(page, "/");
+    await expect(page.getByRole("link", { name: "Make a pod" }).first()).toBeVisible();
+    await capture(page, testInfo, "home-empty");
+
+    await visit(page, "/matches");
+    await expect(page.getByText("No games yet").first()).toBeVisible();
+    await capture(page, testInfo, "games-empty");
+
+    await visit(page, "/decks");
+    await expect(page.getByText("No decks yet").first()).toBeVisible();
+    await capture(page, testInfo, "decks-empty");
+
+    await visit(page, "/collections");
+    await expect(page.getByRole("link", { name: "Make a pod" }).first()).toBeVisible();
+    await capture(page, testInfo, "pods-empty");
+
+    await visit(page, "/notifications");
+    await expect(page.getByText(/Nothing new/).first()).toBeVisible();
+    await capture(page, testInfo, "notifications-empty");
+
+    await visit(page, "/matches/new");
+    await expect(page.getByRole("list", { name: "Players" })).toBeVisible();
+    await capture(page, testInfo, "log-game-empty");
+
+    await visit(page, `/player/${user.username}`);
+    await capture(page, testInfo, "player-empty");
+  });
+
+  test("empty: a pod with no games", async ({ page }, testInfo) => {
+    const owner = await createUser("podowner");
+    const member = await createUser("podmember");
+    const pod = await createPod(owner, [member]);
+    await signIn(page, owner);
+
+    await visit(page, `/collections/${pod.id}`);
+    await expect(page.getByText("No games yet").first()).toBeVisible();
+    await capture(page, testInfo, "pod-empty");
+
+    await visit(page, `/collections/${pod.id}/leaderboard`);
+    await capture(page, testInfo, "pod-leaderboard-empty");
+  });
+
+  test("filled: a pod with players, decks and games", async ({ browser }, testInfo) => {
+    const owner = await createUser("owner");
+    const member = await createUser("member");
+    const other = await createUser("other");
+    await createDeck(owner.id, "Atraxa, Praetors' Voice", "Superfriends", 3);
+    await createDeck(owner.id, "Krenko, Mob Boss", "Goblins");
+    await createDeck(member.id, "Krenko, Mob Boss", "Goblin Horde", 4);
+    await createDeck(other.id, "Edgar Markov", "Vampires");
+    const pod = await createPod(owner, [member, other]);
+
+    const ownerPage = await signedInPage(browser, owner);
+    const games: string[] = [];
+    games.push(
+      await logFreeForAllMatch(
+        ownerPage,
+        [
+          { user: owner, deck: "Atraxa", self: true },
+          { user: member, deck: "Krenko" },
+          { user: other, deck: "Edgar" },
+          { guest: "Jake", commander: "Edgar Markov" },
+        ],
+        0,
+        { pod: pod.name },
+      ),
+    );
+    games.push(
+      await logFreeForAllMatch(
+        ownerPage,
+        [
+          { user: owner, deck: "Goblins", self: true },
+          { user: member, deck: "Krenko" },
+          { guest: "Jake", fromPod: true },
+        ],
+        1,
+        { pod: pod.name },
+      ),
+    );
+    games.push(
+      await logFreeForAllMatch(
+        ownerPage,
+        [
+          { user: owner, deck: "Atraxa", self: true },
+          { user: other, deck: "Edgar" },
+          { guest: "Jake", fromPod: true },
+        ],
+        2,
+        { pod: pod.name },
+      ),
+    );
+
+    await visit(ownerPage, "/");
+    await expect(ownerPage.getByText(pod.name).first()).toBeVisible();
+    await capture(ownerPage, testInfo, "home-filled");
+
+    await visit(ownerPage, "/matches");
+    await expect(ownerPage.getByText("No games yet")).toHaveCount(0);
+    await capture(ownerPage, testInfo, "games-filled");
+
+    await visit(ownerPage, "/decks");
+    await expect(ownerPage.getByText("Atraxa, Praetors' Voice").first()).toBeVisible();
+    await capture(ownerPage, testInfo, "decks-filled");
+
+    await visit(ownerPage, "/collections");
+    await expect(ownerPage.getByText(pod.name).first()).toBeVisible();
+    await capture(ownerPage, testInfo, "pods-filled");
+
+    await visit(ownerPage, `/collections/${pod.id}`);
+    await expect(ownerPage.getByText("1st").first()).toBeVisible();
+    await expect(ownerPage.getByText("No games yet")).toHaveCount(0);
+    await capture(ownerPage, testInfo, "pod-filled");
+
+    await visit(ownerPage, `/collections/${pod.id}/leaderboard`);
+    await expect(ownerPage.getByText("Jake").first()).toBeVisible();
+    await capture(ownerPage, testInfo, "pod-leaderboard-filled");
+
+    await visit(ownerPage, `/collections/${pod.id}/members`);
+    await capture(ownerPage, testInfo, "pod-members-filled");
+
+    await visit(ownerPage, `/match/${games[0]}`);
+    await expect(ownerPage.getByRole("list", { name: "Participants" }).getByRole("listitem")).toHaveCount(4);
+    await capture(ownerPage, testInfo, "game-filled");
+
+    await visit(ownerPage, `/player/${owner.username}`);
+    await capture(ownerPage, testInfo, "player-filled");
+
+    await visit(ownerPage, `/matches/new?pod=${pod.id}`);
+    await expect(ownerPage.getByRole("list", { name: "Players" }).getByRole("listitem").first()).toBeVisible();
+    await capture(ownerPage, testInfo, "log-game-filled");
+    await ownerPage.getByRole("button", { name: /^Add player/ }).click();
+    await expect(ownerPage.getByRole("dialog", { name: "Add players" })).toBeVisible();
+    await capture(ownerPage, testInfo, "log-game-add-players");
+    await ownerPage.context().close();
+
+    // The member was told about each game they were logged in.
+    const memberPage = await signedInPage(browser, member);
+    await visit(memberPage, "/notifications");
+    await expect(memberPage.getByText(/logged a game with you/).first()).toBeVisible();
+    await capture(memberPage, testInfo, "notifications-filled");
+    await memberPage.context().close();
+  });
+});
+
+async function signedInPage(browser: import("@playwright/test").Browser, user: TestUser): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await signIn(page, user);
+  return page;
+}

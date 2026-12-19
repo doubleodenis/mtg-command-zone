@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Avatar, RatingDisplay } from '@/components/ui'
-import { MotionList, MotionListItem } from '@/components/ui/motion'
+import { Avatar } from '@/components/ui'
 import { cn } from '@/lib/utils'
+import { ordinal, rankClass } from '@/lib/rank'
 import type { LeaderboardEntry } from '@/types'
 
 const COMBINED = 'combined'
@@ -15,51 +15,66 @@ export type LeaderboardFormat = {
   entries: LeaderboardEntry[]
 }
 
+const FORMAT_TAB_LABELS: Record<string, string> = {
+  ffa: 'FFA',
+  '1v1': '1v1',
+  pentagram: 'Pentagram',
+}
+
 // ============================================================================
 // LeaderboardRow
 // ============================================================================
 
 interface LeaderboardRowProps {
   entry: LeaderboardEntry
-  /** Class for the win rate column (lets callers hide it on small screens) */
-  winRateClassName?: string
+  isYou?: boolean
 }
 
-function LeaderboardRow({ entry, winRateClassName = 'w-32 text-right' }: LeaderboardRowProps) {
+export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
   const content = (
     <>
-      {/* Rank */}
-      <span
-        className={cn(
-          'w-6 text-center font-display font-bold',
-          entry.rank === 1 && 'text-gold',
-          entry.rank === 2 && 'text-text-2',
-          entry.rank === 3 && 'text-[#cd7f32]', // bronze
-          entry.rank > 3 && 'text-text-3'
-        )}
-      >
-        {entry.rank}
+      <span className={cn('w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base', rankClass(entry.rank))}>
+        {ordinal(entry.rank)}
       </span>
 
-      <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" />
+      <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" className="hidden sm:flex" />
 
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-text-1 truncate">{entry.displayName}</p>
-        <p className="text-mono-xs text-text-2">
-          {entry.username ? `@${entry.username}` : 'Guest'} · {entry.matchesPlayed}{' '}
-          {entry.matchesPlayed === 1 ? 'game' : 'games'}
-        </p>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-bold text-text-1">{entry.displayName}</span>
+          {isYou && (
+            <span className="shrink-0 rounded-[5px] bg-accent-fill px-1.5 text-[11px] font-semibold leading-4 text-white">
+              You
+            </span>
+          )}
+          {!entry.username && (
+            <span className="shrink-0 rounded-[5px] border border-card-border px-1.5 text-[11px] leading-4 text-text-2">
+              Guest
+            </span>
+          )}
+        </div>
       </div>
 
-      <span className={cn('text-sm font-medium text-text-2', winRateClassName)}>
-        {entry.winRate}% WR
-      </span>
-
-      <RatingDisplay rating={entry.rating} animated />
+      <div className="hidden w-16 shrink-0 text-right sm:block">
+        <p className="font-data text-base text-text-1">{entry.matchesPlayed}</p>
+        <p className="text-xs text-text-3">games</p>
+      </div>
+      <div className="w-14 shrink-0 text-right sm:w-16">
+        <p className="font-data text-base text-text-1">{entry.winRate}%</p>
+        <p className="text-xs text-text-3">WR</p>
+      </div>
+      <div className="w-16 shrink-0 text-right sm:w-24">
+        <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{entry.rating.toLocaleString()}</p>
+        <p className="text-xs text-text-3 sm:hidden">{entry.matchesPlayed} {entry.matchesPlayed === 1 ? 'game' : 'games'}</p>
+        <p className="hidden text-xs text-text-3 sm:block">rating</p>
+      </div>
     </>
   )
 
-  const className = 'flex items-center gap-4 px-4 py-3'
+  const className = cn(
+    'flex items-center gap-3 px-4 py-3',
+    isYou && 'bg-accent-dim',
+  )
 
   // Guests have no profile page, so their row isn't a link.
   if (!entry.username) {
@@ -69,7 +84,7 @@ function LeaderboardRow({ entry, winRateClassName = 'w-32 text-right' }: Leaderb
   return (
     <Link
       href={`/player/${entry.username}`}
-      className={cn(className, 'hover:bg-bg-raised/50 transition-colors')}
+      className={cn(className, 'transition-colors hover:bg-bg-raised/60')}
     >
       {content}
     </Link>
@@ -83,8 +98,10 @@ function LeaderboardRow({ entry, winRateClassName = 'w-32 text-right' }: Leaderb
 interface LeaderboardListProps {
   /** Combined pod ratings, ranked */
   entries: LeaderboardEntry[]
-  /** Per-format rankings; when given, tabs switch between combined and each format */
+  /** Per-format rankings; when given, tabs switch between overall and each format */
   formats?: LeaderboardFormat[]
+  /** The viewer's username, to mark their row */
+  viewerUsername?: string | null
   /** Show at most this many rows */
   limit?: number
   emptyMessage?: string
@@ -92,16 +109,17 @@ interface LeaderboardListProps {
 }
 
 /**
- * A pod's leaderboard. Leads with the combined rating (the games-weighted
+ * A pod's leaderboard. Leads with the overall rating (the games-weighted
  * average of a player's format ratings in the pod) and can switch to one
  * format. Guests are ranked like everyone else.
  */
 export function LeaderboardList({
   entries,
   formats = [],
+  viewerUsername = null,
   limit,
   emptyMessage = 'No players ranked yet',
-  emptySubMessage = 'Play some matches to see the leaderboard',
+  emptySubMessage = 'Log a game to start the leaderboard.',
 }: LeaderboardListProps) {
   const [selected, setSelected] = useState<string>(COMBINED)
 
@@ -112,56 +130,57 @@ export function LeaderboardList({
   const displayEntries = limit ? list.slice(0, limit) : list
 
   const tabs = [
-    { value: COMBINED, label: 'Combined' },
-    ...formats.map((f) => ({ value: f.slug, label: f.name })),
+    { value: COMBINED, label: 'Overall' },
+    ...formats.map((f) => ({ value: f.slug, label: FORMAT_TAB_LABELS[f.slug] ?? f.name })),
   ]
 
   return (
     <div className="overflow-hidden">
       {showTabs && (
-        <div
-          role="tablist"
-          aria-label="Leaderboard format"
-          className="flex gap-1 px-4 py-3 border-b border-card-border overflow-x-auto"
-        >
-          {tabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={selected === tab.value}
-              onClick={() => setSelected(tab.value)}
-              className={cn(
-                'px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap',
-                selected === tab.value
-                  ? 'bg-accent text-white'
-                  : 'text-text-2 hover:text-text-1 hover:bg-surface'
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="border-b border-card-border px-3 py-3">
+          <div
+            role="tablist"
+            aria-label="Leaderboard format"
+            className="flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-card-border bg-bg-raised p-[3px] sm:inline-flex"
+          >
+            {tabs.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={selected === tab.value}
+                onClick={() => setSelected(tab.value)}
+                className={cn(
+                  'flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors sm:flex-none sm:px-6',
+                  selected === tab.value
+                    ? 'bg-card-raised font-semibold text-text-1 shadow-sm'
+                    : 'text-text-2 hover:text-text-1'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
       {displayEntries.length === 0 ? (
         <div className="px-4 py-8 text-center">
-          <p className="text-text-3 text-sm">
+          <p className="text-sm text-text-2">
             {current ? `No players ranked in ${current.name}` : emptyMessage}
           </p>
-          {emptySubMessage && <p className="text-text-3 text-xs mt-1">{emptySubMessage}</p>}
+          {emptySubMessage && <p className="mt-1 text-xs text-text-3">{emptySubMessage}</p>}
         </div>
       ) : (
-        <MotionList className="divide-y divide-card-border" key={selected} fast>
+        <div className="divide-y divide-card-border">
           {displayEntries.map((entry) => (
-            <MotionListItem key={`${entry.id}-${entry.formatSlug ?? COMBINED}`}>
-              <LeaderboardRow
-                entry={entry}
-                winRateClassName={showTabs ? 'hidden sm:block w-20 text-right' : 'w-32 text-right'}
-              />
-            </MotionListItem>
+            <LeaderboardRow
+              key={`${entry.id}-${entry.formatSlug ?? COMBINED}`}
+              entry={entry}
+              isYou={!!viewerUsername && entry.username === viewerUsername}
+            />
           ))}
-        </MotionList>
+        </div>
       )}
     </div>
   )

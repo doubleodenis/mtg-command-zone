@@ -37,17 +37,17 @@ const PERMISSION_OPTIONS: {
   {
     value: "owner_only",
     label: "Owner only",
-    description: "Only you can add matches to this collection",
+    description: "Only you can log games in this pod",
   },
   {
     value: "any_member",
     label: "Any member",
-    description: "All members can add matches directly",
+    description: "Every member can log games",
   },
   {
     value: "any_member_approval_required",
     label: "Members with approval",
-    description: "Members can add matches, but you must approve them",
+    description: "Members log games, you approve them",
   },
 ];
 
@@ -100,7 +100,7 @@ export function CollectionForm({
         } = await supabase.auth.getUser();
 
         if (!user) {
-          throw new Error("You must be logged in to create a collection");
+          throw new Error("Log in to make a pod");
         }
 
         const payload: CreateCollectionPayload = {
@@ -140,7 +140,7 @@ export function CollectionForm({
       {/* Collection Details */}
       <Card>
         <CardHeader>
-          <CardTitle>Collection Details</CardTitle>
+          <CardTitle>Pod details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Name */}
@@ -173,7 +173,7 @@ export function CollectionForm({
             </label>
             <textarea
               id="collection-description"
-              placeholder="A description for your playgroup or tournament..."
+              placeholder="Who plays, where and how often. Optional."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
@@ -267,7 +267,7 @@ export function CollectionForm({
       {/* Match Permissions */}
       <Card>
         <CardHeader>
-          <CardTitle>Match Permissions</CardTitle>
+          <CardTitle>Who can log games</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-text-2 text-sm mb-4">
@@ -316,7 +316,7 @@ export function CollectionForm({
           Cancel
         </Button>
         <Button type="submit" disabled={!canSubmit || isSubmitting}>
-          {isSubmitting ? "Creating..." : "Create Collection"}
+          {isSubmitting ? "Making…" : "Make pod"}
         </Button>
       </div>
     </form>

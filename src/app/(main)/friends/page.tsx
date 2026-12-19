@@ -51,7 +51,7 @@ export default async function FriendsPage() {
 
       {/* Pending Requests */}
       {incomingRequests.length > 0 && (
-        <Section title="PENDING REQUESTS">
+        <Section title="Pending requests">
           <Card>
             <CardContent className="p-0 divide-y divide-card-border">
               {incomingRequests.map((request) => (
@@ -64,7 +64,7 @@ export default async function FriendsPage() {
 
       {/* Sent Requests */}
       {outgoingRequests.length > 0 && (
-        <Section title="SENT REQUESTS">
+        <Section title="Sent requests">
           <Card>
             <CardContent className="p-0 divide-y divide-card-border">
               {outgoingRequests.map((request) => (
@@ -91,7 +91,7 @@ export default async function FriendsPage() {
               <EmptyState
                 icon={<FriendsIcon className="w-8 h-8 text-text-3" />}
                 title="No friends yet"
-                description="Search for players to add them as friends and see their matches on your feed."
+                description="Find friends by username so you can add them to games faster."
                 action={
                   <Button asChild size="sm">
                     <Link href="/friends/find">Find Friends</Link>

@@ -24,11 +24,13 @@ export const duration = {
    EASING CURVES
 ───────────────────────────────────────── */
 
+// Strong ease-out for things entering, ease-in-out for things moving on
+// screen. No overshoot: bounce reads as a gimmick in UI.
 export const easing = {
-  ease: [0.25, 0.1, 0.25, 1],
-  easeOut: [0, 0, 0.2, 1],
+  ease: [0.23, 1, 0.32, 1],
+  easeOut: [0.23, 1, 0.32, 1],
   easeIn: [0.4, 0, 1, 1],
-  spring: [0.34, 1.56, 0.64, 1],
+  move: [0.77, 0, 0.175, 1],
 } as const;
 
 /* ─────────────────────────────────────────
@@ -36,10 +38,10 @@ export const easing = {
 ───────────────────────────────────────── */
 
 export const transition = {
-  fast: { duration: duration.fast, ease: easing.ease },
-  normal: { duration: duration.normal, ease: easing.ease },
-  slow: { duration: duration.slow, ease: easing.easeOut },
-  spring: { duration: duration.slow, ease: easing.spring },
+  fast: { duration: duration.fast, ease: easing.easeOut },
+  normal: { duration: 0.2, ease: easing.easeOut },
+  slow: { duration: 0.28, ease: easing.easeOut },
+  move: { duration: duration.normal, ease: easing.move },
 } satisfies Record<string, Transition>;
 
 /* ─────────────────────────────────────────
@@ -105,15 +107,15 @@ export const scaleIn: Variants = {
 };
 
 export const popIn: Variants = {
-  hidden: { opacity: 0, scale: 0.9 },
+  hidden: { opacity: 0, scale: 0.95 },
   visible: {
     opacity: 1,
     scale: 1,
-    transition: transition.spring,
+    transition: transition.normal,
   },
   exit: {
     opacity: 0,
-    scale: 0.9,
+    scale: 0.95,
     transition: transition.fast,
   },
 };
@@ -136,7 +138,7 @@ export const cardHover: Variants = {
 };
 
 export const cardEntrance: Variants = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 8 },
   visible: {
     opacity: 1,
     y: 0,
@@ -194,8 +196,8 @@ export const staggerItemScale: Variants = {
 ───────────────────────────────────────── */
 
 export const buttonTap = {
-  scale: 0.98,
-  transition: { duration: duration.instant },
+  scale: 0.97,
+  transition: { duration: 0.16, ease: easing.easeOut },
 };
 
 export const buttonHover = {

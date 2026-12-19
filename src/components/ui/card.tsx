@@ -13,7 +13,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
       className={cn(
         "rounded-lg bg-card border border-card-border",
         hover && [
-          "transition-all duration-200 ease-out",
+          "transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
           "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20",
           "hover:border-card-border-hi",
         ],

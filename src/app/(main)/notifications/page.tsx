@@ -24,7 +24,7 @@ export default async function NotificationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Notifications"
-        description="Stay updated on matches, friend requests, and more"
+        description="Games logged with you, pod invites and friend requests."
       />
 
       <NotificationList

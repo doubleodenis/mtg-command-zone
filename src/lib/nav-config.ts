@@ -6,18 +6,9 @@ import type { SubNavItem } from "@/components/layout";
  */
 export const AUTHENTICATED_NAV: NavItem[] = [
   { label: "Home", href: "/" },
-  { label: "Matches", href: "/matches" },
+  { label: "Games", href: "/matches" },
   { label: "Decks", href: "/decks" },
-  { label: "Collections", href: "/collections" },
-  { label: "FAQ", href: "/faq" },
-];
-
-/**
- * Navigation items shown when logged out (global dashboard)
- */
-export const PUBLIC_NAV: NavItem[] = [
-  { label: "Overview", href: "/" },
-  { label: "FAQ", href: "/faq" },
+  { label: "Pods", href: "/collections" },
 ];
 
 /**
@@ -26,7 +17,7 @@ export const PUBLIC_NAV: NavItem[] = [
 export function getCollectionNavItems(collectionId: string): SubNavItem[] {
   return [
     { label: "Overview", href: `/collections/${collectionId}` },
-    { label: "Matches", href: `/collections/${collectionId}/matches` },
+    { label: "Games", href: `/collections/${collectionId}/matches` },
     { label: "Leaderboard", href: `/collections/${collectionId}/leaderboard` },
     { label: "Members", href: `/collections/${collectionId}/members` },
     { label: "Settings", href: `/collections/${collectionId}/settings` },

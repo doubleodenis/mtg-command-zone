@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui";
 import { PageHeader} from "@/components/layout";
-import { CollectionActivityCard } from "@/components/features/collection-activity-card";
+import { PodStandingRow } from "@/components/features/collection-activity-card";
 import { createClient } from "@/lib/supabase/server";
 import { getUserCollectionActivities } from "@/lib/services";
 
@@ -27,24 +27,20 @@ export default async function CollectionsPage() {
     <>
       <div className="space-y-6">
         <PageHeader
-        title="My Collections"
-        description="Groups of matches you're tracking"
+        title="Your pods"
         actions={
-          <Button asChild>
-            <Link href="/collections/new">Create Collection</Link>
+          <Button asChild variant="secondary">
+            <Link href="/collections/new">Make a pod</Link>
           </Button>
         }
       />
 
       {collections.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <Card className="divide-y divide-card-border overflow-hidden">
           {collections.map((activity) => (
-            <CollectionActivityCard
-              key={activity.collection.id}
-              activity={activity}
-            />
+            <PodStandingRow key={activity.collection.id} activity={activity} />
           ))}
-        </div>
+        </Card>
       ) : (
         <Card>
           <CardContent className="py-12">
@@ -54,15 +50,15 @@ export default async function CollectionsPage() {
               </div>
               <div>
                 <h3 className="text-lg font-display font-semibold text-text-1 mb-1">
-                  No collections yet
+                  You&apos;re not in a pod yet
                 </h3>
                 <p className="text-text-2 max-w-sm mx-auto">
-                  Create a collection to organize matches with your playgroup,
-                  track standings, and compete on local leaderboards.
+                  Make one for the people you play with, or ask a friend for
+                  their invite link.
                 </p>
               </div>
               <Button asChild>
-                <Link href="/collections/new">Create Your First Collection</Link>
+                <Link href="/collections/new">Make a pod</Link>
               </Button>
             </div>
           </CardContent>

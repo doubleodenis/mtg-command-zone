@@ -5,8 +5,8 @@ export default function NewDeckPage() {
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
       <PageHeader
-        title="Add Deck"
-        description="Add a new Commander deck to your collection"
+        title="Add a deck"
+        description="Add a commander you play."
       />
       <DeckForm />
     </div>

@@ -19,8 +19,8 @@ type DateGroup = "today" | "yesterday" | "this-week" | "this-month" | "older";
 const DATE_GROUP_LABELS: Record<DateGroup, string> = {
   today: "Today",
   yesterday: "Yesterday",
-  "this-week": "This Week",
-  "this-month": "This Month",
+  "this-week": "This week",
+  "this-month": "This month",
   older: "Older",
 };
 
@@ -219,6 +219,8 @@ type MatchLogProps = {
   showFilters?: boolean;
   /** Profile owner's user ID for result filtering (wins/losses) */
   currentUserId?: string;
+  /** Two games per row on desktop, for full-width pages */
+  wide?: boolean;
 };
 
 // ============================================
@@ -331,15 +333,18 @@ export function MatchLog({
   isLoading = false,
   skeletonCount = 5,
   groupByDate = true,
-  emptyTitle = "No matches yet",
-  emptyDescription = "Your match history will appear here",
+  emptyTitle = "No games yet",
+  emptyDescription = "Games you play show up here.",
   emptyAction,
   className,
   title,
   headerAction,
   showFilters = false,
   currentUserId,
+  wide = false,
 }: MatchLogProps) {
+  // Full-width pages show two games per row on desktop.
+  const listClass = cn("grid grid-cols-1 gap-3", wide && "lg:grid-cols-2");
   const [filters, setFilters] = React.useState<MatchFilters>({
     format: "all",
     result: "all",
@@ -403,8 +408,8 @@ export function MatchLog({
           />
         )}
         <MatchLogEmpty
-          title="No matches found"
-          description="Try adjusting your filters"
+          title="No games match these filters"
+          description="Try a different format or result."
           action={
             <Button
               variant="secondary"
@@ -454,7 +459,7 @@ export function MatchLog({
             return (
               <div key={group}>
                 <DateGroupHeader group={group} />
-                <MotionList className="flex flex-col gap-3" fast>
+                <MotionList className={listClass} fast>
                   {groupMatches.map((match) => (
                     <MotionListItem key={match.id}>
                       <MatchPreviewCard
@@ -470,7 +475,7 @@ export function MatchLog({
         </div>
       ) : (
         // Flat list display with staggered animations
-        <MotionList className="flex flex-col gap-3" fast>
+        <MotionList className={listClass} fast>
           {filteredMatches.map((match) => (
             <MotionListItem key={match.id}>
               <MatchPreviewCard

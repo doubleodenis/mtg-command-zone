@@ -1,6 +1,5 @@
 import { Navbar } from "@/components/features/navbar";
-import { TabNav } from "@/components/layout";
-import { AUTHENTICATED_NAV } from "@/lib/nav-config";
+import { SiteTabNav } from "@/components/layout/site-tab-nav";
 
 export default function MatchLayout({
   children,
@@ -10,7 +9,7 @@ export default function MatchLayout({
   return (
     <>
       <Navbar />
-      <TabNav items={AUTHENTICATED_NAV} />
+      <SiteTabNav />
       {children}
     </>
   );

@@ -42,7 +42,7 @@ export default async function EditDeckPage({ params }: EditDeckPageProps) {
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
       <PageHeader
-        title="Edit Deck"
+        title="Edit deck"
         description={`Editing "${deck.deckName || deck.commanderName}"`}
       />
       <DeckForm

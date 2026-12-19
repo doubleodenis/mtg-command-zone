@@ -1,89 +1,124 @@
 import Link from 'next/link'
-import { Card, CardContent } from '@/components/ui/card'
-import { Avatar, RatingDelta } from '@/components/ui'
+import { RatingDelta } from '@/components/ui'
+import { ordinal, rankClass } from '@/lib/rank'
+import { cn } from '@/lib/utils'
 import type { CollectionActivity } from '@/types'
 
-type CollectionActivityCardProps = {
+type PodStandingRowProps = {
   activity: CollectionActivity
+  /** Narrow column (dashboard sidebar): drops the games column */
+  compact?: boolean
+}
+
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
 /**
- * Displays user's activity within a collection including stats and top player.
- * Used on the personal dashboard.
+ * One pod on the dashboard: where you stand (rank and rating), your record
+ * there, and anything waiting on you. Rows stack inside one card.
  */
-export function CollectionActivityCard({ activity }: CollectionActivityCardProps) {
-  const { collection, userStats, topPlayer } = activity
-  const hasPending = userStats.unconfirmedMatchCount > 0 || userStats.pendingApprovalCount > 0
+export function PodStandingRow({ activity, compact = false }: PodStandingRowProps) {
+  const { collection, userStats } = activity
+  const waiting = userStats.unconfirmedMatchCount + userStats.pendingApprovalCount
 
-  return (
-    <Link href={`/collections/${collection.id}`}>
-      <Card className="h-full hover:border-accent-ring hover:shadow-[0_0_12px_rgba(168,85,247,0.15)] transition-all">
-        <CardContent className="p-5 space-y-4">
-          {/* Collection header */}
-          <div>
-            <h3 className="font-display text-lg font-semibold text-text-1 truncate">{collection.name}</h3>
-            <p className="text-sm text-text-2">
-              {collection.memberCount} members • {collection.matchCount} matches
+  if (compact) {
+    // Sidebar: the pod's name gets its own line, the numbers sit under it.
+    return (
+      <Link
+        href={`/collections/${collection.id}`}
+        className="block px-4 py-3 transition-colors hover:bg-bg-raised/60"
+      >
+        <div className="flex items-center gap-2">
+          <span className="truncate font-bold text-text-1">{collection.name}</span>
+          {waiting > 0 && (
+            <span className="shrink-0 rounded-[5px] border border-gold-ring bg-gold-subtle px-1.5 text-[11px] font-semibold leading-4 text-gold">
+              {waiting} waiting
+            </span>
+          )}
+        </div>
+        <div className="mt-2 flex items-end gap-4">
+          <div className="min-w-0 flex-1">
+            <p
+              className={cn(
+                'font-display text-2xl font-bold leading-none',
+                userStats.rank ? rankClass(userStats.rank) : 'text-text-3'
+              )}
+            >
+              {userStats.rank ? ordinal(userStats.rank) : '–'}
+            </p>
+            <p className="mt-1 text-xs text-text-3">
+              {userStats.rank ? `of ${userStats.rankedCount}` : 'unranked'}
             </p>
           </div>
-
-          {/* User stats */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-surface rounded-lg p-3 text-center">
-              <p className="text-sublabel text-text-2 mb-1">Rating</p>
-              <div className="flex items-center justify-center gap-1">
-                <span className="font-display text-lg font-bold text-text-1">{userStats.rating}</span>
-                <RatingDelta delta={userStats.ratingDelta} size="sm" />
-              </div>
-            </div>
-            <div className="bg-surface rounded-lg p-3 text-center">
-              <p className="text-sublabel text-text-2 mb-1">Win Rate</p>
-              <span className="font-display text-lg font-bold text-text-1">{userStats.winRate}%</span>
-            </div>
-            <div className="bg-surface rounded-lg p-3 text-center">
-              <p className="text-sublabel text-text-2 mb-1">Games</p>
-              <span className="font-display text-lg font-bold text-text-1">{userStats.gamesPlayed}</span>
-            </div>
+          <div className="text-right">
+            <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
+            <p className="text-xs text-text-3">games</p>
           </div>
+          <div className="text-right">
+            <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
+            <p className="text-xs text-text-3">WR</p>
+          </div>
+          <div className="text-right">
+            <p className="font-display text-2xl font-bold leading-none tabular-nums text-text-1">
+              {userStats.rating.toLocaleString()}
+            </p>
+            {userStats.ratingDelta !== 0 ? (
+              <RatingDelta delta={userStats.ratingDelta} size="sm" className="mt-1 font-data text-xs font-semibold" />
+            ) : (
+              <p className="mt-1 text-xs text-text-3">rating</p>
+            )}
+          </div>
+        </div>
+      </Link>
+    )
+  }
 
-          {/* Pending notices */}
-          {hasPending && (
-            <div className="space-y-1.5">
-              {userStats.unconfirmedMatchCount > 0 && (
-                <div className="flex items-center gap-2 rounded-md bg-amber-500/10 border border-amber-500/20 px-3 py-2">
-                  <span className="size-1.5 rounded-full bg-amber-400 shrink-0" />
-                  <p className="text-xs text-amber-300 leading-tight">
-                    {userStats.unconfirmedMatchCount === 1
-                      ? '1 match awaiting your confirmation'
-                      : `${userStats.unconfirmedMatchCount} matches awaiting your confirmation`}
-                  </p>
-                </div>
-              )}
-              {userStats.pendingApprovalCount > 0 && (
-                <div className="flex items-center gap-2 rounded-md bg-amber-500/10 border border-amber-500/20 px-3 py-2">
-                  <span className="size-1.5 rounded-full bg-amber-400 shrink-0" />
-                  <p className="text-xs text-amber-300 leading-tight">
-                    {userStats.pendingApprovalCount === 1
-                      ? '1 match pending collection approval'
-                      : `${userStats.pendingApprovalCount} matches pending collection approval`}
-                  </p>
-                </div>
-              )}
-            </div>
+  return (
+    <Link
+      href={`/collections/${collection.id}`}
+      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-bg-raised/60"
+    >
+      <span
+        className={cn(
+          'w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base',
+          userStats.rank ? rankClass(userStats.rank) : 'text-text-3'
+        )}
+      >
+        {userStats.rank ? ordinal(userStats.rank) : '–'}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-bold text-text-1">{collection.name}</span>
+          {waiting > 0 && (
+            <span className="shrink-0 rounded-[5px] border border-gold-ring bg-gold-subtle px-1.5 text-[11px] font-semibold leading-4 text-gold">
+              {waiting} waiting
+            </span>
           )}
-
-          {/* Top player */}
-          {topPlayer && (
-            <div className="flex items-center gap-3 pt-3 border-t border-card-border">
-              <Avatar src={topPlayer.profile.avatarUrl} fallback={topPlayer.profile.username} size="sm" />
-              <div className="flex-1 min-w-0">
-                <p className="text-base text-text-1 truncate">{topPlayer.profile.username}</p>
-                <p className="text-sm text-text-2">Top player • {topPlayer.winRate}% WR</p>
-              </div>
-            </div>
+        </div>
+        <p className="truncate text-sm text-text-2">
+          {userStats.rank ? `${ordinal(userStats.rank)} of ${userStats.rankedCount}` : 'No rated games yet'}
+          {userStats.lastPlayedAt && (
+            <span className="text-text-3">{`, last game ${shortDate(userStats.lastPlayedAt)}`}</span>
           )}
-        </CardContent>
-      </Card>
+        </p>
+      </div>
+      <div className="hidden w-16 shrink-0 text-right sm:block">
+        <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
+        <p className="text-xs text-text-3">games</p>
+      </div>
+      <div className="w-12 shrink-0 text-right sm:w-16">
+        <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
+        <p className="text-xs text-text-3">WR</p>
+      </div>
+      <div className="w-20 shrink-0 text-right sm:w-24">
+        <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{userStats.rating.toLocaleString()}</p>
+        {userStats.ratingDelta !== 0 ? (
+          <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-data text-sm font-semibold" />
+        ) : (
+          <p className="text-xs text-text-3">rating</p>
+        )}
+      </div>
     </Link>
   )
 }

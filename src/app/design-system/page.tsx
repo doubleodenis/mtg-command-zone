@@ -425,7 +425,7 @@ export default function DesignSystemPage() {
             <Card>
               <EmptyState
                 icon={<IconMatches className="w-full h-full" />}
-                title="No matches yet"
+                title="No games yet"
                 description="Record your first Commander game to start tracking your stats."
                 action={<Button size="sm">Record Match</Button>}
               />

@@ -64,7 +64,7 @@ export function Section({ title, action, children, className }: SectionProps) {
     <section className={cn("space-y-4", className)}>
       {(title || action) && (
         <div className="flex items-center justify-between">
-          {title && <h2 className="text-label text-accent">{title}</h2>}
+          {title && <h2 className="text-label text-text-2">{title}</h2>}
           {action}
         </div>
       )}

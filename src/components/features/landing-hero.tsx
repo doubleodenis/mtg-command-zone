@@ -1,55 +1,73 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { LeaderboardDemoCard } from "@/components/features/leaderboard-demo-card";
-import { FeatureCards } from "@/components/features/feature-cards";
+import { Card } from "@/components/ui/card";
+import { LeaderboardRow } from "@/components/features/leaderboard-list";
+import type { LeaderboardEntry } from "@/types";
+
+// What a pod leaderboard looks like. Shown as an example, so it's labeled.
+const EXAMPLE: LeaderboardEntry[] = [
+  { id: "1", username: "mia", displayName: "Mia", avatarUrl: null, rating: 1064, matchesPlayed: 12, wins: 6, winRate: 50, rank: 1 },
+  { id: "2", username: "denis", displayName: "Denis", avatarUrl: null, rating: 1021, matchesPlayed: 12, wins: 4, winRate: 33, rank: 2 },
+  { id: "3", username: null, displayName: "Justin", avatarUrl: null, rating: 996, matchesPlayed: 4, wins: 1, winRate: 25, rank: 3 },
+  { id: "4", username: "leo", displayName: "Leo", avatarUrl: null, rating: 973, matchesPlayed: 9, wins: 1, winRate: 11, rank: 4 },
+];
 
 /**
- * Landing hero section with animated match demo.
- * Two-column layout: headline left, animated FFA result demo right.
- * Includes value props strip below.
+ * Signed-out hero: what the app does, one action, and an example pod
+ * leaderboard. Then three steps for how it works.
  */
 export function LandingHero() {
   return (
     <>
-      {/* Hero Section */}
-      <section className="flex flex-col lg:flex-row gap-8 lg:gap-12">
-        <div className="flex flex-col lg:flex-row lg:items-center">
-          {/* Headline text */}
-          <div className="space-y-6 lg:flex-1">
-            <h1 className="font-display text-3xl md:text-5xl lg:text-6xl font-bold text-text-1 leading-tight">
-              Track your Commander matches.
-              <span className="block text-accent">Watch your rating grow.</span>
-            </h1>
-            <p className="text-lg text-text-2 max-w-md">
-              CommandZone is the competitive stat tracker for Magic: The Gathering
-              Commander. Log matches, manage decks, and compete with your
-              playgroup.
-            </p>
-            {/* CTA buttons - hidden on mobile, shown on desktop */}
-            <div className="hidden lg:flex flex-wrap gap-4">
-              <Button asChild size="lg">
-                <Link href="/login?mode=signup">Get Started</Link>
-              </Button>
-            </div>
-          </div>
-
-          {/* Animated Demo */}
-          <div className="flex-1 max-w-full lg:max-w-none">
-            <LeaderboardDemoCard />
-          </div>
-        </div>
-        {/* CTA buttons - shown on mobile after feature cards */}
-        <div className="lg:hidden flex flex-wrap gap-4">
+      <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12">
+        <div className="space-y-5">
+          <h1 className="font-display text-4xl font-bold leading-[1.08] text-text-1 md:text-5xl">
+            Keep score with your Commander pod.
+          </h1>
+          <p className="max-w-md text-lg text-text-2">
+            Log who played, what they played and who won. CommandZone keeps a
+            rating for every player in your pod, guests included.
+          </p>
           <Button asChild size="lg">
-            <Link href="/login?mode=signup">Get Started</Link>
+            <Link href="/login?mode=signup">Make a pod</Link>
           </Button>
+        </div>
+
+        {/* Example leaderboard. Not interactive, so links are hidden from it. */}
+        <div className="min-w-0 pointer-events-none select-none" aria-label="Example pod leaderboard">
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-card-border px-4 py-3">
+              <span className="font-display font-bold text-text-1">Thursday pod</span>
+              <span className="text-xs text-text-3">Example</span>
+            </div>
+            <div className="divide-y divide-card-border">
+              {EXAMPLE.map((entry) => (
+                <LeaderboardRow key={entry.id} entry={entry} />
+              ))}
+            </div>
+          </Card>
         </div>
       </section>
 
-      {/* Feature Cards - desktop only (full width below hero) */}
-      <div>
-        <FeatureCards />
-      </div>
+      <section className="space-y-3">
+        <h2 className="text-label text-text-2">How it works</h2>
+        <ol className="max-w-2xl space-y-2">
+          {[
+            ["Make a pod", "Share the invite link with the people you play with."],
+            ["Log each game", "Who played, their commanders and who won. About five taps."],
+            ["Guests count too", "Friends without an account play as guests and claim their games later."],
+          ].map(([title, body], i) => (
+            <li key={title} className="flex gap-3">
+              <span className="w-4 shrink-0 font-data text-sm leading-6 text-accent">{i + 1}</span>
+              <div>
+                <p className="text-text-2">
+                  <span className="font-semibold text-text-1">{title}.</span> {body}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
     </>
   );
 }

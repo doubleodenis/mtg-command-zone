@@ -26,7 +26,7 @@ export default function MatchesError({
           Unable to load matches
         </h2>
         <p className="text-text-2 text-sm">
-          We couldn't load your match history. This might be a temporary issue.
+          We couldn't load your games. Try again in a moment.
         </p>
         {process.env.NODE_ENV === "development" && error.message && (
           <div className="px-4 py-2 rounded-md bg-loss-subtle border border-loss-ring">

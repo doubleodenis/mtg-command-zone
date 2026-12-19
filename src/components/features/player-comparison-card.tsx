@@ -107,7 +107,7 @@ export function PlayerComparisonCard({
         {chartUnlocked ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-label text-text-2">Rating Gap · Last {meetings.length} Meetings</h4>
+              <h4 className="text-label text-text-2">Rating gap, last {meetings.length} games</h4>
               <span className="text-mono-xs text-text-2">
                 <span className="text-accent">■</span> {you.username} &nbsp;
                 <span className="text-gold">■</span> {opponent.username}
@@ -131,7 +131,7 @@ export function PlayerComparisonCard({
 
         {byFormat.length > 0 && (
           <div>
-            <h4 className="text-label text-text-2 mb-3">Where You Beat Them</h4>
+            <h4 className="text-label text-text-2 mb-3">Where you beat them</h4>
             <FormatBeatChips byFormat={byFormat} />
           </div>
         )}
@@ -148,8 +148,8 @@ type MirroredStatBarsProps = {
 function MirroredStatBars({ you, opponent }: MirroredStatBarsProps) {
   const rows: { label: string; you: number; opponent: number; format?: (n: number) => string }[] = [
     { label: "Rating", you: you.rating, opponent: opponent.rating },
-    { label: "Win Rate", you: you.stats.winRate, opponent: opponent.stats.winRate, format: (n) => `${n}%` },
-    { label: "Matches", you: you.stats.totalMatches, opponent: opponent.stats.totalMatches },
+    { label: "Win rate", you: you.stats.winRate, opponent: opponent.stats.winRate, format: (n) => `${n}%` },
+    { label: "Games", you: you.stats.totalMatches, opponent: opponent.stats.totalMatches },
   ];
 
   const maxByRow = rows.map((r) => Math.max(r.you, r.opponent, 1));
@@ -199,11 +199,11 @@ function RivalryStatTiles({ asEnemies, asTeammates, currentStreak, ratingGapTren
 
   return (
     <div className={cn("grid gap-3", tileCount === 4 ? "grid-cols-2 sm:grid-cols-4" : tileCount === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2")}>
-      <RelationshipCard title="As Enemies" icon={<Swords className="w-5 h-5" />} record={asEnemies} />
-      <RelationshipCard title="As Teammates" icon={<Handshake className="w-5 h-5" />} record={asTeammates} />
+      <RelationshipCard title="As enemies" icon={<Swords className="w-5 h-5" />} record={asEnemies} />
+      <RelationshipCard title="As teammates" icon={<Handshake className="w-5 h-5" />} record={asTeammates} />
       {currentStreak && (
         <div className="bg-surface rounded-lg p-4">
-          <span className="text-label text-text-2 block mb-2">Current Streak</span>
+          <span className="text-label text-text-2 block mb-2">Current streak</span>
           <span className={cn("font-display text-2xl font-bold", currentStreak.result === "W" ? "text-win" : "text-loss")}>
             {currentStreak.result}{currentStreak.count}
           </span>
@@ -250,7 +250,7 @@ function FormatBeatChips({ byFormat }: FormatBeatChipsProps) {
           <div key={format.formatSlug} className={cn("flex items-baseline gap-2 rounded-md border px-3.5 py-2", style)}>
             <span className="font-display font-semibold text-sm text-text-1">{format.formatName}</span>
             <span className="text-mono-xs">
-              {format.winRate}% · {format.wins}W {format.losses}L
+              <span className="mr-2">{format.winRate}%</span>{format.wins}W {format.losses}L
             </span>
           </div>
         );
@@ -272,7 +272,7 @@ function SparseRivalryUnlock({ matchesTogether, meetings, pendingCount }: Sparse
   return (
     <div className="flex flex-col sm:flex-row gap-4">
       <div className="flex-1 border border-dashed border-card-border rounded-lg bg-bg-raised flex flex-col items-center justify-center gap-3 min-h-[140px] p-6">
-        <p className="font-display text-base font-semibold text-text-2">Rivalry chart unlocks at 3 confirmed matches</p>
+        <p className="font-display text-base font-semibold text-text-2">Rivalry chart unlocks at 3 games together</p>
         <div className="flex items-center gap-2">
           <div className="w-28 h-1.5 rounded-full bg-bg-overlay overflow-hidden">
             <div className="h-1.5 bg-accent rounded-full" style={{ width: `${(matchesTogether / 3) * 100}%` }} />
@@ -281,7 +281,7 @@ function SparseRivalryUnlock({ matchesTogether, meetings, pendingCount }: Sparse
         </div>
         {pendingCount > 0 && (
           <p className="text-xs text-text-3 text-center">
-            {pendingCount} shared {pendingCount === 1 ? "match" : "matches"} waiting on confirmation
+            {pendingCount} shared {pendingCount === 1 ? "game" : "games"} waiting on confirmation
           </p>
         )}
       </div>
@@ -293,7 +293,7 @@ function SparseRivalryUnlock({ matchesTogether, meetings, pendingCount }: Sparse
           <div className="border border-card-border rounded-lg bg-card-raised p-4 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-display text-sm font-semibold text-text-1">
-                {lastMeeting.formatName} · {new Date(lastMeeting.playedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                <span className="mr-2">{lastMeeting.formatName}</span>{new Date(lastMeeting.playedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
               </span>
               <span className={cn("text-xs font-bold rounded px-2 py-0.5 border", lastMeeting.isWin ? "text-win bg-win-subtle border-win-ring" : "text-loss bg-loss-subtle border-loss-ring")}>
                 {lastMeeting.isWin ? "WON" : "LOST"}
@@ -357,7 +357,7 @@ function RelationshipCard({ title, icon, record }: RelationshipCardProps) {
           </div>
         </>
       ) : (
-        <p className="text-sm text-text-3">No matches yet</p>
+        <p className="text-sm text-text-3">No games yet</p>
       )}
     </div>
   );

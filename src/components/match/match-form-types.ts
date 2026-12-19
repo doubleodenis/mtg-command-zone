@@ -1,4 +1,4 @@
-import type { DeckSummary, FriendshipStatus } from "@/types";
+import type { FriendshipStatus } from "@/types";
 
 export type ParticipantSlot = {
   type: "empty" | "registered" | "placeholder";
@@ -32,57 +32,3 @@ export type SearchResult = {
   isFriend?: boolean;
 };
 
-export type PlayerSlotProps = {
-  slot: ParticipantSlot;
-  index: number;
-  currentUserId: string;
-  onSelectPlayer: (player: SearchResult) => void;
-  onSetAsGuest: () => void;
-  onRemove: () => void;
-  onToggleWinner: () => void;
-  onSelectDeck: (deckId: string) => void;
-  onChangePlaceholderName: (name: string) => void;
-  onChangeCommanderName: (name: string) => void;
-  availableDecks: DeckSummary[];
-  isTeamFormat: boolean;
-  team?: string;
-  excludeIds: string[];
-  currentUser?: SearchResult;
-  /** When true, hide the individual winner toggle (used for team formats where winner is set at team level) */
-  hideWinnerButton?: boolean;
-};
-
-export type PentagonPlayerCardProps = {
-  slot: ParticipantSlot;
-  index: number;
-  currentUserId: string;
-  onSelectPlayer: (player: SearchResult) => void;
-  onSetAsGuest: () => void;
-  onRemove: () => void;
-  onToggleWinner: () => void;
-  onSelectDeck: (deckId: string) => void;
-  onChangePlaceholderName: (name: string) => void;
-  onChangeCommanderName: (name: string) => void;
-  availableDecks: DeckSummary[];
-  excludeIds: string[];
-  enemies: [number, number];
-  currentUser?: SearchResult;
-  isEnemyHighlighted?: boolean;
-  isRecentlyChanged?: boolean;
-  onFocusChange?: (focused: boolean) => void;
-};
-
-export type PentagramLayoutProps = {
-  participants: ParticipantSlot[];
-  currentUserId: string;
-  onSelectPlayer: (index: number, player: SearchResult) => void;
-  onSetAsGuest: (index: number) => void;
-  onRemove: (index: number) => void;
-  onToggleWinner: (index: number) => void;
-  onSelectDeck: (index: number, deckId: string) => void;
-  onChangePlaceholderName: (index: number, name: string) => void;
-  onChangeCommanderName: (index: number, name: string) => void;
-  userDecks: Record<string, DeckSummary[]>;
-  excludeIds: string[];
-  currentUser?: SearchResult;
-};

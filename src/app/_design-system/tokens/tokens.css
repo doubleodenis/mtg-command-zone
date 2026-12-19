@@ -28,10 +28,10 @@
      Neutral gray — no blue tint.
      Cards feel lifted from the Dimir Ink bg.
   ───────────────────────────────────────── */
-  --color-card:           #0f0f12;
-  --color-card-raised:    #141417;
-  --color-card-border:    #222228;
-  --color-card-border-hi: #2e2e38;   /* hover / emphasis borders */
+  --color-card:           #12141d;
+  --color-card-raised:    #171a25;
+  --color-card-border:    #2a2f40;
+  --color-card-border-hi: #363c52;   /* hover / emphasis borders */
 
   /* ─────────────────────────────────────────
      ACCENT — Phyrexian Purple
@@ -48,11 +48,11 @@
      TEXT
      Three stops. Primary is blue-tinted white
      for crispness on dark backgrounds.
-     text-2 bumped from #5a6270 for WCAG AA (~4.7:1 on card).
+     text-3 (muted labels) lifted from #4a4d55 to #848a9a: 2.3:1 → 5.3:1.
   ───────────────────────────────────────── */
   --color-text-1: #dde8ff;
-  --color-text-2: #8b909c;
-  --color-text-3: #4a4d55;
+  --color-text-2: #a3abbf;
+  --color-text-3: #848a9a;
 
   /* ─────────────────────────────────────────
      SEMANTIC — Win / Loss / Gold
@@ -170,10 +170,10 @@
   /* ─────────────────────────────────────────
      TRANSITIONS
   ───────────────────────────────────────── */
-  --transition-fast:   150ms ease;        /* hover states, tooltip reveal */
-  --transition-normal: 250ms ease;        /* panel transitions */
-  --transition-slow:   350ms ease-out;    /* page transitions, large reveals */
-  --transition-spring: 350ms cubic-bezier(0.34, 1.56, 0.64, 1); /* bouncy interactions */
+  --transition-fast:   150ms cubic-bezier(0.23, 1, 0.32, 1);        /* hover states, tooltip reveal */
+  --transition-normal: 200ms cubic-bezier(0.23, 1, 0.32, 1);        /* panel transitions */
+  --transition-slow:   280ms cubic-bezier(0.23, 1, 0.32, 1);    /* page transitions, large reveals */
+  --transition-move:   250ms cubic-bezier(0.77, 0, 0.175, 1); /* on-screen moves; no overshoot anywhere */
 
   /* Duration tokens for animation libraries */
   --duration-instant: 100ms;
