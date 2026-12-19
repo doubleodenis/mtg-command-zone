@@ -134,7 +134,6 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <FormatBadge format={match.formatSlug} />
-                <span className="text-text-2 text-sm">•</span>
                 <span className="text-text-2 text-sm">{match.participantCount} players</span>
               </div>
               <p className="text-text-2 text-sm mt-1">

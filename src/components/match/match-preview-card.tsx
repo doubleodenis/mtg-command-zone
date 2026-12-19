@@ -72,11 +72,12 @@ interface ArtTileProps {
 function ArtTile({ participant, isYou, isEnemy }: ArtTileProps) {
   const commanderName =
     participant.deck?.commanderName ?? participant.guestCommanderName ?? null;
+  const colors = participant.deck?.colorIdentity ?? [];
 
   return (
     <div
       className={cn(
-        "relative min-w-0 flex-1 rounded-md",
+        "relative min-w-0 rounded-md",
         participant.isWinner
           ? "ring-2 ring-win"
           : isYou
@@ -89,8 +90,9 @@ function ArtTile({ participant, isYou, isEnemy }: ArtTileProps) {
       <CommanderArt
         commanderName={commanderName}
         fallbackName={participant.name}
-        className="h-36 w-full sm:h-52"
+        className="h-36 w-full @lg:h-52"
       >
+        {colors.length > 0 && <ColorIdentity colors={colors} size="sm" className="mb-0.5" />}
         <p className="truncate text-xs font-semibold text-white drop-shadow">
           {participant.name}
         </p>
@@ -98,11 +100,6 @@ function ArtTile({ participant, isYou, isEnemy }: ArtTileProps) {
           <p className="truncate text-[11px] text-white/75">{commanderName}</p>
         )}
       </CommanderArt>
-      {participant.deck?.colorIdentity && participant.deck.colorIdentity.length > 0 && (
-        <div className="absolute right-1 top-1 rounded bg-black/45 px-1 py-0.5 backdrop-blur-sm">
-          <ColorIdentity colors={participant.deck.colorIdentity} size="sm" />
-        </div>
-      )}
       {(participant.isWinner || isYou) && (
         <div className="absolute left-1 top-1 flex gap-1">
           {participant.isWinner && (
@@ -131,8 +128,10 @@ interface MatchPreviewCardProps {
 }
 
 /**
- * A game as a row of commander art: winner outlined in green, your deck in
- * purple, format and player count as badges, your rating change on the right.
+ * A game as a row of commander art under a scoreboard line: your rating
+ * change, format, player count and pod, and the date. Winner outlined in
+ * green, your seat in purple. Sizes itself to its own width, so it works in
+ * a wide column, a sidebar or on a phone.
  */
 export function MatchPreviewCard({
   match,
@@ -144,51 +143,38 @@ export function MatchPreviewCard({
   const participants = orderParticipants(match);
   const delta = showElo ? (user?.ratingDelta?.delta ?? null) : null;
   const format = FORMAT_SHORT[match.formatSlug] ?? match.formatName;
+  const narrowCols = participants.length <= 4 ? participants.length : 3;
 
   return (
-    <Link href={`/match/${match.id}`} className={cn("block", className)}>
+    <Link href={`/match/${match.id}`} className={cn("block @container", className)}>
       <Card className="p-3 transition-colors hover:border-card-border-hi">
-        {/* Phone: badges above the art, where there's no room beside it */}
-        <div className="mb-2 flex items-center justify-between gap-2 sm:hidden">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {showPod && match.podName && <MetaBadge>{match.podName}</MetaBadge>}
+        <div className="mb-3 flex items-center gap-3">
+          {delta !== null && (
+            <RatingDelta delta={delta} size="lg" className="font-display text-2xl font-bold @lg:text-3xl" />
+          )}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             <MetaBadge>{format}</MetaBadge>
             <MetaBadge>{match.participantCount}P</MetaBadge>
-          </div>
-          {delta !== null ? (
-            <RatingDelta delta={delta} size="sm" className="font-display text-base font-bold" />
-          ) : (
-            <span className="shrink-0 text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
-          )}
-        </div>
-        <div className="flex items-stretch gap-3">
-          <div className="flex min-w-0 flex-1 gap-1.5">
-            {participants.map((p) => (
-              <ArtTile
-                key={p.id}
-                participant={p}
-                isYou={user?.id === p.id}
-                isEnemy={isEnemyOf(p, user)}
-              />
-            ))}
-          </div>
-          {/* Desktop: the game's details beside the art */}
-          <div className="hidden w-28 shrink-0 flex-col items-end justify-center gap-1.5 border-l border-card-border pl-3 text-right sm:flex">
-            {delta !== null && (
-              <RatingDelta delta={delta} size="lg" className="font-display text-2xl font-bold" />
-            )}
-            <span className="font-data text-sm text-text-2">
-              {format} · {match.participantCount}P
-            </span>
             {showPod && match.podName && (
-              <span className="max-w-full truncate text-xs text-text-2">{match.podName}</span>
+              <MetaBadge className="hidden @md:inline-flex">{match.podName}</MetaBadge>
             )}
-            <span className="text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
           </div>
+          <span className="shrink-0 text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
         </div>
-        {delta !== null && (
-          <p className="mt-1.5 text-xs text-text-3 sm:hidden">{formatShortDate(match.playedAt)}</p>
-        )}
+        {/* One row of portrait tiles; on a narrow card 5 or 6 players wrap into rows of 3 */}
+        <div
+          className="grid gap-1.5 [grid-template-columns:repeat(var(--narrow),minmax(0,1fr))] @lg:[grid-template-columns:repeat(var(--wide),minmax(0,1fr))]"
+          style={{ "--narrow": narrowCols, "--wide": participants.length } as React.CSSProperties}
+        >
+          {participants.map((p) => (
+            <ArtTile
+              key={p.id}
+              participant={p}
+              isYou={user?.id === p.id}
+              isEnemy={isEnemyOf(p, user)}
+            />
+          ))}
+        </div>
       </Card>
     </Link>
   );

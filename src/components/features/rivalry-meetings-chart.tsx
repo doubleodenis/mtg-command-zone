@@ -72,7 +72,7 @@ export function RivalryMeetingsChart({
             const point = payload[0].payload as (typeof chartData)[number];
             return (
               <div className="bg-card border border-card-border rounded-lg p-2 shadow-lg">
-                <p className="text-xs text-text-2">{point.date} · {point.formatName}</p>
+                <p className="flex gap-2 text-xs text-text-2"><span>{point.date}</span><span>{point.formatName}</span></p>
                 <p className="text-sm font-display font-bold text-accent">
                   {youLabel}: {point.you}
                 </p>

@@ -250,7 +250,7 @@ function FormatBeatChips({ byFormat }: FormatBeatChipsProps) {
           <div key={format.formatSlug} className={cn("flex items-baseline gap-2 rounded-md border px-3.5 py-2", style)}>
             <span className="font-display font-semibold text-sm text-text-1">{format.formatName}</span>
             <span className="text-mono-xs">
-              {format.winRate}% · {format.wins}W {format.losses}L
+              <span className="mr-2">{format.winRate}%</span>{format.wins}W {format.losses}L
             </span>
           </div>
         );
@@ -293,7 +293,7 @@ function SparseRivalryUnlock({ matchesTogether, meetings, pendingCount }: Sparse
           <div className="border border-card-border rounded-lg bg-card-raised p-4 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-display text-sm font-semibold text-text-1">
-                {lastMeeting.formatName} · {new Date(lastMeeting.playedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                <span className="mr-2">{lastMeeting.formatName}</span>{new Date(lastMeeting.playedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
               </span>
               <span className={cn("text-xs font-bold rounded px-2 py-0.5 border", lastMeeting.isWin ? "text-win bg-win-subtle border-win-ring" : "text-loss bg-loss-subtle border-loss-ring")}>
                 {lastMeeting.isWin ? "WON" : "LOST"}

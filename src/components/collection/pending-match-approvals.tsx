@@ -150,7 +150,8 @@ function PendingMatchCard({
             <Badge variant="outline" className="mr-2">
               {matchSummary.formatSlug.toUpperCase()}
             </Badge>
-            {matchSummary.participantCount} players • {formattedDate}
+            <span className="mr-3">{matchSummary.participantCount}P</span>
+            <span>{formattedDate}</span>
           </Link>
         </div>
 

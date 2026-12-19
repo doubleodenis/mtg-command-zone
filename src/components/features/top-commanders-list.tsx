@@ -63,10 +63,15 @@ export function TopCommandersList({ commanders }: TopCommandersListProps) {
               <p className="font-medium text-text-1 truncate">
                 {deck.partnerName ? `${deck.commanderName} + ${deck.partnerName}` : deck.commanderName}
               </p>
-              <p className="text-sm text-text-2">
-                {isRanked
-                  ? `${games} games • ${deck.stats.winRate}% WR`
-                  : `${games} ${games === 1 ? "game" : "games"} • needs ${MIN_GAMES_TO_RANK} to rank`}
+              <p className="flex items-center gap-3 text-sm text-text-2">
+                <span>{`${games} ${games === 1 ? "game" : "games"}`}</span>
+                {isRanked ? (
+                  <span>{`${deck.stats.winRate}% WR`}</span>
+                ) : (
+                  <span className="rounded-[5px] border border-card-border px-1.5 text-[11px] leading-4 text-text-3">
+                    {`Ranks at ${MIN_GAMES_TO_RANK}`}
+                  </span>
+                )}
               </p>
             </div>
 
