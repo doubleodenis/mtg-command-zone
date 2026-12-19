@@ -143,32 +143,23 @@ export function MatchPreviewCard({
   const user = match.userParticipant;
   const participants = orderParticipants(match);
   const delta = showElo ? (user?.ratingDelta?.delta ?? null) : null;
+  const format = FORMAT_SHORT[match.formatSlug] ?? match.formatName;
 
   return (
     <Link href={`/match/${match.id}`} className={cn("block", className)}>
       <Card className="p-3 transition-colors hover:border-card-border-hi">
-        <div className="mb-2 flex items-center justify-between gap-2">
+        {/* Phone: badges above the art, where there's no room beside it */}
+        <div className="mb-2 flex items-center justify-between gap-2 sm:hidden">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {showPod && match.podName && <MetaBadge>{match.podName}</MetaBadge>}
-            <MetaBadge>{FORMAT_SHORT[match.formatSlug] ?? match.formatName}</MetaBadge>
+            <MetaBadge>{format}</MetaBadge>
             <MetaBadge>{match.participantCount}P</MetaBadge>
-            {user && (
-              <MetaBadge
-                className={cn(
-                  "sm:hidden",
-                  user.isWinner ? "border-win-ring text-win" : "border-loss-ring text-loss",
-                )}
-              >
-                {user.isWinner ? "Win" : "Loss"}
-              </MetaBadge>
-            )}
           </div>
-          {delta !== null && (
-            <RatingDelta delta={delta} size="sm" className="font-display text-base font-bold sm:hidden" />
+          {delta !== null ? (
+            <RatingDelta delta={delta} size="sm" className="font-display text-base font-bold" />
+          ) : (
+            <span className="shrink-0 text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
           )}
-          <span className={cn("shrink-0 text-xs text-text-3", delta !== null && "hidden sm:inline")}>
-            {formatShortDate(match.playedAt)}
-          </span>
         </div>
         <div className="flex items-stretch gap-3">
           <div className="flex min-w-0 flex-1 gap-1.5">
@@ -181,19 +172,19 @@ export function MatchPreviewCard({
               />
             ))}
           </div>
-          {user && (
-            <div className="hidden w-24 shrink-0 flex-col items-end justify-center gap-0.5 border-l border-card-border pl-3 sm:flex">
-              <span className={cn("font-display text-sm font-bold", user.isWinner ? "text-win" : "text-loss")}>
-                {user.isWinner ? "Win" : "Loss"}
-              </span>
-              {delta !== null && (
-                <>
-                  <RatingDelta delta={delta} size="lg" className="font-display text-2xl font-bold" />
-                  <span className="text-xs text-text-3">rating</span>
-                </>
-              )}
-            </div>
-          )}
+          {/* Desktop: the game's details beside the art */}
+          <div className="hidden w-28 shrink-0 flex-col items-end justify-center gap-1.5 border-l border-card-border pl-3 text-right sm:flex">
+            {delta !== null && (
+              <RatingDelta delta={delta} size="lg" className="font-display text-2xl font-bold" />
+            )}
+            <span className="font-data text-sm text-text-2">
+              {format} · {match.participantCount}P
+            </span>
+            {showPod && match.podName && (
+              <span className="max-w-full truncate text-xs text-text-2">{match.podName}</span>
+            )}
+            <span className="text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
+          </div>
         </div>
         {delta !== null && (
           <p className="mt-1.5 text-xs text-text-3 sm:hidden">{formatShortDate(match.playedAt)}</p>
