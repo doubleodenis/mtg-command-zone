@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { RatingDelta } from '@/components/ui'
 import { ordinal, rankClass } from '@/lib/rank'
 import { cn } from '@/lib/utils'
 import type { CollectionActivity } from '@/types'
@@ -63,13 +62,7 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
             <p className="font-display text-2xl font-bold leading-none tabular-nums text-text-1">
               {userStats.rating.toLocaleString()}
             </p>
-            {userStats.ratingDelta !== 0 ? (
-              <p className="mt-1 text-xs text-text-3">
-                <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-semibold" /> last
-              </p>
-            ) : (
-              <p className="mt-1 text-xs text-text-3">rating</p>
-            )}
+            <p className="mt-1 text-xs text-text-3">rating</p>
           </div>
         </div>
       </Link>
@@ -115,13 +108,7 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
       </div>
       <div className="w-20 shrink-0 text-right sm:w-24">
         <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{userStats.rating.toLocaleString()}</p>
-        {userStats.ratingDelta !== 0 ? (
-          <p className="text-xs text-text-3">
-            <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-semibold" /> last
-          </p>
-        ) : (
-          <p className="text-xs text-text-3">rating</p>
-        )}
+        <p className="text-xs text-text-3">rating</p>
       </div>
     </Link>
   )
