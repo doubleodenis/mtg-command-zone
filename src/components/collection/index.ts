@@ -7,3 +7,5 @@ export { InviteMemberModal } from "./invite-member-modal";
 export { InviteMemberButton } from "./invite-member-button";
 export { RemoveMemberButton } from "./remove-member-button";
 export { CopyInviteLinkButton } from "./copy-invite-link-button";
+export { AddGuestForm } from "./add-guest-form";
+export { ClaimRequestRow } from "./claim-request-row";

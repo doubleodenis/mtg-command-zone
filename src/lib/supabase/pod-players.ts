@@ -2,18 +2,26 @@
  * Pod player queries
  *
  * A pod player is anyone who plays in a pod: a registered member, or a guest
- * without an account. Guests are claimed with a one-time invite link that a
- * pod member copies from the pod's members page.
+ * without an account. A guest is claimed with an invite link that a pod
+ * member copies from the pod's members page, once the pod owner approves.
  *
- * Pod players are created by the database (see migration 033): members get
- * one when they join, and a guest is found or created by name whenever a
- * match in the pod is logged with that guest. The app never writes
+ * Pod players are created by the database (see migrations 033 and 038):
+ * members get one when they join, a guest is found or created by name
+ * whenever a match in the pod is logged with that guest, and a member can
+ * add a guest from the members page (add_pod_guest). Opening a guest's invite
+ * link asks the pod owner, who approves the claim. The app never writes
  * pod_players rows directly.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
-import type { PodPlayer, PodPlayerInvite, Result } from "@/types";
+import type {
+  PodPlayer,
+  PodPlayerClaimRequest,
+  PodPlayerClaimStatus,
+  PodPlayerInvite,
+  Result,
+} from "@/types";
 
 type PodPlayerRow = {
   id: string;
@@ -147,29 +155,124 @@ export async function getPodPlayerInvite(
       commanderNames: row.commander_names ?? [],
       isClaimed: row.is_claimed,
       alreadyInPod: row.already_in_pod,
+      isPodOwner: row.is_pod_owner,
+      requestStatus: (row.request_status as PodPlayerClaimStatus | null) ?? null,
     },
   };
 }
 
 /**
- * Claim a guest pod player with its invite token. Every match the guest
- * played moves to the caller's account and the caller joins the pod.
- * Returns the pod id.
+ * Ask to claim a guest pod player with its invite token. The pod owner
+ * approves the request; their own request is applied at once ("claimed").
  */
-export async function claimPodPlayer(
+export async function requestPodPlayerClaim(
   client: SupabaseClient<Database>,
   token: string,
-): Promise<Result<string>> {
-  const { data, error } = await client.rpc("claim_pod_player", {
+): Promise<Result<{ status: "pending" | "claimed"; collectionId: string }>> {
+  const { data, error } = await client.rpc("request_pod_player_claim", {
     p_token: token,
   });
-  if (error || !data) {
+  const row = data?.[0];
+  if (error || !row) {
     return {
       success: false,
-      error: error?.message ?? "Could not claim this player",
+      error: error?.message ?? "Could not send the request",
     };
   }
+  return {
+    success: true,
+    data: { status: row.status === "claimed" ? "claimed" : "pending", collectionId: row.collection_id },
+  };
+}
+
+/**
+ * The pod owner's answer to a claim request. Approving moves the guest's
+ * games onto the requester's account. Returns the pod id.
+ */
+export async function decidePodPlayerClaim(
+  client: SupabaseClient<Database>,
+  requestId: string,
+  approve: boolean,
+): Promise<Result<string>> {
+  const { data, error } = await client.rpc("decide_pod_player_claim", {
+    p_request_id: requestId,
+    p_approve: approve,
+  });
+  if (error || !data) {
+    return { success: false, error: error?.message ?? "Could not answer the request" };
+  }
   return { success: true, data };
+}
+
+/**
+ * Add a guest to a pod by name, with an optional usual commander. Any pod
+ * member may. Returns the pod player id.
+ */
+export async function addPodGuest(
+  client: SupabaseClient<Database>,
+  collectionId: string,
+  name: string,
+  commanderName: string | null,
+): Promise<Result<string>> {
+  const { data, error } = await client.rpc("add_pod_guest", {
+    p_collection_id: collectionId,
+    p_name: name,
+    ...(commanderName ? { p_commander: commanderName } : {}),
+  });
+  if (error || !data) {
+    return { success: false, error: error?.message ?? "Could not add the guest" };
+  }
+  return { success: true, data };
+}
+
+/**
+ * Open claim requests in a pod, oldest first. Only the pod owner can see
+ * them (RLS).
+ */
+export async function getPendingClaimRequests(
+  client: SupabaseClient<Database>,
+  collectionId: string,
+): Promise<Result<PodPlayerClaimRequest[]>> {
+  const { data, error } = await client
+    .from("pod_player_claim_requests")
+    .select(
+      "id, pod_player_id, created_at, " +
+        "pod_player:pod_players!pod_player_claim_requests_pod_player_id_fkey(display_name), " +
+        "requester:profiles!pod_player_claim_requests_requester_id_fkey(id, username, display_name, avatar_url)",
+    )
+    .eq("collection_id", collectionId)
+    .eq("status", "pending")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  type Row = {
+    id: string;
+    pod_player_id: string;
+    created_at: string;
+    pod_player: { display_name: string } | null;
+    requester: { id: string; username: string; display_name: string | null; avatar_url: string | null } | null;
+  };
+
+  return {
+    success: true,
+    data: (data as unknown as Row[])
+      .filter((r) => r.requester)
+      .map((r) => ({
+        id: r.id,
+        podPlayerId: r.pod_player_id,
+        guestName: r.pod_player?.display_name ?? "Guest",
+        requester: {
+          id: r.requester!.id,
+          username: r.requester!.username,
+          displayName: r.requester!.display_name,
+          avatarUrl: r.requester!.avatar_url,
+        },
+        createdAt: r.created_at,
+      })),
+  };
 }
 
 /**

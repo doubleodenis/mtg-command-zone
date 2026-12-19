@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
-  claimPodPlayer as claimPodPlayerDb,
+  addPodGuest as addPodGuestDb,
+  decidePodPlayerClaim as decidePodPlayerClaimDb,
   getOrCreatePodPlayerInvite,
+  requestPodPlayerClaim as requestPodPlayerClaimDb,
 } from "@/lib/supabase/pod-players";
 import { checkRateLimit } from "@/lib/rate-limit";
 import type { Result } from "@/types";
@@ -32,11 +34,13 @@ export async function getPodPlayerInviteLink(
 }
 
 /**
- * Claim a guest pod player from its invite link. Every match the guest
- * played moves to the caller's account, the guest's commanders become
- * decks, and the caller joins the pod. Returns the pod id.
+ * Ask to claim a guest pod player from its invite link. The pod owner gets a
+ * notification and approves or declines; nothing moves until then. The pod
+ * owner's own claim is applied at once.
  */
-export async function claimPodPlayer(token: string): Promise<Result<string>> {
+export async function requestPodPlayerClaim(
+  token: string,
+): Promise<Result<{ status: "pending" | "claimed"; collectionId: string }>> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -45,7 +49,7 @@ export async function claimPodPlayer(token: string): Promise<Result<string>> {
     return { success: false, error: "Not authenticated" };
   }
 
-  const rateLimit = checkRateLimit(`${user.id}:claimPodPlayer`, 10, 60_000);
+  const rateLimit = checkRateLimit(`${user.id}:requestPodPlayerClaim`, 10, 60_000);
   if (!rateLimit.allowed) {
     return {
       success: false,
@@ -53,14 +57,74 @@ export async function claimPodPlayer(token: string): Promise<Result<string>> {
     };
   }
 
-  const result = await claimPodPlayerDb(supabase, token);
+  const result = await requestPodPlayerClaimDb(supabase, token);
   if (!result.success) {
     return result;
   }
 
-  revalidatePath(`/collections/${result.data}`);
+  revalidatePath(`/join/${token}`);
+  if (result.data.status === "claimed") {
+    revalidateClaim(result.data.collectionId);
+  }
+  return result;
+}
+
+/**
+ * The pod owner approves or declines a claim request. Approving moves every
+ * game the guest played onto the requester's account, makes decks from the
+ * guest's commanders and adds the requester to the pod.
+ */
+export async function decidePodPlayerClaim(
+  requestId: string,
+  approve: boolean,
+): Promise<Result<string>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, error: "Not authenticated" };
+  }
+
+  const result = await decidePodPlayerClaimDb(supabase, requestId, approve);
+  if (!result.success) {
+    return result;
+  }
+  revalidateClaim(result.data);
+  return result;
+}
+
+/**
+ * Add a guest to a pod from its members page, without logging a game.
+ */
+export async function addPodGuest(
+  collectionId: string,
+  name: string,
+  commanderName: string | null,
+): Promise<Result<string>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, error: "Not authenticated" };
+  }
+
+  const trimmed = name.trim();
+  if (!trimmed) {
+    return { success: false, error: "Enter the guest's name." };
+  }
+
+  const result = await addPodGuestDb(supabase, collectionId, trimmed, commanderName?.trim() || null);
+  if (result.success) {
+    revalidatePath(`/collections/${collectionId}/members`);
+  }
+  return result;
+}
+
+function revalidateClaim(collectionId: string) {
+  revalidatePath(`/collections/${collectionId}`, "layout");
   revalidatePath("/dashboard");
   revalidatePath("/matches");
   revalidatePath("/decks");
-  return result;
 }

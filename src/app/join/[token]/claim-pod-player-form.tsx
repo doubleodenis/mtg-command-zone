@@ -3,37 +3,48 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { claimPodPlayer } from "@/app/actions/pod-player";
+import { requestPodPlayerClaim } from "@/app/actions/pod-player";
 
 interface ClaimPodPlayerFormProps {
   token: string;
   guestName: string;
+  /** The pod owner's claim needs no approval, so the button says so */
+  isPodOwner: boolean;
 }
 
-export function ClaimPodPlayerForm({
-  token,
-  guestName,
-}: ClaimPodPlayerFormProps) {
+/**
+ * "This is me": asks the pod owner to approve, or claims at once for the
+ * pod owner. The page re-renders to show the pending request.
+ */
+export function ClaimPodPlayerForm({ token, guestName, isPodOwner }: ClaimPodPlayerFormProps) {
   const router = useRouter();
-  const [isClaiming, setIsClaiming] = React.useState(false);
+  const [isSending, setIsSending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const handleClaim = async () => {
-    setIsClaiming(true);
+    setIsSending(true);
     setError(null);
-    const result = await claimPodPlayer(token);
+    const result = await requestPodPlayerClaim(token);
     if (!result.success) {
       setError(result.error);
-      setIsClaiming(false);
+      setIsSending(false);
       return;
     }
-    router.push(`/collections/${result.data}`);
+    if (result.data.status === "claimed") {
+      router.push(`/collections/${result.data.collectionId}`);
+      return;
+    }
+    router.refresh();
   };
 
   return (
     <div className="space-y-2">
-      <Button onClick={handleClaim} disabled={isClaiming}>
-        {isClaiming ? "Claiming..." : `This is me, I'm ${guestName}`}
+      <Button onClick={handleClaim} disabled={isSending}>
+        {isSending
+          ? "Sending..."
+          : isPodOwner
+            ? `This is me, I'm ${guestName}`
+            : `This is me, ask to be ${guestName}`}
       </Button>
       {error && (
         <p role="alert" className="text-loss text-sm">

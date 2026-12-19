@@ -12,7 +12,7 @@ import { markNotificationsSeen } from "@/lib/supabase/notifications";
 import { emitNotificationsChanged } from "@/lib/notification-events";
 import { acceptFriendRequest, rejectFriendRequest } from "@/app/actions/friend";
 import type { NotificationWithActor, NotificationType, FriendRequestData } from "@/types/notification";
-import { getCollectionName, getNotificationTitle, getNotificationUrl } from "@/types/notification";
+import { getCollectionName, getGuestName, getNotificationTitle, getNotificationUrl } from "@/types/notification";
 import { MatchLoggedMessage } from "./match-logged-message";
 
 interface NotificationListProps {
@@ -57,7 +57,7 @@ export function NotificationList({
         case "matches":
           return ["match_pending_confirmation", "match_pending_approval", "match_logged"].includes(n.type);
         case "social":
-          return ["friend_request", "friend_accepted", "collection_invite", "collection_join_request"].includes(n.type);
+          return ["friend_request", "friend_accepted", "collection_invite", "collection_join_request", "pod_player_claim_request", "pod_player_claim_approved", "pod_player_claim_declined"].includes(n.type);
         default:
           return true;
       }
@@ -428,6 +428,28 @@ function NotificationMessage({ notification }: { notification: NotificationWithA
           <span className="font-medium">{actorName}</span> wants to join your pod
         </>
       );
+    case "pod_player_claim_request":
+      return (
+        <>
+          <span className="font-medium">{actorName}</span> says they&apos;re{" "}
+          <span className="font-medium">{getGuestName(data) ?? "a guest"}</span> in{" "}
+          <span className="font-medium">{getCollectionName(data) ?? "your pod"}</span>
+        </>
+      );
+    case "pod_player_claim_approved":
+      return (
+        <>
+          You&apos;re now <span className="font-medium">{getGuestName(data) ?? "the guest"}</span> in{" "}
+          <span className="font-medium">{getCollectionName(data) ?? "the pod"}</span>
+        </>
+      );
+    case "pod_player_claim_declined":
+      return (
+        <>
+          <span className="font-medium">{getCollectionName(data) ?? "The pod"}</span>&apos;s owner declined your
+          request to be <span className="font-medium">{getGuestName(data) ?? "the guest"}</span>
+        </>
+      );
     default:
       return <>{getNotificationTitle(type)}</>;
   }
@@ -447,6 +469,9 @@ function NotificationTypeIcon({ type, className }: { type: NotificationType; cla
       return <UserIcon className={className} />;
     case "collection_invite":
     case "collection_join_request":
+    case "pod_player_claim_request":
+    case "pod_player_claim_approved":
+    case "pod_player_claim_declined":
       return <CollectionIcon className={className} />;
     default:
       return <BellIcon className={className} />;
