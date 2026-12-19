@@ -233,12 +233,15 @@ export function mapMatchParticipantWithDetails(
 // Collection Mappers
 // ============================================
 
+/** The personal pod's stored name is "<username>'s games"; the app calls it Personal everywhere */
+export const PERSONAL_POD_NAME = 'Personal'
+
 export function mapCollectionRow(row: CollectionRow): Collection {
   return {
     id: row.id,
     ownerId: row.owner_id,
-    name: row.name,
-    description: row.description,
+    name: row.is_personal ? PERSONAL_POD_NAME : row.name,
+    description: row.is_personal ? null : row.description,
     isPublic: row.is_public,
     matchAddPermission: row.match_add_permission as MatchAddPermission,
     requireConfirmation: row.require_confirmation,
@@ -254,8 +257,8 @@ export function mapCollectionSummary(
 ): CollectionSummary {
   return {
     id: row.id,
-    name: row.name,
-    description: row.description,
+    name: row.is_personal ? PERSONAL_POD_NAME : row.name,
+    description: row.is_personal ? null : row.description,
     isPublic: row.is_public,
     memberCount,
     matchCount,

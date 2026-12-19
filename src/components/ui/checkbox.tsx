@@ -27,12 +27,12 @@ export function Checkbox({
       disabled={disabled}
       onClick={() => onCheckedChange?.(!checked)}
       className={cn(
-        "h-5 w-5 shrink-0 rounded border border-line-1 transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-1",
+        "flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border-2 transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring",
         "disabled:cursor-not-allowed disabled:opacity-50",
         checked
-          ? "bg-accent border-accent text-white"
-          : "bg-bg-2 hover:border-text-2",
+          ? "border-accent-fill bg-accent-fill text-white"
+          : "border-card-border bg-card hover:border-card-border-hi",
         className
       )}
     >

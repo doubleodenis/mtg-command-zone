@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { ColorIdentity, RatingDelta } from "@/components/ui";
@@ -35,6 +36,25 @@ function orderParticipants(match: MatchCardData): ParticipantDisplayInfo[] {
     return [...match.participants].sort((a, b) => (a.team ?? "").localeCompare(b.team ?? ""));
   }
   return match.participants;
+}
+
+/**
+ * Team games split into their teams, the viewer's team first. Null when the
+ * seats have no teams recorded, so the card falls back to one row.
+ */
+function groupTeams(
+  participants: ParticipantDisplayInfo[],
+  user: ParticipantDisplayInfo | null,
+): { key: string; players: ParticipantDisplayInfo[] }[] | null {
+  const byTeam = new Map<string, ParticipantDisplayInfo[]>();
+  for (const p of participants) {
+    if (!p.team) return null;
+    byTeam.set(p.team, [...(byTeam.get(p.team) ?? []), p]);
+  }
+  if (byTeam.size < 2) return null;
+  const teams = [...byTeam.entries()].map(([key, players]) => ({ key, players }));
+  if (user?.team) teams.sort((a, b) => Number(b.key === user.team) - Number(a.key === user.team));
+  return teams;
 }
 
 function isEnemyOf(
@@ -144,6 +164,8 @@ export function MatchPreviewCard({
   const delta = showElo ? (user?.ratingDelta?.delta ?? null) : null;
   const format = FORMAT_SHORT[match.formatSlug] ?? match.formatName;
   const narrowCols = participants.length <= 4 ? participants.length : 3;
+  const teams = isTeamFormat(match.formatSlug) ? groupTeams(participants, user) : null;
+  const stackTeams = participants.length > 4;
 
   return (
     <Link href={`/match/${match.id}`} className={cn("block @container", className)}>
@@ -161,20 +183,52 @@ export function MatchPreviewCard({
           </div>
           <span className="shrink-0 text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
         </div>
-        {/* One row of portrait tiles; on a narrow card 5 or 6 players wrap into rows of 3 */}
-        <div
-          className="grid gap-1.5 [grid-template-columns:repeat(var(--narrow),minmax(0,1fr))] @lg:[grid-template-columns:repeat(var(--wide),minmax(0,1fr))]"
-          style={{ "--narrow": narrowCols, "--wide": participants.length } as React.CSSProperties}
-        >
-          {participants.map((p) => (
-            <ArtTile
-              key={p.id}
-              participant={p}
-              isYou={user?.id === p.id}
-              isEnemy={isEnemyOf(p, user)}
-            />
-          ))}
-        </div>
+        {teams ? (
+          // Team games: each team as its own group, split by "vs". Side by
+          // side, except 3v3 on a narrow card, where the teams stack.
+          <div className={cn("flex gap-2", stackTeams ? "flex-col @lg:flex-row" : "flex-row")}>
+            {teams.map((team, i) => (
+              <Fragment key={team.key}>
+                {i > 0 && (
+                  <div
+                    className={cn(
+                      "flex items-center gap-2",
+                      stackTeams ? "@lg:flex-col @lg:justify-center" : "flex-col justify-center",
+                    )}
+                    aria-hidden
+                  >
+                    <span className={cn("flex-1 bg-card-border", stackTeams ? "h-px @lg:h-auto @lg:w-px" : "w-px")} />
+                    <span className="font-display text-xs font-bold uppercase text-text-3">vs</span>
+                    <span className={cn("flex-1 bg-card-border", stackTeams ? "h-px @lg:h-auto @lg:w-px" : "w-px")} />
+                  </div>
+                )}
+                <div
+                  className="grid flex-1 gap-1.5 [grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+                  style={{ "--cols": team.players.length } as React.CSSProperties}
+                >
+                  {team.players.map((p) => (
+                    <ArtTile key={p.id} participant={p} isYou={user?.id === p.id} isEnemy={false} />
+                  ))}
+                </div>
+              </Fragment>
+            ))}
+          </div>
+        ) : (
+          // One row of portrait tiles; on a narrow card 5 or 6 players wrap into rows of 3
+          <div
+            className="grid gap-1.5 [grid-template-columns:repeat(var(--narrow),minmax(0,1fr))] @lg:[grid-template-columns:repeat(var(--wide),minmax(0,1fr))]"
+            style={{ "--narrow": narrowCols, "--wide": participants.length } as React.CSSProperties}
+          >
+            {participants.map((p) => (
+              <ArtTile
+                key={p.id}
+                participant={p}
+                isYou={user?.id === p.id}
+                isEnemy={isEnemyOf(p, user)}
+              />
+            ))}
+          </div>
+        )}
       </Card>
     </Link>
   );

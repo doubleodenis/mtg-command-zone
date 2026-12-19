@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { createClient } from "@/lib/supabase/client";
 import { getFriends } from "@/lib/supabase/profiles";
 import { getPodPlayers, getPodRecentPlay, type PodRecentPlay } from "@/lib/supabase/pod-players";
@@ -109,7 +109,8 @@ export function MatchForm({
   const [selectedFormat, setSelectedFormat] = React.useState<FormatSummary | null>(defaultFormat);
   // Once the logger picks a format, a pod's last format no longer replaces it.
   const formatTouched = React.useRef(false);
-  const [formatSheetOpen, setFormatSheetOpen] = React.useState(false);
+  const [formatMenuOpen, setFormatMenuOpen] = React.useState(false);
+  const [podMenuOpen, setPodMenuOpen] = React.useState(false);
 
   const [playedAt, setPlayedAt] = React.useState(() => new Date().toISOString());
   const [editingDate, setEditingDate] = React.useState(false);
@@ -440,35 +441,81 @@ export function MatchForm({
     <form onSubmit={handleSubmit} className={cn("space-y-4", className)}>
       {/* Pod, format and when, as one line of pills */}
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative inline-flex">
-          <span className="sr-only">Pod</span>
-          <select
-            aria-label="Pod"
-            value={selectedPodId}
-            onChange={(e) => {
-              setSelectedPodId(e.target.value);
-              formatTouched.current = false;
-            }}
-            className="appearance-none rounded-full border border-card-border bg-card py-1.5 pl-3.5 pr-8 text-sm font-semibold text-text-1 transition-colors hover:border-card-border-hi focus:border-accent-ring focus:outline-none"
-          >
-            {pods.map((pod) => (
-              <option key={pod.id} value={pod.id}>
-                {pod.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-2" />
-        </label>
+        <Popover open={podMenuOpen} onOpenChange={setPodMenuOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Pod: ${selectedPod?.name ?? "none"}. Change pod`}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-card-border bg-card py-1.5 pl-3.5 pr-3 text-sm font-semibold text-text-1 transition-colors hover:border-card-border-hi"
+            >
+              <span className="truncate">{selectedPod?.name ?? "Pod"}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-2" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" aria-label="Pod" className="max-h-80 w-64 overflow-y-auto px-3 py-1">
+            <ul className="divide-y divide-card-border">
+              {pods.map((pod) => {
+                const active = pod.id === selectedPodId;
+                return (
+                  <li key={pod.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPodId(pod.id);
+                        formatTouched.current = false;
+                        setPodMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-3 py-3 text-left"
+                    >
+                      <span className="min-w-0 flex-1 truncate font-semibold text-text-1">{pod.name}</span>
+                      {active && <Check className="h-4 w-4 text-accent" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </PopoverContent>
+        </Popover>
 
-        <button
-          type="button"
-          onClick={() => setFormatSheetOpen(true)}
-          aria-label={`Format: ${selectedFormat ? selectedFormat.name : "none"}. Change format`}
-          className="inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card py-1.5 pl-3.5 pr-3 text-sm font-semibold text-text-1 transition-colors hover:border-card-border-hi"
-        >
-          {selectedFormat ? formatLabel(selectedFormat) : "Format"}
-          <ChevronDown className="h-3.5 w-3.5 text-text-2" />
-        </button>
+        <Popover open={formatMenuOpen} onOpenChange={setFormatMenuOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Format: ${selectedFormat ? selectedFormat.name : "none"}. Change format`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-card-border bg-card py-1.5 pl-3.5 pr-3 text-sm font-semibold text-text-1 transition-colors hover:border-card-border-hi"
+            >
+              {selectedFormat ? formatLabel(selectedFormat) : "Format"}
+              <ChevronDown className="h-3.5 w-3.5 text-text-2" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" aria-label="Format" className="max-h-80 w-64 overflow-y-auto px-3 py-1">
+            <ul className="divide-y divide-card-border">
+              {formats.map((format) => {
+                const active = format.id === selectedFormat?.id;
+                return (
+                  <li key={format.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        formatTouched.current = true;
+                        setSelectedFormat(format);
+                        setParticipants((prev) => prev.map((p) => ({ ...p, isWinner: false })));
+                        setFormatMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-3 py-3 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-text-1">{format.name}</span>
+                        <span className="block text-sm text-text-2">{formatPlayers(format)}</span>
+                      </span>
+                      {active && <Check className="h-4 w-4 text-accent" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </PopoverContent>
+        </Popover>
 
         <span className="text-sm text-text-2">
           {whenLabel(playedAt)}{" "}
@@ -509,6 +556,15 @@ export function MatchForm({
               onRemove={() => remove(index)}
               onSelectDeck={(deckId) => update(index, { deckId })}
               onSelectGuestCommander={(name) => update(index, { commanderName: name })}
+              onDeckCreated={
+                slot.type === "registered" && slot.userId === currentUserId
+                  ? (deck) =>
+                      setUserDecks((prev) => ({
+                        ...prev,
+                        [currentUserId]: [...(prev[currentUserId] ?? []), deck],
+                      }))
+                  : undefined
+              }
               seat={
                 isPentagram
                   ? {
@@ -570,7 +626,7 @@ export function MatchForm({
       )}
 
       <div className="flex items-center gap-3">
-        <Button type="submit" size="lg" disabled={isSubmitting} className="flex-1 sm:flex-none sm:px-10">
+        <Button type="submit" disabled={isSubmitting} className="flex-1 sm:flex-none sm:px-8">
           {isSubmitting ? "Logging…" : "Log game"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => router.back()} disabled={isSubmitting}>
@@ -590,35 +646,7 @@ export function MatchForm({
         onAdd={handleAdd}
       />
 
-      <Sheet open={formatSheetOpen} onOpenChange={setFormatSheetOpen}>
-        <SheetContent title="Format">
-          <ul className="divide-y divide-card-border">
-            {formats.map((format) => {
-              const active = format.id === selectedFormat?.id;
-              return (
-                <li key={format.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      formatTouched.current = true;
-                      setSelectedFormat(format);
-                      setParticipants((prev) => prev.map((p) => ({ ...p, isWinner: false })));
-                      setFormatSheetOpen(false);
-                    }}
-                    className="flex w-full items-center gap-3 py-3 text-left"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-text-1">{format.name}</span>
-                      <span className="block text-sm text-text-2">{formatPlayers(format)}</span>
-                    </span>
-                    {active && <Check className="h-4 w-4 text-accent" />}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </SheetContent>
-      </Sheet>
+
     </form>
   );
 }

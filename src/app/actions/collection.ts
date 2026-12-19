@@ -227,8 +227,9 @@ export async function getCollectionsForNewMatch(): Promise<
     return { success: false, error: collectionsResult.error }
   }
 
-  // Determine if user can add directly for each collection
-  const result = collectionsResult.data.map((collection) => {
+  // Determine if user can add directly for each collection. The personal
+  // pod is skipped: it only holds games logged outside any other pod.
+  const result = collectionsResult.data.filter((c) => !c.isPersonal).map((collection) => {
     const isOwner = collection.userRole === 'owner'
     const permission = collection.matchAddPermission
 
@@ -281,8 +282,9 @@ export async function getCollectionsForMatch(
     existingMatches?.map((m) => [m.collection_id, m.approval_status]) ?? []
   )
 
-  // Determine if user can add directly for each collection
-  const result = collectionsResult.data.map((collection) => {
+  // Determine if user can add directly for each collection. The personal
+  // pod is skipped: it only holds games logged outside any other pod.
+  const result = collectionsResult.data.filter((c) => !c.isPersonal).map((collection) => {
     const isOwner = collection.userRole === 'owner'
     const permission = collection.matchAddPermission
     

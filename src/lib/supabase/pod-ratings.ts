@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type { LeaderboardEntry } from "@/types/profile";
 import type { PodStanding, RatingDelta, Result } from "@/types";
+import { PERSONAL_POD_NAME } from "@/types/database-mappers";
 
 type PlayerInfo = {
   id: string;
@@ -170,7 +171,7 @@ export async function getPlayerPodStandings(
       "pod_player_id, collection_id, format_id, rating, matches_played, wins, " +
         "format:formats!pod_ratings_format_id_fkey(slug, name), " +
         "pod_player:pod_players!pod_ratings_pod_player_id_fkey!inner(user_id, " +
-        "collection:collections!pod_players_collection_id_fkey(name))",
+        "collection:collections!pod_players_collection_id_fkey(name, is_personal))",
     )
     .eq("pod_player.user_id", userId)
     .gt("matches_played", 0);
@@ -180,7 +181,7 @@ export async function getPlayerPodStandings(
   }
 
   type Row = Omit<FormatRatingRow, "pod_player"> & {
-    pod_player: { user_id: string; collection: { name: string } | null } | null;
+    pod_player: { user_id: string; collection: { name: string; is_personal: boolean } | null } | null;
   };
 
   const standings = new Map<string, PodStanding>();
@@ -190,7 +191,9 @@ export async function getPlayerPodStandings(
       standing = {
         podPlayerId: row.pod_player_id,
         collectionId: row.collection_id,
-        collectionName: row.pod_player?.collection?.name ?? "Pod",
+        collectionName: row.pod_player?.collection?.is_personal
+          ? PERSONAL_POD_NAME
+          : (row.pod_player?.collection?.name ?? "Pod"),
         rating: 0,
         matchesPlayed: 0,
         wins: 0,
