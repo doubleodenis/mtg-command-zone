@@ -17,7 +17,7 @@ const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 
 function InviteMessage({ title, body }: { title: string; body: string }) {
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="mx-auto w-full max-w-xl space-y-6 px-4 py-10">
       <PageHeader title={title} />
       <Card>
         <CardContent className="space-y-4 p-6">
@@ -88,7 +88,7 @@ export default async function JoinPodPlayerPage({ params }: PageProps) {
   }
 
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="mx-auto w-full max-w-xl space-y-6 px-4 py-10">
       <PageHeader
         title={`Are you ${invite.displayName}?`}
         description={`You were logged as a guest in ${invite.collectionName}.`}
