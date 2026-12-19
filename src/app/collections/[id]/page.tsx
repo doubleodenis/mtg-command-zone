@@ -15,7 +15,10 @@ import {
   getPodLeaderboard,
 } from "@/lib/supabase";
 import { getRecentMatchCards, getTopCommanders } from "@/lib/services";
-import type { CollectionMemberWithProfile, PendingMatchApproval } from "@/types";
+import type {
+  CollectionMemberWithProfile,
+  PendingMatchApproval,
+} from "@/types";
 
 // Force dynamic rendering
 export const dynamic = "force-dynamic";
@@ -27,7 +30,9 @@ interface PageProps {
 export default async function CollectionPage({ params }: PageProps) {
   const { id } = await params;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   // Fetch collection data
   const collectionResult = await getCollectionWithMembers(supabase, id);
@@ -46,7 +51,7 @@ export default async function CollectionPage({ params }: PageProps) {
   }
 
   const isOwner = collection.members.some(
-    (m) => m.userId === user?.id && m.role === "owner"
+    (m) => m.userId === user?.id && m.role === "owner",
   );
 
   // If collection is private and user is not a member, return 404
@@ -55,11 +60,16 @@ export default async function CollectionPage({ params }: PageProps) {
   }
 
   // Fetch additional data in parallel
-  const [leaderboardResult, matchesResult, commandersResult] = await Promise.all([
-    getPodLeaderboard(supabase, id),
-    getRecentMatchCards(supabase, { limit: 8, collectionId: id, viewerUserId: user?.id }),
-    getTopCommanders(supabase, { limit: 5, collectionId: id }),
-  ]);
+  const [leaderboardResult, matchesResult, commandersResult] =
+    await Promise.all([
+      getPodLeaderboard(supabase, id),
+      getRecentMatchCards(supabase, {
+        limit: 8,
+        collectionId: id,
+        viewerUserId: user?.id,
+      }),
+      getTopCommanders(supabase, { limit: 5, collectionId: id }),
+    ]);
 
   const leaderboard = leaderboardResult.success
     ? leaderboardResult.data
@@ -70,10 +80,14 @@ export default async function CollectionPage({ params }: PageProps) {
 
   // Fetch pending approvals if owner and collection requires approval
   let pendingApprovals: PendingMatchApproval[] = [];
-  const showPendingApprovals = isOwner && collection.matchAddPermission === "any_member_approval_required";
-  
+  const showPendingApprovals =
+    isOwner && collection.matchAddPermission === "any_member_approval_required";
+
   if (showPendingApprovals) {
-    const pendingResult = await getPendingMatchApprovalsWithDetails(supabase, id);
+    const pendingResult = await getPendingMatchApprovalsWithDetails(
+      supabase,
+      id,
+    );
     if (pendingResult.success) {
       pendingApprovals = pendingResult.data;
     }
@@ -106,7 +120,7 @@ export default async function CollectionPage({ params }: PageProps) {
         action={
           <Link
             href={`/collections/${id}/leaderboard`}
-            className="text-sm text-accent hover:text-accent-fill transition-colors"
+            className="text-accent hover:text-accent-fill text-sm transition-colors"
           >
             Full leaderboard
           </Link>
@@ -123,58 +137,64 @@ export default async function CollectionPage({ params }: PageProps) {
           </CardContent>
         </Card>
         {leaderboard.formats.length > 0 && (
-          <p className="text-xs text-text-3">
-            Overall averages each player&apos;s format ratings, weighted by how many games they played.
+          <p className="text-text-3 text-xs">
+            Overall averages each player&apos;s format ratings, weighted by how
+            many games they played.
           </p>
         )}
       </Section>
 
-      {/* Recent games */}
-      <Section
-        title="Recent games"
-        action={
-          <Link
-            href={`/collections/${id}/matches`}
-            className="text-sm text-accent hover:text-accent-fill transition-colors"
-          >
-            All games
-          </Link>
-        }
-      >
-        <MatchLog
-          matches={recentMatches.slice(0, 5)}
-          groupByDate={false}
-          showElo={!!user && isMember}
-          emptyTitle="No games yet"
-          emptyDescription="Games logged in this pod show up here."
-        />
-      </Section>
-
-      {/* Top Commanders */}
-      <Section title="Top commanders">
-        <Card>
-          <CardContent className="p-0">
-            <TopCommandersList commanders={topCommanders} />
-          </CardContent>
-        </Card>
-      </Section>
-
-      {/* Members */}
-      <Section
-        title="Members"
-        action={
-          isOwner ? (
+      {/* Desktop: games on the left, commanders and members beside them */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+        {/* Recent games */}
+        <Section
+          title="Recent games"
+          action={
             <Link
-              href={`/collections/${id}/members`}
-              className="text-sm text-accent hover:text-accent-fill transition-colors"
+              href={`/collections/${id}/matches`}
+              className="text-accent hover:text-accent-fill text-sm transition-colors"
             >
-              Manage
+              All games
             </Link>
-          ) : null
-        }
-      >
-        <MembersList members={collection.members} />
-      </Section>
+          }
+        >
+          <MatchLog
+            matches={recentMatches.slice(0, 5)}
+            groupByDate={false}
+            showElo={!!user && isMember}
+            emptyTitle="No games yet"
+            emptyDescription="Games logged in this pod show up here."
+          />
+        </Section>
+
+        <div className="space-y-6">
+          {/* Top Commanders */}
+          <Section title="Top commanders">
+            <Card>
+              <CardContent className="p-0">
+                <TopCommandersList commanders={topCommanders} />
+              </CardContent>
+            </Card>
+          </Section>
+
+          {/* Members */}
+          <Section
+            title="Members"
+            action={
+              isOwner ? (
+                <Link
+                  href={`/collections/${id}/members`}
+                  className="text-accent hover:text-accent-fill text-sm transition-colors"
+                >
+                  Manage
+                </Link>
+              ) : null
+            }
+          >
+            <MembersList members={collection.members} />
+          </Section>
+        </div>
+      </div>
     </>
   );
 }
@@ -185,34 +205,28 @@ export default async function CollectionPage({ params }: PageProps) {
 
 function MembersList({ members }: { members: CollectionMemberWithProfile[] }) {
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {members.map((member) => (
-            <Link
-              key={member.id}
-              href={`/player/${member.profile.username}`}
-              className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-surface transition-colors"
-            >
-              <Avatar
-                src={member.profile.avatarUrl}
-                fallback={member.profile.username}
-                size="lg"
-              />
-              <div className="text-center">
-                <p className="text-sm font-medium text-text-1 truncate max-w-full">
-                  {member.profile.username}
-                </p>
-                {member.role === "owner" && (
-                  <Badge variant="gold" className="mt-1 text-xs">
-                    Owner
-                  </Badge>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
-      </CardContent>
+    <Card className="divide-card-border divide-y overflow-hidden">
+      {members.map((member) => (
+        <Link
+          key={member.id}
+          href={`/player/${member.profile.username}`}
+          className="hover:bg-bg-raised/60 flex items-center gap-3 px-4 py-2.5 transition-colors"
+        >
+          <Avatar
+            src={member.profile.avatarUrl}
+            fallback={member.profile.username}
+            size="sm"
+          />
+          <span className="text-text-1 min-w-0 flex-1 truncate text-sm font-semibold">
+            {member.profile.displayName || member.profile.username}
+          </span>
+          {member.role === "owner" && (
+            <Badge variant="gold" className="text-xs">
+              Owner
+            </Badge>
+          )}
+        </Link>
+      ))}
     </Card>
   );
 }

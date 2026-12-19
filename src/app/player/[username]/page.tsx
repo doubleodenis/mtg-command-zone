@@ -173,7 +173,7 @@ export default async function PlayerProfilePage({ params }: PageProps) {
       </div>
 
       {/* Main Content - Two Column Layout */}
-      <div className="grid gap-8 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Left Column - Charts & Stats */}
         <div className="lg:col-span-2 space-y-8">
           {/* Ratings in each pod */}
@@ -367,21 +367,36 @@ function PodStandingsList({ standings }: { standings: PodStanding[] }) {
         <Link
           key={standing.podPlayerId}
           href={`/collections/${standing.collectionId}/leaderboard`}
-          className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-surface transition-colors"
+          className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-bg-raised/60"
         >
-          <div className="min-w-0">
-            <p className="font-medium text-text-1 truncate">{standing.collectionName}</p>
-            <p className="text-mono-sm text-text-2 truncate">
-              {standing.formats
-                .map((f) => `${f.formatName} ${f.rating.toLocaleString()}`)
-                .join(" · ")}
-            </p>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold text-text-1">{standing.collectionName}</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {standing.formats.map((f) => (
+                <span
+                  key={f.formatName}
+                  className="rounded-[5px] border border-card-border px-1.5 font-data text-[11px] leading-4 text-text-2"
+                >
+                  {f.formatName} {f.rating.toLocaleString()}
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="text-right shrink-0">
-            <p className="font-display font-bold text-text-1">{standing.rating.toLocaleString()}</p>
-            <p className="text-sm text-text-2">
-              {standing.matchesPlayed} games · {standing.wins}W
+          <div className="hidden w-16 shrink-0 text-right sm:block">
+            <p className="font-data text-base text-text-1">{standing.matchesPlayed}</p>
+            <p className="text-xs text-text-3">games</p>
+          </div>
+          <div className="w-14 shrink-0 text-right sm:w-16">
+            <p className="font-data text-base text-text-1">
+              {standing.matchesPlayed > 0 ? Math.round((standing.wins / standing.matchesPlayed) * 100) : 0}%
             </p>
+            <p className="text-xs text-text-3">WR</p>
+          </div>
+          <div className="w-20 shrink-0 text-right sm:w-24">
+            <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">
+              {standing.rating.toLocaleString()}
+            </p>
+            <p className="text-xs text-text-3">rating</p>
           </div>
         </Link>
       ))}

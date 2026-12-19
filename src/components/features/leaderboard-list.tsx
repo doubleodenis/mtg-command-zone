@@ -33,11 +33,11 @@ interface LeaderboardRowProps {
 export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
   const content = (
     <>
-      <span className={cn('w-9 shrink-0 font-display text-sm font-bold', rankClass(entry.rank))}>
+      <span className={cn('w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base', rankClass(entry.rank))}>
         {ordinal(entry.rank)}
       </span>
 
-      <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" />
+      <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" className="hidden sm:flex" />
 
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -52,25 +52,27 @@ export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
               Guest
             </span>
           )}
-          {entry.colors && entry.colors.length > 0 && (
-            <ColorIdentity colors={entry.colors} className="ml-0.5 shrink-0" />
-          )}
         </div>
-        <p className="truncate text-sm text-text-2">
-          {entry.topCommander ?? 'No commander logged'}
-        </p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          {entry.colors && entry.colors.length > 0 && (
+            <ColorIdentity colors={entry.colors} className="shrink-0" />
+          )}
+          <span className="truncate text-sm text-text-2">
+            {entry.topCommander ?? 'No commander logged'}
+          </span>
+        </div>
       </div>
 
       <div className="hidden w-16 shrink-0 text-right sm:block">
-        <p className="font-data text-sm text-text-1">{entry.matchesPlayed}</p>
+        <p className="font-data text-base text-text-1">{entry.matchesPlayed}</p>
         <p className="text-xs text-text-3">games</p>
       </div>
-      <div className="w-14 shrink-0 text-right">
-        <p className="font-data text-sm text-text-1">{entry.winRate}%</p>
+      <div className="w-14 shrink-0 text-right sm:w-16">
+        <p className="font-data text-base text-text-1">{entry.winRate}%</p>
         <p className="text-xs text-text-3">WR</p>
       </div>
-      <div className="w-16 shrink-0 text-right">
-        <p className="font-data text-base font-medium text-text-1">{entry.rating.toLocaleString()}</p>
+      <div className="w-16 shrink-0 text-right sm:w-24">
+        <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{entry.rating.toLocaleString()}</p>
         <p className="text-xs text-text-3 sm:hidden">{entry.matchesPlayed} {entry.matchesPlayed === 1 ? 'game' : 'games'}</p>
         <p className="hidden text-xs text-text-3 sm:block">rating</p>
       </div>
@@ -147,7 +149,7 @@ export function LeaderboardList({
           <div
             role="tablist"
             aria-label="Leaderboard format"
-            className="flex gap-0.5 overflow-x-auto rounded-lg border border-card-border bg-bg-raised p-[3px]"
+            className="flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-card-border bg-bg-raised p-[3px] sm:inline-flex"
           >
             {tabs.map((tab) => (
               <button
@@ -157,7 +159,7 @@ export function LeaderboardList({
                 aria-selected={selected === tab.value}
                 onClick={() => setSelected(tab.value)}
                 className={cn(
-                  'flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors',
+                  'flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors sm:flex-none sm:px-6',
                   selected === tab.value
                     ? 'bg-card-raised font-semibold text-text-1 shadow-sm'
                     : 'text-text-2 hover:text-text-1'

@@ -21,9 +21,30 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     // Let lazy images and layout settle after the resize.
     await page.waitForLoadState("networkidle");
-    // Nothing may push the page wider than the screen.
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow, `${name} scrolls sideways at ${viewport.name} width`).toBeLessThanOrEqual(0);
+    // Measure once sheets and other entrances have finished moving.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+    );
+    // Nothing may push the page wider than the screen. The body hides
+    // sideways scroll, so measure the page's own boxes instead.
+    // Content inside a horizontal scroller (a tab strip) may run past the edge.
+    const overflow = await page.evaluate(() => {
+      const inScroller = (el: Element) => {
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const x = getComputedStyle(p).overflowX;
+          if (x === "auto" || x === "scroll") return true;
+        }
+        return false;
+      };
+      let widest = 0;
+      for (const el of document.querySelectorAll("body *")) {
+        const box = el.getBoundingClientRect();
+        if (box.width === 0 || box.right <= widest || inScroller(el)) continue;
+        widest = box.right;
+      }
+      return Math.round(widest - window.innerWidth);
+    });
+    expect(overflow, `${name} is wider than the screen at ${viewport.name} width`).toBeLessThanOrEqual(0);
     const path = testInfo.outputPath(`${name}-${viewport.name}.png`);
     await page.screenshot({ path, fullPage: true, animations: "disabled" });
     await testInfo.attach(`${name}-${viewport.name}`, { path, contentType: "image/png" });

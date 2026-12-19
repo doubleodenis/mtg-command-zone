@@ -88,7 +88,7 @@ export default async function NewMatchPage({
   };
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="font-display text-2xl font-bold text-text-1">Log a game</h1>
       <MatchForm
         formats={formats}

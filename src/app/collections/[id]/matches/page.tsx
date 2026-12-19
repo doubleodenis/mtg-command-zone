@@ -35,6 +35,7 @@ export default async function CollectionMatchesPage({ params }: PageProps) {
 
   return (
     <MatchLog
+        wide
       matches={matches}
       groupByDate
       showElo={isMember}

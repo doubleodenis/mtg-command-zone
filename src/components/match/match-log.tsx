@@ -219,6 +219,8 @@ type MatchLogProps = {
   showFilters?: boolean;
   /** Profile owner's user ID for result filtering (wins/losses) */
   currentUserId?: string;
+  /** Two games per row on desktop, for full-width pages */
+  wide?: boolean;
 };
 
 // ============================================
@@ -339,7 +341,10 @@ export function MatchLog({
   headerAction,
   showFilters = false,
   currentUserId,
+  wide = false,
 }: MatchLogProps) {
+  // Full-width pages show two games per row on desktop.
+  const listClass = cn("grid grid-cols-1 gap-3", wide && "lg:grid-cols-2");
   const [filters, setFilters] = React.useState<MatchFilters>({
     format: "all",
     result: "all",
@@ -454,7 +459,7 @@ export function MatchLog({
             return (
               <div key={group}>
                 <DateGroupHeader group={group} />
-                <MotionList className="flex flex-col gap-3" fast>
+                <MotionList className={listClass} fast>
                   {groupMatches.map((match) => (
                     <MotionListItem key={match.id}>
                       <MatchPreviewCard
@@ -470,7 +475,7 @@ export function MatchLog({
         </div>
       ) : (
         // Flat list display with staggered animations
-        <MotionList className="flex flex-col gap-3" fast>
+        <MotionList className={listClass} fast>
           {filteredMatches.map((match) => (
             <MotionListItem key={match.id}>
               <MatchPreviewCard

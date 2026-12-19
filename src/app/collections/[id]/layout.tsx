@@ -46,7 +46,7 @@ export default async function CollectionLayout({
   const navItems = getCollectionNavItems(id);
 
   return (
-    <main className="max-w-6xl md:mx-auto px-4 py-8 space-y-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8 space-y-6">
       <CollectionHeader
         collection={{
           id: collection.id,

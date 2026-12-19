@@ -6,7 +6,7 @@ export default function NewCollectionPage() {
   return (
     <>
       <SiteTabNav />
-      <main className="max-w-2xl md:mx-auto px-4 py-8 space-y-6">
+      <main className="mx-auto w-full max-w-2xl px-4 py-8 space-y-6">
         <PageHeader
           title="Make a pod"
           

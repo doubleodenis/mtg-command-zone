@@ -165,11 +165,16 @@ export function ParticipantList({
               <div className="flex items-center gap-2 pl-[52px] sm:pl-0 flex-wrap">
                 {/* Pod rating change, once the seat has been rated */}
                 {participant.ratingDelta && (
-                  <RatingDelta
-                    delta={participant.ratingDelta.delta}
-                    size="sm"
-                    className="font-data text-base"
-                  />
+                  <div className="order-last ml-auto w-20 text-right sm:ml-2">
+                    <p className="font-display text-xl font-bold leading-none tabular-nums text-text-1">
+                      {participant.ratingDelta.after.toLocaleString()}
+                    </p>
+                    <RatingDelta
+                      delta={participant.ratingDelta.delta}
+                      size="sm"
+                      className="mt-1 font-data text-sm font-semibold"
+                    />
+                  </div>
                 )}
 
                 {/* Update deck button for user's own slot */}

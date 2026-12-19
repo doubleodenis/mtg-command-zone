@@ -54,6 +54,7 @@ export default async function PlayerMatchHistoryPage({ params }: PageProps) {
 
       {/* Match History with Filters */}
       <MatchLog
+        wide
         matches={matches}
         showElo={isOwnProfile}
         showFilters

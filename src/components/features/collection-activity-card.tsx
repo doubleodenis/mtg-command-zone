@@ -6,6 +6,8 @@ import type { CollectionActivity } from '@/types'
 
 type PodStandingRowProps = {
   activity: CollectionActivity
+  /** Narrow column (dashboard sidebar): drops the games column */
+  compact?: boolean
 }
 
 function shortDate(iso: string): string {
@@ -16,9 +18,61 @@ function shortDate(iso: string): string {
  * One pod on the dashboard: where you stand (rank and rating), your record
  * there, and anything waiting on you. Rows stack inside one card.
  */
-export function PodStandingRow({ activity }: PodStandingRowProps) {
+export function PodStandingRow({ activity, compact = false }: PodStandingRowProps) {
   const { collection, userStats } = activity
   const waiting = userStats.unconfirmedMatchCount + userStats.pendingApprovalCount
+
+  if (compact) {
+    // Sidebar: the pod's name gets its own line, the numbers sit under it.
+    return (
+      <Link
+        href={`/collections/${collection.id}`}
+        className="block px-4 py-3 transition-colors hover:bg-bg-raised/60"
+      >
+        <div className="flex items-center gap-2">
+          <span className="truncate font-bold text-text-1">{collection.name}</span>
+          {waiting > 0 && (
+            <span className="shrink-0 rounded-[5px] border border-gold-ring bg-gold-subtle px-1.5 text-[11px] font-semibold leading-4 text-gold">
+              {waiting} waiting
+            </span>
+          )}
+        </div>
+        <div className="mt-2 flex items-end gap-4">
+          <div className="min-w-0 flex-1">
+            <p
+              className={cn(
+                'font-display text-2xl font-bold leading-none',
+                userStats.rank ? rankClass(userStats.rank) : 'text-text-3'
+              )}
+            >
+              {userStats.rank ? ordinal(userStats.rank) : '–'}
+            </p>
+            <p className="mt-1 text-xs text-text-3">
+              {userStats.rank ? `of ${userStats.rankedCount}` : 'unranked'}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
+            <p className="text-xs text-text-3">games</p>
+          </div>
+          <div className="text-right">
+            <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
+            <p className="text-xs text-text-3">WR</p>
+          </div>
+          <div className="text-right">
+            <p className="font-display text-2xl font-bold leading-none tabular-nums text-text-1">
+              {userStats.rating.toLocaleString()}
+            </p>
+            {userStats.ratingDelta !== 0 ? (
+              <RatingDelta delta={userStats.ratingDelta} size="sm" className="mt-1 font-data text-xs font-semibold" />
+            ) : (
+              <p className="mt-1 text-xs text-text-3">rating</p>
+            )}
+          </div>
+        </div>
+      </Link>
+    )
+  }
 
   return (
     <Link
@@ -27,7 +81,7 @@ export function PodStandingRow({ activity }: PodStandingRowProps) {
     >
       <span
         className={cn(
-          'w-9 shrink-0 font-display text-sm font-bold',
+          'w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base',
           userStats.rank ? rankClass(userStats.rank) : 'text-text-3'
         )}
       >
@@ -49,18 +103,18 @@ export function PodStandingRow({ activity }: PodStandingRowProps) {
           )}
         </p>
       </div>
-      <div className="hidden w-14 shrink-0 text-right sm:block">
-        <p className="font-data text-sm text-text-1">{userStats.gamesPlayed}</p>
+      <div className="hidden w-16 shrink-0 text-right sm:block">
+        <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
         <p className="text-xs text-text-3">games</p>
       </div>
-      <div className="w-12 shrink-0 text-right">
-        <p className="font-data text-sm text-text-1">{userStats.winRate}%</p>
+      <div className="w-12 shrink-0 text-right sm:w-16">
+        <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
         <p className="text-xs text-text-3">WR</p>
       </div>
-      <div className="w-20 shrink-0 text-right">
-        <p className="font-data text-base font-medium text-text-1">{userStats.rating.toLocaleString()}</p>
+      <div className="w-20 shrink-0 text-right sm:w-24">
+        <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{userStats.rating.toLocaleString()}</p>
         {userStats.ratingDelta !== 0 ? (
-          <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-data text-xs" />
+          <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-data text-sm font-semibold" />
         ) : (
           <p className="text-xs text-text-3">rating</p>
         )}

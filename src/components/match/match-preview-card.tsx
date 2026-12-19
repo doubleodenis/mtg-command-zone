@@ -76,7 +76,7 @@ function ArtTile({ participant, isYou, isEnemy }: ArtTileProps) {
   return (
     <div
       className={cn(
-        "relative rounded-md",
+        "relative min-w-0 flex-1 rounded-md",
         participant.isWinner
           ? "ring-2 ring-win"
           : isYou
@@ -89,7 +89,7 @@ function ArtTile({ participant, isYou, isEnemy }: ArtTileProps) {
       <CommanderArt
         commanderName={commanderName}
         fallbackName={participant.name}
-        className="h-36 sm:h-44"
+        className="h-36 w-full sm:h-52"
       >
         <p className="truncate text-xs font-semibold text-white drop-shadow">
           {participant.name}
@@ -143,7 +143,6 @@ export function MatchPreviewCard({
   const user = match.userParticipant;
   const participants = orderParticipants(match);
   const delta = showElo ? (user?.ratingDelta?.delta ?? null) : null;
-  const cols = Math.min(participants.length, 6);
 
   return (
     <Link href={`/match/${match.id}`} className={cn("block", className)}>
@@ -155,33 +154,49 @@ export function MatchPreviewCard({
             <MetaBadge>{match.participantCount}P</MetaBadge>
             {user && (
               <MetaBadge
-                className={user.isWinner ? "border-win-ring text-win" : "border-loss-ring text-loss"}
+                className={cn(
+                  "sm:hidden",
+                  user.isWinner ? "border-win-ring text-win" : "border-loss-ring text-loss",
+                )}
               >
                 {user.isWinner ? "Win" : "Loss"}
               </MetaBadge>
             )}
           </div>
-          {delta !== null ? (
-            <RatingDelta delta={delta} size="sm" className="font-data text-sm" />
-          ) : (
-            <span className="shrink-0 text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
+          {delta !== null && (
+            <RatingDelta delta={delta} size="sm" className="font-display text-base font-bold sm:hidden" />
+          )}
+          <span className={cn("shrink-0 text-xs text-text-3", delta !== null && "hidden sm:inline")}>
+            {formatShortDate(match.playedAt)}
+          </span>
+        </div>
+        <div className="flex items-stretch gap-3">
+          <div className="flex min-w-0 flex-1 gap-1.5">
+            {participants.map((p) => (
+              <ArtTile
+                key={p.id}
+                participant={p}
+                isYou={user?.id === p.id}
+                isEnemy={isEnemyOf(p, user)}
+              />
+            ))}
+          </div>
+          {user && (
+            <div className="hidden w-24 shrink-0 flex-col items-end justify-center gap-0.5 border-l border-card-border pl-3 sm:flex">
+              <span className={cn("font-display text-sm font-bold", user.isWinner ? "text-win" : "text-loss")}>
+                {user.isWinner ? "Win" : "Loss"}
+              </span>
+              {delta !== null && (
+                <>
+                  <RatingDelta delta={delta} size="lg" className="font-display text-2xl font-bold" />
+                  <span className="text-xs text-text-3">rating</span>
+                </>
+              )}
+            </div>
           )}
         </div>
-        <div
-          className="grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 8.5rem))` }}
-        >
-          {participants.map((p) => (
-            <ArtTile
-              key={p.id}
-              participant={p}
-              isYou={user?.id === p.id}
-              isEnemy={isEnemyOf(p, user)}
-            />
-          ))}
-        </div>
         {delta !== null && (
-          <p className="mt-1.5 text-xs text-text-3">{formatShortDate(match.playedAt)}</p>
+          <p className="mt-1.5 text-xs text-text-3 sm:hidden">{formatShortDate(match.playedAt)}</p>
         )}
       </Card>
     </Link>

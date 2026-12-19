@@ -37,7 +37,8 @@ export default async function MatchesPage() {
         </Button>
       </div>
       
-      <MatchLog 
+      <MatchLog
+        wide
         matches={matches}
         showElo
         showFilters
