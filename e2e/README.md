@@ -46,7 +46,8 @@ npm run test:e2e
 (a pod with decks and games), checks what each state must show, fails on the
 error page or sideways scrolling, and attaches desktop and phone screenshots.
 Find them under `test-results/` after a run, or open the HTML report with
-`npx playwright show-report`. Scryfall art is replaced by colored gradients.
+`npx playwright show-report`. Commander art loads from Scryfall, so screenshots show real cards; set
+`E2E_FAKE_ART=1` to use colored gradients on a machine that can't reach it.
 
 To test a dev server you already started, set `E2E_BASE_URL=http://127.0.0.1:3001`
 and Playwright won't start one itself.

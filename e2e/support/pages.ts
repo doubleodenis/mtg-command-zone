@@ -3,13 +3,20 @@ import type { TestUser } from "./supabase-admin";
 
 /**
  * Stops the browser from reaching services outside the local stack:
- * Scryfall answers with a fixed commander list, and Sentry's tunnel route is
+ * Scryfall's search answers with a fixed commander list (card images still
+ * load from Scryfall unless E2E_FAKE_ART is set), and Sentry's tunnel route is
  * blocked so test runs never report errors to the real Sentry project.
  */
 export async function isolateExternalServices(page: Page): Promise<void> {
   await page.route("https://api.scryfall.com/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("format") === "image") {
+      // Real card art by default, so page screenshots show what users see.
+      // E2E_FAKE_ART=1 swaps in gradients on machines that can't reach Scryfall.
+      if (!process.env.E2E_FAKE_ART) {
+        await route.continue();
+        return;
+      }
       await route.fulfill({ status: 200, contentType: "image/svg+xml", body: fakeArt(url.searchParams.get("exact") ?? "") });
       return;
     }

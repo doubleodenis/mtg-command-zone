@@ -99,9 +99,9 @@ test.describe("page states", () => {
     const owner = await createUser("owner");
     const member = await createUser("member");
     const other = await createUser("other");
-    await createDeck(owner.id, "Atraxa, Praetors' Voice", "Superfriends");
+    await createDeck(owner.id, "Atraxa, Praetors' Voice", "Superfriends", 3);
     await createDeck(owner.id, "Krenko, Mob Boss", "Goblins");
-    await createDeck(member.id, "Krenko, Mob Boss", "Goblin Horde");
+    await createDeck(member.id, "Krenko, Mob Boss", "Goblin Horde", 4);
     await createDeck(other.id, "Edgar Markov", "Vampires");
     const pod = await createPod(owner, [member, other]);
 

@@ -71,10 +71,18 @@ export async function createUser(label: string): Promise<TestUser> {
   return { id: data.user.id, email, password: TEST_PASSWORD, username };
 }
 
+/** Real color identities for the commanders the tests use. */
+const COMMANDER_COLORS: Record<string, string[]> = {
+  "Atraxa, Praetors' Voice": ["W", "U", "B", "G"],
+  "Krenko, Mob Boss": ["R"],
+  "Edgar Markov": ["W", "B", "R"],
+};
+
 export async function createDeck(
   ownerId: string,
   commanderName: string,
-  deckName: string
+  deckName: string,
+  bracket: 1 | 2 | 3 | 4 = 2
 ): Promise<string> {
   const { data, error } = await admin()
     .from("decks")
@@ -82,8 +90,8 @@ export async function createDeck(
       owner_id: ownerId,
       commander_name: commanderName,
       deck_name: deckName,
-      color_identity: ["R"],
-      bracket: 2,
+      color_identity: COMMANDER_COLORS[commanderName] ?? ["R"],
+      bracket,
     })
     .select("id")
     .single();

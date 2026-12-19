@@ -224,7 +224,7 @@ Phases 1–10 are complete. Active work:
 - Claiming a guest with the pod's invite link
 - Sending and accepting a friend request
 
-A change that alters one of these flows updates its spec in `e2e/` in the same PR. Don't add e2e tests for edge cases or single components; those are Vitest tests. Only Scryfall and Sentry are stubbed (`e2e/support/pages.ts`), because they are outside services.
+A change that alters one of these flows updates its spec in `e2e/` in the same PR. Don't add e2e tests for edge cases or single components; those are Vitest tests. Only Scryfall search and Sentry are stubbed (`e2e/support/pages.ts`), because they are outside services. Commander card images load from Scryfall so screenshots show real art.
 
 **Every main page is checked empty and filled.** `e2e/page-states.spec.ts` opens each page as a brand new account (empty) and as a member of a pod with decks and games (filled), asserts what each state must show (the empty-state message, or the data), fails on the error boundary or any sideways scroll, and attaches a full-page screenshot at desktop (1280) and phone (390) width. A new page, or a redesign of one, adds both of its states there. Review the screenshots before asking for review; CI uploads them as the `playwright-report` artifact on every PR.
 

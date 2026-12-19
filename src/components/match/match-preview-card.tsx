@@ -89,7 +89,7 @@ function ArtTile({ participant, isYou, isEnemy }: ArtTileProps) {
       <CommanderArt
         commanderName={commanderName}
         fallbackName={participant.name}
-        className="h-20 sm:h-24"
+        className="h-36 sm:h-44"
       >
         <p className="truncate text-xs font-semibold text-white drop-shadow">
           {participant.name}
@@ -169,7 +169,7 @@ export function MatchPreviewCard({
         </div>
         <div
           className="grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 8.5rem))` }}
         >
           {participants.map((p) => (
             <ArtTile

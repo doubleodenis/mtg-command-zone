@@ -99,7 +99,7 @@ export default async function MatchDetailsPage({ params }: PageProps) {
       {/* Commander art strip, winner first and outlined */}
       <div
         className="grid gap-2"
-        style={{ gridTemplateColumns: `repeat(${Math.min(strip.length, 6)}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${Math.min(strip.length, 6)}, minmax(0, 10rem))` }}
       >
         {strip.map((p) => {
           const commander = p.deck?.commanderName ?? p.guestCommanderName ?? null
@@ -111,7 +111,7 @@ export default async function MatchDetailsPage({ params }: PageProps) {
                 p.isWinner ? 'ring-2 ring-win' : user && p.userId === user.id ? 'ring-2 ring-accent-fill' : 'ring-1 ring-card-border',
               )}
             >
-              <CommanderArt commanderName={commander} fallbackName={p.name} className="h-28 rounded-lg sm:h-40">
+              <CommanderArt commanderName={commander} fallbackName={p.name} className="h-44 rounded-lg sm:h-56">
                 <p className="truncate text-sm font-semibold text-white drop-shadow">{p.name}</p>
               </CommanderArt>
             </div>
