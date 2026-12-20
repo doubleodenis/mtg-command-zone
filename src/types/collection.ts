@@ -221,4 +221,27 @@ export type PodPlayerInvite = {
   commanderNames: string[]
   isClaimed: boolean
   alreadyInPod: boolean
+  /** The viewer owns the pod, so their claim needs no approval */
+  isPodOwner: boolean
+  /** The viewer's latest claim request for this guest, if any */
+  requestStatus: PodPlayerClaimStatus | null
+}
+
+export type PodPlayerClaimStatus = 'pending' | 'approved' | 'declined'
+
+/**
+ * Someone asking to be a guest pod player, waiting on the pod owner
+ * (maps to pod_player_claim_requests)
+ */
+export type PodPlayerClaimRequest = {
+  id: UUID
+  podPlayerId: UUID
+  guestName: string
+  requester: {
+    id: UUID
+    username: string
+    displayName: string | null
+    avatarUrl: string | null
+  }
+  createdAt: string
 }

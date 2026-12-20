@@ -174,7 +174,7 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 
 ## Key Domain Concepts
 
-**Pod player** — Everyone who plays in a pod (`pod_players`): members with an account, and guests with only a name and a usual commander. Every match belongs to one pod (`matches.pod_id`); a user with no pod logs into a personal pod (`collections.is_personal`). Logging starts by picking the pod, then tapping its players; typing a new name adds a guest. Any member can copy a guest's invite link (`/join/<token>`) from the pod's members page. Opening it signed in calls `claim_pod_player()`, which moves every match the guest played onto that account, makes decks from the guest's commanders and adds them to the pod. The old claim requests (`/claim`, Claim This Slot, approvals) were removed in migration `033`.
+**Pod player** — Everyone who plays in a pod (`pod_players`): members with an account, and guests with only a name and a usual commander. Every match belongs to one pod (`matches.pod_id`); a user with no pod logs into a personal pod (`collections.is_personal`). Logging starts by picking the pod, then tapping its players; typing a new name adds a guest. Any member can add a guest from the pod's members page (`add_pod_guest()`) and copy a guest's invite link (`/join/<token>`). Opening it signed in and tapping "This is me" calls `request_pod_player_claim()`, which records a pending request and notifies the pod owner; nothing moves yet. The owner approves or declines on the members page (`decide_pod_player_claim()`); approving runs `_claim_pod_player()`, which moves every match the guest played onto the requester's account, makes decks from the guest's commanders and adds them to the pod. The requester is notified either way. The pod owner's own claim needs no approval. See migration `038`.
 
 **Placeholder participant** — A guest slot in a match (`placeholder_name`, `guest_commander_name`), linked to its pod player by `match_participants.pod_player_id`.
 
@@ -221,7 +221,7 @@ Phases 1–10 are complete. Active work:
 - Logging a game in a pod: players from the add-players sheet, a guest with a commander, a winner
 - The pod leaderboard after a game
 - Confirming a game from the bell in a pod that asks for confirmation
-- Claiming a guest with the pod's invite link
+- Claiming a guest with the pod's invite link, approved by the pod owner
 - Sending and accepting a friend request
 
 A change that alters one of these flows updates its spec in `e2e/` in the same PR. Don't add e2e tests for edge cases or single components; those are Vitest tests. Only Scryfall search and Sentry are stubbed (`e2e/support/pages.ts`), because they are outside services. Commander card images load from Scryfall so screenshots show real art.
