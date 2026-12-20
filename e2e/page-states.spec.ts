@@ -196,6 +196,8 @@ test.describe("page states", () => {
 
     await visit(ownerPage, `/match/${games[0]}`);
     await expect(ownerPage.getByRole("list", { name: "Participants" }).getByRole("listitem")).toHaveCount(4);
+    // The pod leads the page and links back to it.
+    await expect(ownerPage.getByRole("link", { name: pod.name, exact: true }).first()).toBeVisible();
     await capture(ownerPage, testInfo, "game-filled");
 
     await visit(ownerPage, `/player/${owner.username}`);
