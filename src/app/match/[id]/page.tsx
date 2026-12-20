@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getMatchById } from '@/lib/services'
 import { getActiveDecks } from '@/lib/supabase'
 import Link from 'next/link'
+import { Users } from 'lucide-react'
+import { ColorIdentity, RatingDelta } from '@/components/ui'
 import { Card, CardContent } from '@/components/ui/card'
 import { CommanderArt } from '@/components/ui/commander-art'
 import { FORMAT_SHORT, MetaBadge } from '@/components/match/match-preview-card'
@@ -96,48 +98,73 @@ export default async function MatchDetailsPage({ params }: PageProps) {
 
   return (
     <main className="max-w-4xl md:mx-auto w-full px-4 py-8 flex flex-col gap-5">
-      {/* Commander art strip, winner first and outlined */}
+      {/* The pod leads the page, and links back to it */}
+      {pod && !pod.is_personal && (
+        <Link
+          href={`/collections/${pod.id}`}
+          className="inline-flex w-fit items-center gap-2 font-display text-lg font-bold text-accent transition-colors hover:text-accent-fill"
+        >
+          <Users className="h-5 w-5" />
+          {pod.name}
+        </Link>
+      )}
+
+      {/* Commander strip, winners first: tags, pips, name and commander on the
+          art, each player's rating and change under it */}
       <div
-        className="grid gap-2"
-        style={{ gridTemplateColumns: `repeat(${Math.min(strip.length, 6)}, minmax(0, 1fr))` }}
+        className="grid grid-cols-[repeat(var(--cols-phone),minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:gap-3"
+        style={{ '--cols': Math.min(strip.length, 6), '--cols-phone': strip.length === 4 ? 2 : Math.min(strip.length, 3) } as React.CSSProperties}
       >
         {strip.map((p) => {
           const commander = p.deck?.commanderName ?? p.guestCommanderName ?? null
+          const colors = p.deck?.colorIdentity ?? []
+          const isYou = Boolean(user && p.userId === user.id)
           return (
-            <div
-              key={p.id}
-              className={cn(
-                'rounded-lg',
-                p.isWinner ? 'ring-2 ring-win' : user && p.userId === user.id ? 'ring-2 ring-accent-fill' : 'ring-1 ring-card-border',
+            <div key={p.id} className="min-w-0 space-y-1.5">
+              <div
+                className={cn(
+                  'relative rounded-lg',
+                  p.isWinner ? 'ring-2 ring-win' : isYou ? 'ring-2 ring-accent-fill' : 'ring-1 ring-card-border',
+                )}
+              >
+                <CommanderArt commanderName={commander} fallbackName={p.name} className="h-40 rounded-lg sm:h-64">
+                  {colors.length > 0 && <ColorIdentity colors={colors} size="sm" className="mb-0.5" />}
+                  <p className="truncate text-sm font-semibold text-white drop-shadow">{p.name}</p>
+                  <p className="truncate text-xs text-white/75">{commander ?? 'No commander logged'}</p>
+                </CommanderArt>
+                {(p.isWinner || isYou) && (
+                  <div className="absolute left-1.5 top-1.5 flex gap-1">
+                    {p.isWinner && (
+                      <span className="rounded bg-win px-1 text-[10px] font-bold leading-4 text-black">Won</span>
+                    )}
+                    {isYou && (
+                      <span className="rounded bg-accent-fill px-1 text-[10px] font-bold leading-4 text-white">You</span>
+                    )}
+                  </div>
+                )}
+              </div>
+              {p.ratingDelta && (
+                <div className="flex items-baseline justify-between gap-1 px-0.5">
+                  <span className="font-display text-sm font-semibold tabular-nums text-text-1">
+                    {p.ratingDelta.after.toLocaleString()}
+                  </span>
+                  <RatingDelta delta={p.ratingDelta.delta} size="sm" className="font-semibold" />
+                </div>
               )}
-            >
-              <CommanderArt commanderName={commander} fallbackName={p.name} className="h-44 rounded-lg sm:h-72">
-                <p className="truncate text-sm font-semibold text-white drop-shadow">{p.name}</p>
-              </CommanderArt>
             </div>
           )
         })}
       </div>
 
       {/* Winner headline and the game's facts as badges */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-win">{winners.length > 1 ? 'Winners' : 'Winner'}</p>
           <h1 className="font-display text-2xl font-bold text-text-1 sm:text-3xl">
             {winners.map((w) => w.name).join(', ') || 'No winner logged'}
           </h1>
-          {winners.length === 1 && (
-            <p className="text-text-2">
-              {winners[0].deck?.commanderName ?? winners[0].guestCommanderName ?? ''}
-            </p>
-          )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 sm:max-w-[55%] sm:justify-end">
-          {pod && !pod.is_personal && (
-            <Link href={`/collections/${pod.id}`}>
-              <MetaBadge className="hover:border-card-border-hi hover:text-text-1">{pod.name}</MetaBadge>
-            </Link>
-          )}
           <MetaBadge>{FORMAT_SHORT[match.formatSlug] ?? match.formatName}</MetaBadge>
           <MetaBadge>{match.participantCount}P</MetaBadge>
           {avgBracket !== null && isBracket(avgBracket) && <MetaBadge>{BRACKET_NAMES[avgBracket]}</MetaBadge>}
