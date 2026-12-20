@@ -320,6 +320,7 @@ export type Database = {
       }
       match_participants: {
         Row: {
+          bracket: number
           confirmed_at: string | null
           created_at: string | null
           deck_id: string | null
@@ -335,6 +336,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          bracket?: number
           confirmed_at?: string | null
           created_at?: string | null
           deck_id?: string | null
@@ -350,6 +352,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          bracket?: number
           confirmed_at?: string | null
           created_at?: string | null
           deck_id?: string | null

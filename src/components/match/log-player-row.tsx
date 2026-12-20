@@ -14,7 +14,7 @@ import {
 import { NewDeckSheet } from "@/components/deck/new-deck-sheet";
 import { searchCommanders, type ScryfallCard } from "@/lib/scryfall/api";
 import { BRACKET_NAMES } from "@/types";
-import type { DeckSummary } from "@/types";
+import type { Bracket, DeckSummary } from "@/types";
 import type { ParticipantSlot } from "./match-form-types";
 
 export function slotName(slot: ParticipantSlot): string {
@@ -43,6 +43,9 @@ interface LogPlayerRowProps {
   /** undefined: the deck isn't known; the player picks it when they confirm */
   onSelectDeck: (deckId: string | undefined) => void;
   onSelectGuestCommander: (name: string) => void;
+  /** The bracket this seat is logged with when it has no deck */
+  bracket: Bracket;
+  onSelectBracket: (bracket: Bracket) => void;
   /** Your row only: a deck made from the picker, added to your list */
   onDeckCreated?: (deck: DeckSummary) => void;
   /** Pentagram: seat number and the two enemies' names */
@@ -67,6 +70,8 @@ export function LogPlayerRow({
   onRemove,
   onSelectDeck,
   onSelectGuestCommander,
+  bracket,
+  onSelectBracket,
   onDeckCreated,
   seat,
 }: LogPlayerRowProps) {
@@ -199,10 +204,18 @@ export function LogPlayerRow({
           {commander?.commanderName ??
             (!isYou && !isGuest ? "Unknown deck" : "Pick a commander")}
         </button>
-        {deck && (
+        {deck ? (
           <span className="text-text-3 text-xs">
             {BRACKET_NAMES[deck.bracket]}
           </span>
+        ) : (
+          !isYou && (
+            <BracketPicker
+              name={name}
+              bracket={bracket}
+              onPick={onSelectBracket}
+            />
+          )
         )}
         {seat && (
           <span className="text-text-3 block truncate text-xs">
@@ -235,6 +248,68 @@ export function LogPlayerRow({
         <X className="h-4 w-4" />
       </button>
     </li>
+  );
+}
+
+// ============================================
+// Bracket for a seat with no deck
+// ============================================
+
+const BRACKETS: Bracket[] = [1, 2, 3, 4];
+
+/**
+ * The bracket a seat without a deck is logged with. It's locked with the
+ * game, so ratings don't move when the real deck is picked later.
+ */
+function BracketPicker({
+  name,
+  bracket,
+  onPick,
+}: {
+  name: string;
+  bracket: Bracket;
+  onPick: (bracket: Bracket) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${name}'s bracket: ${bracket} (${BRACKET_NAMES[bracket]}). Change bracket`}
+          className="text-text-3 hover:text-text-1 inline-flex items-center gap-1 text-xs"
+        >
+          {BRACKET_NAMES[bracket]}
+          <ChevronDown className="h-3 w-3" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={`${name}'s bracket`}
+        className="w-56 p-1.5"
+      >
+        <p className="text-text-3 px-2 pt-1 pb-1.5 text-xs">
+          Counts for this game&apos;s ratings, even once the deck is known
+        </p>
+        {BRACKETS.map((b) => (
+          <button
+            key={b}
+            type="button"
+            onClick={() => {
+              onPick(b);
+              setOpen(false);
+            }}
+            className={cn(
+              "hover:bg-bg-overlay flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm",
+              b === bracket && "bg-accent-dim",
+            )}
+          >
+            <span className="text-text-1 font-semibold">{BRACKET_NAMES[b]}</span>
+            <span className="text-text-3 font-data text-xs">{b}</span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }
 

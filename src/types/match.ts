@@ -2,7 +2,7 @@
  * Match and participant types
  */
 
-import type { ISODateString, UUID } from './common'
+import type { Bracket, ISODateString, UUID } from './common'
 import type { DeckSummary } from './deck'
 import type { FormatSlug, FormatSummary, MatchData, ParticipantData } from './format'
 import type { ProfileSummary } from './profile'
@@ -139,6 +139,8 @@ export type RegisteredParticipantInput = {
   userId: UUID
   deckId: UUID | null
   team?: string | null
+  /** Bracket for the seat when the deck isn't known; with a deck, the deck's counts */
+  bracket?: Bracket | null
 }
 
 /**
@@ -150,6 +152,8 @@ export type PlaceholderParticipantInput = {
   /** Commander the logger picked for the guest (card name), if any */
   commanderName?: string | null
   team?: string | null
+  /** The bracket the guest's deck plays at; 2 when not given */
+  bracket?: Bracket | null
 }
 
 /**

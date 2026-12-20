@@ -1,4 +1,4 @@
-import type { FriendshipStatus } from "@/types";
+import type { Bracket, FriendshipStatus } from "@/types";
 
 export type ParticipantSlot = {
   type: "empty" | "registered" | "placeholder";
@@ -11,6 +11,8 @@ export type ParticipantSlot = {
   placeholderName?: string;
   commanderName?: string;
   team?: string;
+  /** Bracket picked for a seat with no deck; unset means the player's last one in the pod, else 2 */
+  bracket?: Bracket;
   isWinner: boolean;
 };
 
