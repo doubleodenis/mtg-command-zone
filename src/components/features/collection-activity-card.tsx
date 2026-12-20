@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { RatingDelta } from '@/components/ui'
 import { ordinal, rankClass } from '@/lib/rank'
 import { cn } from '@/lib/utils'
 import type { CollectionActivity } from '@/types'
@@ -52,22 +51,18 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
             </p>
           </div>
           <div className="text-right">
-            <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
-            <p className="text-xs text-text-3">games</p>
+            <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.gamesPlayed}</p>
+            <p className="text-xs text-text-3">{userStats.gamesPlayed === 1 ? 'game' : 'games'}</p>
           </div>
           <div className="text-right">
-            <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
+            <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.winRate}%</p>
             <p className="text-xs text-text-3">WR</p>
           </div>
           <div className="text-right">
             <p className="font-display text-2xl font-bold leading-none tabular-nums text-text-1">
               {userStats.rating.toLocaleString()}
             </p>
-            {userStats.ratingDelta !== 0 ? (
-              <RatingDelta delta={userStats.ratingDelta} size="sm" className="mt-1 font-data text-xs font-semibold" />
-            ) : (
-              <p className="mt-1 text-xs text-text-3">rating</p>
-            )}
+            <p className="mt-1 text-xs text-text-3">rating</p>
           </div>
         </div>
       </Link>
@@ -96,28 +91,24 @@ export function PodStandingRow({ activity, compact = false }: PodStandingRowProp
             </span>
           )}
         </div>
-        <p className="truncate text-sm text-text-2">
-          {userStats.rank ? `${ordinal(userStats.rank)} of ${userStats.rankedCount}` : 'No rated games yet'}
+        <p className="flex gap-3 truncate text-sm text-text-2">
+          <span className="tabular-nums">{userStats.rank ? `${userStats.rankedCount} ranked` : 'Unranked'}</span>
           {userStats.lastPlayedAt && (
-            <span className="text-text-3">{`, last game ${shortDate(userStats.lastPlayedAt)}`}</span>
+            <span className="text-text-3 tabular-nums">{shortDate(userStats.lastPlayedAt)}</span>
           )}
         </p>
       </div>
       <div className="hidden w-16 shrink-0 text-right sm:block">
-        <p className="font-data text-base text-text-1">{userStats.gamesPlayed}</p>
-        <p className="text-xs text-text-3">games</p>
+        <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.gamesPlayed}</p>
+        <p className="text-xs text-text-3">{userStats.gamesPlayed === 1 ? 'game' : 'games'}</p>
       </div>
       <div className="w-12 shrink-0 text-right sm:w-16">
-        <p className="font-data text-base text-text-1">{userStats.winRate}%</p>
+        <p className="font-display text-base font-semibold tabular-nums text-text-1">{userStats.winRate}%</p>
         <p className="text-xs text-text-3">WR</p>
       </div>
       <div className="w-20 shrink-0 text-right sm:w-24">
         <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{userStats.rating.toLocaleString()}</p>
-        {userStats.ratingDelta !== 0 ? (
-          <RatingDelta delta={userStats.ratingDelta} size="sm" className="font-data text-sm font-semibold" />
-        ) : (
-          <p className="text-xs text-text-3">rating</p>
-        )}
+        <p className="text-xs text-text-3">rating</p>
       </div>
     </Link>
   )

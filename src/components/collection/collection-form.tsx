@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
@@ -198,30 +200,22 @@ export function CollectionForm({
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
-            <input
-              type="checkbox"
+            <Checkbox
               id="collection-public"
               checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-              className={cn(
-                "mt-1 h-5 w-5 rounded",
-                "border-2 border-card-border bg-card",
-                "checked:bg-accent-fill checked:border-accent",
-                "focus:outline-none focus:border-accent",
-                "cursor-pointer transition-colors"
-              )}
+              onCheckedChange={setIsPublic}
+              className="mt-0.5"
             />
             <div>
               <label
                 htmlFor="collection-public"
                 className="text-text-1 font-medium cursor-pointer"
               >
-                Public collection
+                Public pod
               </label>
               <p className="text-text-2 text-sm mt-0.5">
-                Public collections appear in search results and anyone can view
-                the leaderboard. Private collections are only visible to
-                members.
+                Public pods show up in search and anyone can see the leaderboard.
+                Private pods are only visible to members.
               </p>
             </div>
           </div>
@@ -235,18 +229,11 @@ export function CollectionForm({
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
-            <input
-              type="checkbox"
+            <Checkbox
               id="require-confirmation"
               checked={requireConfirmation}
-              onChange={(e) => setRequireConfirmation(e.target.checked)}
-              className={cn(
-                "mt-1 h-5 w-5 rounded",
-                "border-2 border-card-border bg-card",
-                "checked:bg-accent-fill checked:border-accent",
-                "focus:outline-none focus:border-accent",
-                "cursor-pointer transition-colors"
-              )}
+              onCheckedChange={setRequireConfirmation}
+              className="mt-0.5"
             />
             <div>
               <label
