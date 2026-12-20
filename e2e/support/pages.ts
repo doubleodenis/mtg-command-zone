@@ -69,7 +69,8 @@ export async function signIn(page: Page, user: TestUser): Promise<void> {
  * usual commander comes with them) instead of typing a new guest.
  */
 export type GuestSlot = { guest: string; commander?: string; fromPod?: boolean };
-export type PlayerSlot = { user: TestUser; deck: string; self?: boolean };
+/** A player with an account. Without `deck`, their deck stays unknown and they pick it when they confirm. */
+export type PlayerSlot = { user: TestUser; deck?: string; self?: boolean };
 
 /**
  * Logs a Free For All game through the real form and returns the new match id.
@@ -103,10 +104,10 @@ export async function logFreeForAllMatch(
       await addPlayer(page, player);
     }
     const row = rows.nth(index);
-    if ("user" in player) {
+    if ("user" in player && player.deck) {
       await row.getByRole("button", { name: /^Pick (your|.+'s) commander$/ }).click();
       await page.getByRole("listbox").getByRole("option", { name: new RegExp(escapeRegExp(player.deck)) }).click();
-    } else if (player.commander && !player.fromPod) {
+    } else if ("guest" in player && player.commander && !player.fromPod) {
       await row.getByRole("button", { name: /^Pick (your|.+'s) commander$/ }).click();
       const picker = page.getByRole("dialog").filter({ has: page.getByLabel("Search commanders") });
       await picker.getByLabel("Search commanders").fill(player.commander);

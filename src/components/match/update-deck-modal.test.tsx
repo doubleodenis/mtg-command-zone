@@ -50,7 +50,8 @@ describe("UpdateDeckModal", () => {
         isConfirmed={false}
       />
     );
-    expect(screen.getByText("No decks available")).toBeInTheDocument();
+    expect(screen.getByText("You don't have a deck yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New deck" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm & Update" })).toBeDisabled();
   });
 });
