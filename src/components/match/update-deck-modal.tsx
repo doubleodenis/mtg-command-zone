@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ColorIdentity } from "@/components/ui/mana-pip";
 import { BracketIndicator } from "@/components/ui/bracket-indicator";
 import { updateMatchParticipantDeck, confirmMatch } from "@/app/actions/match";
+import { NewDeckSheet } from "@/components/deck/new-deck-sheet";
+import { Plus } from "lucide-react";
 import type { DeckSummary } from "@/types";
 import { PLACEHOLDER_DECK_NAME } from "@/types/deck";
 import type { ManaColor } from "@/app/_design-system";
@@ -35,9 +37,13 @@ export function UpdateDeckModal({
 }: UpdateDeckModalProps) {
   // Spec F4: the Unknown Deck placeholder is never a deck you can pick or
   // confirm with, and is never preselected.
+  // Decks made from this modal, so a player who hasn't added the deck they
+  // played can make it here and confirm with it.
+  const [createdDecks, setCreatedDecks] = React.useState<DeckSummary[]>([]);
+  const [newDeckOpen, setNewDeckOpen] = React.useState(false);
   const selectableDecks = React.useMemo(
-    () => decks.filter((d) => d.deckName !== PLACEHOLDER_DECK_NAME),
-    [decks]
+    () => [...decks, ...createdDecks].filter((d) => d.deckName !== PLACEHOLDER_DECK_NAME),
+    [decks, createdDecks]
   );
   const initialDeckId = selectableDecks.some((d) => d.id === currentDeckId) ? currentDeckId : null;
 
@@ -92,6 +98,7 @@ export function UpdateDeckModal({
   if (!isOpen) return null;
 
   return (
+    <>
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* Backdrop */}
       <div 
@@ -160,13 +167,20 @@ export function UpdateDeckModal({
               ))}
             </div>
           ) : (
-            <div className="text-center py-8">
-              <p className="text-text-2">No decks available</p>
-              <p className="text-sm text-text-3 mt-1">
-                Create a deck first to update this slot
-              </p>
+            <div className="text-center py-6">
+              <p className="text-text-2">You don&apos;t have a deck yet</p>
             </div>
           )}
+          <div className="pb-4">
+            <button
+              type="button"
+              onClick={() => setNewDeckOpen(true)}
+              className="text-accent hover:bg-bg-raised flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm font-semibold"
+            >
+              <Plus className="h-4 w-4" />
+              New deck
+            </button>
+          </div>
         </CardContent>
 
         {/* Actions */}
@@ -186,5 +200,14 @@ export function UpdateDeckModal({
         </div>
       </Card>
     </div>
+    <NewDeckSheet
+      open={newDeckOpen}
+      onOpenChange={setNewDeckOpen}
+      onCreated={(created) => {
+        setCreatedDecks((prev) => [...prev, created]);
+        setSelectedDeckId(created.id);
+      }}
+    />
+    </>
   );
 }

@@ -11,8 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { DeckForm } from "@/components/deck/deck-form";
+import { NewDeckSheet } from "@/components/deck/new-deck-sheet";
 import { searchCommanders, type ScryfallCard } from "@/lib/scryfall/api";
 import { BRACKET_NAMES } from "@/types";
 import type { DeckSummary } from "@/types";
@@ -41,7 +40,8 @@ interface LogPlayerRowProps {
   decks: DeckSummary[];
   onToggleWinner: () => void;
   onRemove: () => void;
-  onSelectDeck: (deckId: string) => void;
+  /** undefined: the deck isn't known; the player picks it when they confirm */
+  onSelectDeck: (deckId: string | undefined) => void;
   onSelectGuestCommander: (name: string) => void;
   /** Your row only: a deck made from the picker, added to your list */
   onDeckCreated?: (deck: DeckSummary) => void;
@@ -162,18 +162,14 @@ export function LogPlayerRow({
       </Popover>
 
       {isYou && onDeckCreated && (
-        <Sheet open={newDeckOpen} onOpenChange={setNewDeckOpen}>
-          <SheetContent title="New deck">
-            <DeckForm
-              onCreated={(created) => {
-                onDeckCreated(created);
-                onSelectDeck(created.id);
-                setNewDeckOpen(false);
-              }}
-              onCancel={() => setNewDeckOpen(false)}
-            />
-          </SheetContent>
-        </Sheet>
+        <NewDeckSheet
+          open={newDeckOpen}
+          onOpenChange={setNewDeckOpen}
+          onCreated={(created) => {
+            onDeckCreated(created);
+            onSelectDeck(created.id);
+          }}
+        />
       )}
 
       <div className="min-w-0 flex-1">
@@ -195,12 +191,13 @@ export function LogPlayerRow({
           onClick={() => setPickerOpen(true)}
           className={cn(
             "block max-w-full truncate text-left text-sm",
-            commander
+            commander || (!isYou && !isGuest)
               ? "text-text-2 hover:text-text-1"
               : "text-accent hover:underline",
           )}
         >
-          {commander?.commanderName ?? "Pick a commander"}
+          {commander?.commanderName ??
+            (!isYou && !isGuest ? "Unknown deck" : "Pick a commander")}
         </button>
         {deck && (
           <span className="text-text-3 text-xs">
@@ -257,9 +254,30 @@ function DeckList({
   isYou: boolean;
   name: string;
   selectedId?: string;
-  onPick: (deckId: string) => void;
+  onPick: (deckId: string | undefined) => void;
   onNewDeck?: () => void;
 }) {
+  // Someone else's deck can stay unknown; they pick it when they confirm.
+  const unknownOption = !isYou && (
+    <button
+      type="button"
+      role="option"
+      aria-selected={!selectedId}
+      onClick={() => onPick(undefined)}
+      className={cn(
+        "hover:bg-bg-overlay flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors",
+        !selectedId && "bg-accent-dim",
+      )}
+    >
+      <span className="border-card-border text-text-3 flex h-10 w-14 shrink-0 items-center justify-center rounded-md border border-dashed font-display text-lg font-bold">
+        ?
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="text-text-1 block truncate text-sm font-semibold">Unknown deck</span>
+        <span className="text-text-2 block truncate text-xs">{name} picks it when they confirm</span>
+      </span>
+    </button>
+  );
   const newDeckButton = onNewDeck && (
     <button
       type="button"
@@ -287,7 +305,7 @@ function DeckList({
           ))
         ) : (
           <p className="text-text-2">
-            They can pick one later from the game&apos;s page.
+            They pick or make one when they confirm the game.
           </p>
         )}
       </div>
@@ -301,6 +319,7 @@ function DeckList({
         role="listbox"
         aria-label={`${isYou ? "Your" : `${name}'s`} decks`}
       >
+        {unknownOption}
         {decks.map((deck) => (
           <button
             key={deck.id}
