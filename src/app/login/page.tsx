@@ -314,7 +314,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center p-4">
       <Link href="/" className="mb-6 text-wordmark text-xl text-text-1">
-        CommandZone
+        Command<span className="text-accent">Zone</span>
       </Link>
 
       <Card className="w-full max-w-md p-6">
