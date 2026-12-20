@@ -161,3 +161,16 @@ export async function clientAs(user: TestUser): Promise<SupabaseClient<Database>
   if (error) throw new Error(`clientAs(${user.username}) failed: ${error.message}`);
   return client;
 }
+
+/** The pod's invite link token (migration 040), made directly. */
+export async function createPodInvite(podId: string, createdBy: string): Promise<string> {
+  const { data, error } = await admin()
+    .from("pod_invites")
+    .upsert({ collection_id: podId, created_by: createdBy }, { onConflict: "collection_id" })
+    .select("token")
+    .single();
+  if (error || !data) {
+    throw new Error(`createPodInvite failed: ${error?.message}`);
+  }
+  return data.token;
+}

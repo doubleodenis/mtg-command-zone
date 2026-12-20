@@ -3,10 +3,11 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { X, Search } from 'lucide-react'
+import { X, Search, Link2, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { inviteCollectionMember } from '@/app/actions/collection'
+import { getPodInviteLink } from '@/app/actions/pod-player'
 import { createClient } from '@/lib/supabase/client'
 
 type FriendResult = {
@@ -35,6 +36,31 @@ export function InviteMemberModal({
   const [isInviting, setIsInviting] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const router = useRouter()
+
+  // The pod's invite link, made the first time the modal opens
+  const [inviteLink, setInviteLink] = React.useState<string | null>(null)
+  const [linkError, setLinkError] = React.useState<string | null>(null)
+  const [copied, setCopied] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!isOpen || inviteLink) return
+    let cancelled = false
+    getPodInviteLink(collectionId).then((result) => {
+      if (cancelled) return
+      if (result.success) setInviteLink(`${window.location.origin}${result.data}`)
+      else setLinkError(result.error)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, inviteLink, collectionId])
+
+  const copyLink = async () => {
+    if (!inviteLink) return
+    await navigator.clipboard.writeText(inviteLink)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 2000)
+  }
 
   // Search for friends to invite
   React.useEffect(() => {
@@ -126,6 +152,42 @@ export function InviteMemberModal({
               {error}
             </div>
           )}
+
+          {/* The pod's invite link: anyone who opens it can join, or ask to be one of the pod's guests */}
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-text-1">Invite link</p>
+            <div className="flex items-center gap-2">
+              <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-card-border bg-surface px-3">
+                <Link2 className="h-4 w-4 shrink-0 text-text-3" />
+                <span className="truncate text-sm text-text-2" data-testid="pod-invite-link">
+                  {inviteLink ?? linkError ?? 'Making the link...'}
+                </span>
+              </div>
+              <Button
+                onClick={copyLink}
+                disabled={!inviteLink}
+                aria-label={copied ? 'Invite link copied' : 'Copy invite link'}
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    Copied
+                  </>
+                ) : (
+                  'Copy'
+                )}
+              </Button>
+            </div>
+            <p className="text-xs text-text-3">
+              Anyone with the link can join. Guests can ask to claim their games; you approve each one.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-text-3">
+            <span className="h-px flex-1 bg-card-border" />
+            or invite a player
+            <span className="h-px flex-1 bg-card-border" />
+          </div>
 
           {/* Search input */}
           <div className="relative">

@@ -97,6 +97,8 @@ export type {
   PendingMatchApproval,
   PodPlayer,
   PodPlayerInvite,
+  PodInvite,
+  PodInviteGuest,
   PodPlayerClaimRequest,
   PodPlayerClaimStatus,
   UpdateCollectionPayload,
