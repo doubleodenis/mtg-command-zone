@@ -56,11 +56,11 @@ export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
       </div>
 
       <div className="hidden w-16 shrink-0 text-right sm:block">
-        <p className="font-data text-base text-text-1">{entry.matchesPlayed}</p>
-        <p className="text-xs text-text-3">games</p>
+        <p className="font-display text-base font-semibold tabular-nums text-text-1">{entry.matchesPlayed}</p>
+        <p className="text-xs text-text-3">{entry.matchesPlayed === 1 ? 'game' : 'games'}</p>
       </div>
       <div className="w-14 shrink-0 text-right sm:w-16">
-        <p className="font-data text-base text-text-1">{entry.winRate}%</p>
+        <p className="font-display text-base font-semibold tabular-nums text-text-1">{entry.winRate}%</p>
         <p className="text-xs text-text-3">WR</p>
       </div>
       <div className="w-16 shrink-0 text-right sm:w-24">

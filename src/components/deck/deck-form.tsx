@@ -39,6 +39,8 @@ interface DeckFormProps {
   onCancel?: () => void;
   /** Retire/reactivate handler */
   onToggleActive?: (active: boolean) => Promise<void>;
+  /** Called with the new deck instead of going to /decks (used inside the log form) */
+  onCreated?: (deck: Deck) => void;
   className?: string;
 }
 
@@ -62,6 +64,7 @@ export function DeckForm({
   onSubmit,
   onCancel,
   onToggleActive,
+  onCreated,
   className,
 }: DeckFormProps) {
   const router = useRouter();
@@ -164,6 +167,10 @@ export function DeckForm({
 
           if (!result.success) {
             throw new Error(result.error);
+          }
+          if (onCreated) {
+            onCreated(result.data);
+            return;
           }
         }
 

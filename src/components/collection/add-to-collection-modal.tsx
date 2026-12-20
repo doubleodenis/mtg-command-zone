@@ -71,7 +71,7 @@ export function AddToCollectionModal({
     if (result.success) {
       const message =
         result.data.status === "pending"
-          ? "Match submitted for approval"
+          ? "Sent to the pod owner for approval"
           : "Added to pod";
       setSuccessMessage(message);
       
@@ -120,7 +120,7 @@ export function AddToCollectionModal({
             <div>
               <CardTitle>Add to a pod</CardTitle>
               <CardDescription>
-                Choose a collection to add this match to
+                Pick a pod for this game
               </CardDescription>
             </div>
             <Button
@@ -164,9 +164,9 @@ export function AddToCollectionModal({
           {/* Empty state */}
           {!isLoading && collections.length === 0 && (
             <div className="text-center py-8">
-              <p className="text-text-3 mb-2">No collections available</p>
+              <p className="text-text-3 mb-2">No other pods yet</p>
               <p className="text-sm text-text-3">
-                Create a collection first to add matches to it.
+                Make a pod first to add games to it.
               </p>
             </div>
           )}
@@ -175,7 +175,7 @@ export function AddToCollectionModal({
           {!isLoading && availableCollections.length > 0 && (
             <div className="space-y-3">
               <p className="text-sm font-medium text-text-2">
-                Available Collections
+                Your pods
               </p>
               {availableCollections.map((collection) => (
                 <CollectionOptionCard
@@ -192,7 +192,7 @@ export function AddToCollectionModal({
           {!isLoading && addedCollections.length > 0 && (
             <div className="mt-6 space-y-3">
               <p className="text-sm font-medium text-text-3">
-                Already Added
+                Already in
               </p>
               {addedCollections.map((collection) => (
                 <CollectionOptionCard
@@ -257,8 +257,8 @@ function CollectionOptionCard({
             </p>
           )}
           <div className="flex items-center gap-3 mt-2 text-xs text-text-3">
-            <span>{collection.memberCount} members</span>
-            <span>{collection.matchCount} matches</span>
+            <span>{collection.memberCount} {collection.memberCount === 1 ? "member" : "members"}</span>
+            <span>{collection.matchCount} {collection.matchCount === 1 ? "game" : "games"}</span>
             {!disabled && (
               <Badge variant="outline" className="text-xs">
                 {permissionLabel}
