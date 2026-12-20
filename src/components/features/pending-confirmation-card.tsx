@@ -8,6 +8,8 @@ import { FormatBadge, ConfirmationStatus, Select } from '@/components/ui'
 import { formatRelativeTime } from '@/lib/utils'
 import { confirmMatch } from '@/app/actions/match'
 import { PLACEHOLDER_DECK_NAME } from '@/types/deck'
+import { NewDeckSheet } from '@/components/deck/new-deck-sheet'
+import { Plus } from 'lucide-react'
 import type { PendingConfirmation } from '@/types'
 
 type PendingConfirmationCardProps = {
@@ -27,10 +29,13 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
   const [error, setError] = React.useState<string | null>(null)
   const [result, setResult] = React.useState<{ delta: number | null } | null>(null)
 
+  const [createdDecks, setCreatedDecks] = React.useState<typeof userDecks>([])
+  const [newDeckOpen, setNewDeckOpen] = React.useState(false)
+
   // The Unknown Deck placeholder isn't offered as a deck to pick.
   const selectableDecks = React.useMemo(
-    () => userDecks.filter((d) => d.deckName !== PLACEHOLDER_DECK_NAME),
-    [userDecks]
+    () => [...userDecks, ...createdDecks].filter((d) => d.deckName !== PLACEHOLDER_DECK_NAME),
+    [userDecks, createdDecks]
   )
 
   const confirmationStatus = match.isFullyConfirmed 
@@ -56,8 +61,8 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
   }
 
   const onConfirmClick = () => {
-    // Offer to pick a deck first when none is set; picking one is optional.
-    if (!confirmation.hasDeckAssigned && selectableDecks.length > 0) {
+    // A game confirms with the deck you played: pick or make one when none is set.
+    if (!confirmation.hasDeckAssigned) {
       setShowDeckSelect(true)
       return
     }
@@ -97,22 +102,40 @@ export function PendingConfirmationCard({ confirmation, userDecks = [] }: Pendin
     return (
       <Card className="border-accent/30 bg-accent/5">
         <CardContent className="p-4 space-y-3">
-          <p className="text-sm font-medium text-text-1">Which deck did you play? (optional)</p>
-          <Select
-            value={selectedDeck}
-            onChange={(value) => setSelectedDeck(value)}
-            placeholder="Choose a deck..."
-            options={selectableDecks.map((deck) => ({
-              value: deck.id,
-              label: `${deck.commanderName}${deck.deckName ? ` (${deck.deckName})` : ''}`,
-            }))}
+          <p className="text-sm font-medium text-text-1">Which deck did you play?</p>
+          {selectableDecks.length > 0 && (
+            <Select
+              value={selectedDeck}
+              onChange={(value) => setSelectedDeck(value)}
+              placeholder="Choose a deck..."
+              options={selectableDecks.map((deck) => ({
+                value: deck.id,
+                label: `${deck.commanderName}${deck.deckName ? ` (${deck.deckName})` : ''}`,
+              }))}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setNewDeckOpen(true)}
+            className="text-accent hover:text-accent-fill flex items-center gap-1.5 text-sm font-semibold"
+          >
+            <Plus className="h-4 w-4" />
+            New deck
+          </button>
+          <NewDeckSheet
+            open={newDeckOpen}
+            onOpenChange={setNewDeckOpen}
+            onCreated={(created) => {
+              setCreatedDecks((prev) => [...prev, created])
+              setSelectedDeck(created.id)
+            }}
           />
           <div className="flex gap-2 justify-end">
             <Button size="sm" variant="secondary" onClick={() => setShowDeckSelect(false)}>
               Cancel
             </Button>
-            <Button size="sm" onClick={() => handleConfirm(selectedDeck || undefined)} disabled={isConfirming}>
-              {isConfirming ? 'Confirming...' : selectedDeck ? 'Confirm' : 'Confirm without a deck'}
+            <Button size="sm" onClick={() => handleConfirm(selectedDeck)} disabled={isConfirming || !selectedDeck}>
+              {isConfirming ? 'Confirming...' : 'Confirm'}
             </Button>
           </div>
         </CardContent>

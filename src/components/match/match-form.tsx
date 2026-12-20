@@ -297,12 +297,13 @@ export function MatchForm({
           username: player.username,
           displayName: player.displayName ?? undefined,
           avatarUrl: player.avatarUrl ?? undefined,
+          // Their deck from their last game in this pod, else unknown: owning
+          // one deck doesn't mean they played it, and they pick it when they
+          // confirm.
           deckId:
             lastDeck && decks.some((d) => d.id === lastDeck)
               ? lastDeck
-              : decks.length === 1
-                ? decks[0].id
-                : undefined,
+              : undefined,
           isWinner: false,
         });
       } else {

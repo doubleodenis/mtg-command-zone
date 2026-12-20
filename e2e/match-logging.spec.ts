@@ -120,7 +120,8 @@ test.describe("logging and confirming a game", () => {
       loggerPage,
       [
         { user: logger, deck: "Atraxa", self: true },
-        { user: other, deck: "Edgar" },
+        // The logger doesn't know which deck they played; they pick it when they confirm.
+        { user: other },
         { guest: "Jake", commander: "Krenko, Mob Boss" },
       ],
       0,
@@ -157,6 +158,8 @@ test.describe("logging and confirming a game", () => {
     await otherRow
       .getByRole("button", { name: "Update deck and confirm" })
       .click();
+    // The deck wasn't known, so confirming asks for it, with a way to make one.
+    await expect(otherPage.getByRole("button", { name: "New deck" })).toBeVisible();
     await otherPage.getByRole("button", { name: /Vampires/ }).click();
     await otherPage.getByRole("button", { name: "Confirm & Update" }).click();
     await expect(

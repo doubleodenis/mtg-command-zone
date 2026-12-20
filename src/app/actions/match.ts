@@ -205,6 +205,11 @@ export async function confirmMatch(
     };
   }
 
+  // A seat confirms with the deck that was played.
+  if (!deckId && !participant.deck_id) {
+    return { success: false, error: "Pick the deck you played" };
+  }
+
   if (deckId && deckId !== participant.deck_id) {
     const updateResult = await updateParticipantDeck(
       supabase,
