@@ -4,11 +4,22 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { joinPodByInvite, requestPodGuestClaim } from "@/app/actions/pod-player";
+import {
+  joinPodByInvite,
+  requestPodGuestClaim,
+} from "@/app/actions/pod-player";
 import type { PodInviteGuest, PodPlayerClaimStatus } from "@/types";
 
 /** Join the pod, then open it. */
-export function JoinPodButton({ token, podName }: { token: string; podName: string }) {
+export function JoinPodButton({
+  token,
+  podName,
+  variant = "primary",
+}: {
+  token: string;
+  podName: string;
+  variant?: "primary" | "secondary";
+}) {
   const router = useRouter();
   const [isJoining, setIsJoining] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -27,7 +38,7 @@ export function JoinPodButton({ token, podName }: { token: string; podName: stri
 
   return (
     <div className="space-y-1">
-      <Button onClick={join} disabled={isJoining}>
+      <Button variant={variant} onClick={join} disabled={isJoining}>
         {isJoining ? "Joining..." : `Join ${podName}`}
       </Button>
       {error && (
@@ -54,7 +65,9 @@ export function PodGuestClaimList({
   isOwner: boolean;
 }) {
   const router = useRouter();
-  const [statuses, setStatuses] = React.useState<Record<string, PodPlayerClaimStatus | null>>(() =>
+  const [statuses, setStatuses] = React.useState<
+    Record<string, PodPlayerClaimStatus | null>
+  >(() =>
     Object.fromEntries(guests.map((g) => [g.podPlayerId, g.requestStatus])),
   );
   const [sending, setSending] = React.useState<string | null>(null);
@@ -86,21 +99,31 @@ export function PodGuestClaimList({
               <li
                 key={guest.podPlayerId}
                 data-testid="invite-guest"
-                className="flex items-center gap-3 border-card-border px-4 py-3 not-first:border-t"
+                className="border-card-border flex items-center gap-3 px-4 py-3 not-first:border-t"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold text-text-1">{guest.displayName}</p>
-                  <p className="truncate text-sm text-text-2">
-                    {guest.commanderNames.length > 0 ? guest.commanderNames.join(", ") : "No commander logged"}
+                  <p className="text-text-1 truncate font-bold">
+                    {guest.displayName}
+                  </p>
+                  <p className="text-text-2 truncate text-sm">
+                    {guest.commanderNames.length > 0
+                      ? guest.commanderNames.join(", ")
+                      : "No commander logged"}
                   </p>
                 </div>
                 <div className="w-14 shrink-0 text-right">
-                  <p className="font-display text-base font-semibold tabular-nums text-text-1">{guest.matchCount}</p>
-                  <p className="text-xs text-text-3">{guest.matchCount === 1 ? "game" : "games"}</p>
+                  <p className="font-display text-text-1 text-base font-semibold tabular-nums">
+                    {guest.matchCount}
+                  </p>
+                  <p className="text-text-3 text-xs">
+                    {guest.matchCount === 1 ? "game" : "games"}
+                  </p>
                 </div>
                 <div className="w-32 shrink-0 text-right">
                   {status === "pending" ? (
-                    <span className="text-sm font-semibold text-gold">Waiting for owner</span>
+                    <span className="text-gold text-sm font-semibold">
+                      Waiting for owner
+                    </span>
                   ) : (
                     <Button
                       size="sm"
@@ -109,10 +132,14 @@ export function PodGuestClaimList({
                       disabled={sending !== null}
                       aria-label={`I'm ${guest.displayName}`}
                     >
-                      {sending === guest.podPlayerId ? "Sending..." : "That's me"}
+                      {sending === guest.podPlayerId
+                        ? "Sending..."
+                        : "That's me"}
                     </Button>
                   )}
-                  {status === "declined" && <p className="mt-1 text-xs text-loss">Declined last time</p>}
+                  {status === "declined" && (
+                    <p className="text-loss mt-1 text-xs">Declined last time</p>
+                  )}
                 </div>
               </li>
             );
@@ -125,7 +152,9 @@ export function PodGuestClaimList({
         </p>
       )}
       {!isOwner && Object.values(statuses).includes("pending") && (
-        <p className="text-sm text-text-3">You&apos;ll get a notification when the pod owner answers.</p>
+        <p className="text-text-3 text-sm">
+          You&apos;ll get a notification when the pod owner answers.
+        </p>
       )}
     </div>
   );
