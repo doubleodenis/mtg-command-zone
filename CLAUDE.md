@@ -140,14 +140,14 @@ Ratings live in pods only. The math is in `src/lib/rating.ts` (pure functions, u
 **Formula:** `Δ = round(K × (Actual − Expected))`
 
 - **Expected score** — `factor / sum(all factors)` with `factor = 10^(effective/400)`, the logistic Elo curve extended to N players
-- **Effective rating** — `rating + 100 × (bracket − 2)`; a deck with no bracket counts as 2. Brackets only shift the expected score
+- **Effective rating** — `rating + 100 × (bracket − 2)`, using the seat's bracket (`match_participants.bracket`), locked when the game is logged: the deck's bracket then, or for a seat with no deck (unknown deck, guest) the bracket the logger picks, defaulting to the player's last one in the pod, else 2. Picking the deck later or editing a deck's bracket never changes past ratings (migration 039). Brackets only shift the expected score
 - **K factor** — 32 (0–20 games), 24 (21–50), 16 (51+). Default rating 1000
 
 **Scope** — One rating per pod player per format per pod (`pod_ratings`), for every pod player, guests included. Each player also has a combined pod rating: the games-weighted average of their format ratings (`pod_player_ratings` view). The pod leaderboard leads with the combined rating and can switch to one format. There are no global ratings or global leaderboards; the personal page shows raw stats across pods (games, win rate, best commander) and the player's rating in each pod the viewer can see.
 
 **What counts** — A game counts in pod P when `matches.pod_id = P` and its `collection_matches` row for P is approved. A seat is rated when it is a guest or has `confirmed_at` set. Games are replayed in `played_at`, then `id`, order.
 
-**When ratings change** — Triggers replay a whole pod, in the same transaction, whenever its matches, seats, approvals or deck brackets change. Nothing is written at confirm time and there are no dirty flags. `pod_rating_history` holds one row per rated seat with its before, after and delta.
+**When ratings change** — Triggers replay a whole pod, in the same transaction, whenever its matches, seats or approvals change. Nothing is written at confirm time and there are no dirty flags. `pod_rating_history` holds one row per rated seat with its before, after and delta.
 
 **Nightly replay** — The **Nightly Rating Recalc** GitHub Action (`.github/workflows/nightly-rating-recalc.yml`, 04:00 UTC) runs `scripts/recalculate-ratings.ts`, which calls `replay_all_pod_ratings` (service role only) as a safety net. Local non-dry runs refuse non-local hosts outside GitHub Actions (`--confirm-host` is break-glass). Runbook: `docs/runbooks/rating-recalc.md`.
 
@@ -178,7 +178,7 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 
 **Placeholder participant** — A guest slot in a match (`placeholder_name`, `guest_commander_name`), linked to its pod player by `match_participants.pod_player_id`.
 
-**Placeholder deck** — `"Unknown Deck"` sentinel. Any linked participant can retroactively update their slot to the real deck; the pod's ratings replay at once.
+**Placeholder deck** — `"Unknown Deck"` sentinel. When logging, another player's deck can stay unknown; they must pick or make one to confirm. Setting the real deck later doesn't change ratings: the seat's bracket was locked when logged.
 
 **Confirmation model** — Per pod (`require_confirmation`, off by default). The logger's seat always counts. With confirmation on, other players confirm from the bell, and a match can be partially confirmed.
 
@@ -210,7 +210,7 @@ Phases 1–10 are complete. Active work:
 - None currently tracked.
 
 **Resolved (previously listed here, verified fixed in code):**
-- Deck bracket update not recalculating ratings, nightly dirty-match recalc not running, missing `algorithm_version` stamps — all historical; the global rating tables, dirty flags, `/api/debug/recalculate` and `MatchDebugPanel` were removed in migration 034, and a bracket change now replays the pod at once
+- Deck bracket update not recalculating ratings, nightly dirty-match recalc not running, missing `algorithm_version` stamps — all historical; the global rating tables, dirty flags, `/api/debug/recalculate` and `MatchDebugPanel` were removed in migration 034, and since migration 039 a seat keeps the bracket it was logged with, so deck bracket edits no longer touch past games
 
 ---
 

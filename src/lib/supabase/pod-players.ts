@@ -16,6 +16,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import type {
+  Bracket,
   PodPlayer,
   PodPlayerClaimRequest,
   PodPlayerClaimStatus,
@@ -284,6 +285,13 @@ export type PodRecentPlay = {
   lastFormatId: string | null;
   lastDeckByUser: Record<string, string>;
   lastPlayedByPodPlayer: Record<string, string>;
+  /**
+   * The bracket each player's seat was logged with last time, by user id for
+   * players with an account and by lower-case name for guests. Seeds the
+   * bracket of a seat whose deck isn't known.
+   */
+  lastBracketByUser: Record<string, Bracket>;
+  lastBracketByGuest: Record<string, Bracket>;
 };
 
 export async function getPodRecentPlay(
@@ -293,7 +301,7 @@ export async function getPodRecentPlay(
   const { data, error } = await client
     .from("matches")
     .select(
-      "format_id, played_at, participants:match_participants!match_participants_match_id_fkey(user_id, deck_id, pod_player_id)",
+      "format_id, played_at, participants:match_participants!match_participants_match_id_fkey(user_id, deck_id, pod_player_id, placeholder_name, bracket)",
     )
     .eq("pod_id", collectionId)
     .order("played_at", { ascending: false })
@@ -310,6 +318,8 @@ export async function getPodRecentPlay(
       user_id: string | null;
       deck_id: string | null;
       pod_player_id: string | null;
+      placeholder_name: string | null;
+      bracket: number;
     }>;
   };
 
@@ -318,6 +328,8 @@ export async function getPodRecentPlay(
     lastFormatId: rows[0]?.format_id ?? null,
     lastDeckByUser: {},
     lastPlayedByPodPlayer: {},
+    lastBracketByUser: {},
+    lastBracketByGuest: {},
   };
 
   // Newest first, so the first value seen for each key wins.
@@ -326,6 +338,15 @@ export async function getPodRecentPlay(
       if (seat.user_id && seat.deck_id && !(seat.user_id in recent.lastDeckByUser)) {
         recent.lastDeckByUser[seat.user_id] = seat.deck_id;
       }
+      if (isBracket(seat.bracket)) {
+        if (seat.user_id && !(seat.user_id in recent.lastBracketByUser)) {
+          recent.lastBracketByUser[seat.user_id] = seat.bracket;
+        }
+        const guest = seat.placeholder_name?.trim().toLowerCase();
+        if (!seat.user_id && guest && !(guest in recent.lastBracketByGuest)) {
+          recent.lastBracketByGuest[guest] = seat.bracket;
+        }
+      }
       if (seat.pod_player_id && !(seat.pod_player_id in recent.lastPlayedByPodPlayer)) {
         recent.lastPlayedByPodPlayer[seat.pod_player_id] = row.played_at;
       }
@@ -333,4 +354,8 @@ export async function getPodRecentPlay(
   }
 
   return { success: true, data: recent };
+}
+
+function isBracket(value: number): value is Bracket {
+  return value === 1 || value === 2 || value === 3 || value === 4;
 }

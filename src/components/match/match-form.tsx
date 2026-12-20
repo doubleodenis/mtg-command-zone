@@ -13,7 +13,7 @@ import { getFriends } from "@/lib/supabase/profiles";
 import { getPodPlayers, getPodRecentPlay, type PodRecentPlay } from "@/lib/supabase/pod-players";
 import { logMatch } from "@/app/actions/match";
 import type { FormatSummary, FormatSlug, MatchData } from "@/types/format";
-import type { DeckSummary, ParticipantInput, ColorIdentity, PodPlayer } from "@/types";
+import type { Bracket, DeckSummary, ParticipantInput, ColorIdentity, PodPlayer } from "@/types";
 
 import { LogPlayerRow, slotName } from "./log-player-row";
 import { AddPlayersSheet, type AddedPlayer, type Candidate } from "./add-players-sheet";
@@ -322,6 +322,18 @@ export function MatchForm({
   // Row actions
   // ----------------------------------------
 
+  // The bracket a seat without a deck is logged with: the one picked, else the
+  // player's bracket from their last game in this pod, else 2. Locked once
+  // logged, so filling in the deck later never moves ratings.
+  const seatBracket = (slot: ParticipantSlot): Bracket =>
+    slot.bracket ??
+    (slot.type === "registered" && slot.userId
+      ? recent?.lastBracketByUser[slot.userId]
+      : slot.placeholderName
+        ? recent?.lastBracketByGuest[slot.placeholderName.trim().toLowerCase()]
+        : undefined) ??
+    2;
+
   const update = (index: number, patch: Partial<ParticipantSlot>) =>
     setParticipants((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
 
@@ -406,12 +418,19 @@ export function MatchForm({
     try {
       const participantInputs: ParticipantInput[] = participants.map((p, i) =>
         p.type === "registered"
-          ? { type: "registered" as const, userId: p.userId!, deckId: p.deckId || null, team: teamFor(selectedFormat, i) ?? null }
+          ? {
+              type: "registered" as const,
+              userId: p.userId!,
+              deckId: p.deckId || null,
+              team: teamFor(selectedFormat, i) ?? null,
+              bracket: p.deckId ? null : seatBracket(p),
+            }
           : {
               type: "placeholder" as const,
               placeholderName: p.placeholderName!,
               commanderName: p.commanderName || null,
               team: teamFor(selectedFormat, i) ?? null,
+              bracket: seatBracket(p),
             },
       );
       const winnerIndices = participants.map((p, i) => (p.isWinner ? i : -1)).filter((i) => i !== -1);
@@ -557,6 +576,8 @@ export function MatchForm({
               onRemove={() => remove(index)}
               onSelectDeck={(deckId) => update(index, { deckId })}
               onSelectGuestCommander={(name) => update(index, { commanderName: name })}
+              bracket={seatBracket(slot)}
+              onSelectBracket={(bracket) => update(index, { bracket })}
               onDeckCreated={
                 slot.type === "registered" && slot.userId === currentUserId
                   ? (deck) =>

@@ -498,6 +498,9 @@ export async function createMatch(
         ...baseParticipant,
         user_id: p.userId,
         deck_id: p.deckId,
+        // A seat's bracket is locked when logged; with a deck, the database
+        // takes the deck's (migration 039).
+        ...(p.deckId ? {} : p.bracket ? { bracket: p.bracket } : {}),
         placeholder_name: null,
         confirmed_at: null,
       };
@@ -506,6 +509,7 @@ export async function createMatch(
         ...baseParticipant,
         user_id: null,
         deck_id: null,
+        ...(p.bracket ? { bracket: p.bracket } : {}),
         placeholder_name: p.placeholderName,
         guest_commander_name: p.commanderName?.trim() || null,
         confirmed_at: null,

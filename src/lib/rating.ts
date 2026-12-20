@@ -50,7 +50,7 @@ export type GameSeat = {
   rating: number
   /** Games already played in this pod and format */
   matchesPlayed: number
-  /** Deck bracket; guests and seats without a deck count as bracket 2 */
+  /** The seat's bracket, locked when the game was logged (2 when none was given) */
   bracket?: Bracket
   isWinner: boolean
 }
