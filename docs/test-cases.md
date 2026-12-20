@@ -22,7 +22,7 @@ is meant to cover.
 
 **Migration 034 (pod ratings).** Ratings live in `pod_ratings` per pod player,
 format and pod, and are rebuilt by triggers that replay the whole pod whenever
-its matches, seats, approvals or deck brackets change. Confirmation is a pod
+its matches, seats or approvals change. Each seat keeps the bracket it was logged with (039). Confirmation is a pod
 setting (`collections.require_confirmation`), off by default. Database checks
 for 033 and 034 live in `supabase/tests/*.check.sql`.
 
@@ -58,7 +58,7 @@ Companion spec: `docs/superpowers/specs/2026-09-23-playtest-hardening-design.md`
 |---|---|---|
 | TC-DECK-01 | `[ ]` Owner creates/edits/deletes own deck | Succeeds; RLS `auth.uid() = owner_id` |
 | TC-DECK-02 | `[ ]` `stranger` edits someone else's deck | Blocked by RLS, 0 rows |
-| TC-DECK-03 | `[ ]` Change bracket on a deck used in a **rated** match | Every pod the deck played in is replayed at once; `pod_ratings` reflect the new bracket |
+| TC-DECK-03 | `[ ]` Change bracket on a deck used in a **rated** match | No past rating changes: seats keep the bracket they were logged with (039); future games use the new bracket |
 | TC-DECK-04 | `[removed]` Change bracket on a deck in an **unrated** match | Dirty flags removed in 034 |
 | TC-DECK-05 | `[removed]` `stranger` calls `mark_match_dirty` | Function dropped in 034 |
 

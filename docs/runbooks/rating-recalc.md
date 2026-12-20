@@ -7,7 +7,7 @@ rating: the games-weighted average of their format ratings
 
 **The database keeps ratings current.** Any change to a pod's matches
 (a match logged, edited or deleted, a seat confirmed, a match approved or
-removed, a deck's bracket changed) replays that whole pod from its first game
+removed, a seat changed) replays that whole pod from its first game
 inside the same transaction (`_replay_pod_ratings`). Nothing is written at
 confirm time and there are no dirty flags.
 
