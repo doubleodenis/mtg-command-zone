@@ -85,7 +85,8 @@ export async function logFreeForAllMatch(
 ): Promise<string> {
   await page.goto("/matches/new");
   if (options.pod) {
-    await page.getByLabel("Pod", { exact: true }).selectOption({ label: options.pod });
+    await page.getByRole("button", { name: /^Pod: .*Change pod$/ }).click();
+    await page.getByRole("dialog", { name: "Pod" }).getByRole("button", { name: options.pod, exact: true }).click();
   }
   await chooseFormat(page, "Free For All");
 

@@ -139,12 +139,13 @@ async function PersonalDashboard({ userId }: { userId: string }) {
   );
 
   // Desktop: pods and anything waiting on you on the right, games on the left.
-  // Phone: one column with Log game, then pods, then games.
+  // Phone: one column with Log game, then pods, then games. Desktop has Log
+  // game in the navbar, so the sidebar doesn't repeat it.
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
       <h1 className="sr-only">Home</h1>
       <aside className="space-y-8 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
-        <Button asChild size="lg" className="w-full">
+        <Button asChild className="w-full lg:hidden">
           <Link href="/matches/new">Log game</Link>
         </Button>
 

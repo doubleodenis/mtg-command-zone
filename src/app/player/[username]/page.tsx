@@ -21,6 +21,7 @@ import {
   getHeadToHeadComparison,
 } from "@/lib/services";
 import type { PodStanding } from "@/types";
+import { formatShort } from "@/lib/format-label";
 
 // Type for color stats used in radar chart
 type ColorStats = {
@@ -342,13 +343,13 @@ function FormatStatsList({
         >
           <div>
             <p className="font-medium text-text-1">{format.formatName}</p>
-            <p className="text-mono-sm text-text-2">
-              {format.matchesPlayed} matches
+            <p className="text-xs text-text-3">
+              {format.matchesPlayed} {format.matchesPlayed === 1 ? 'game' : 'games'}
             </p>
           </div>
           <div className="text-right">
             <p className="font-display font-bold text-text-1">{format.winRate}%</p>
-            <p className="text-sm text-text-2">win rate</p>
+            <p className="text-xs text-text-3">WR</p>
           </div>
         </div>
       ))}
@@ -374,20 +375,21 @@ function PodStandingsList({ standings }: { standings: PodStanding[] }) {
             <div className="mt-1 flex flex-wrap gap-1">
               {standing.formats.map((f) => (
                 <span
-                  key={f.formatName}
-                  className="rounded-[5px] border border-card-border px-1.5 font-data text-[11px] leading-4 text-text-2"
+                  key={f.formatSlug}
+                  className="inline-flex items-baseline gap-1.5 rounded-[5px] border border-card-border bg-card-raised px-1.5 py-0.5 text-xs leading-4"
                 >
-                  {f.formatName} {f.rating.toLocaleString()}
+                  <span className="font-medium text-text-2">{formatShort(f.formatSlug, f.formatName)}</span>
+                  <span className="font-display font-semibold tabular-nums text-text-1">{f.rating.toLocaleString()}</span>
                 </span>
               ))}
             </div>
           </div>
           <div className="hidden w-16 shrink-0 text-right sm:block">
-            <p className="font-data text-base text-text-1">{standing.matchesPlayed}</p>
-            <p className="text-xs text-text-3">games</p>
+            <p className="font-display text-base font-semibold tabular-nums text-text-1">{standing.matchesPlayed}</p>
+            <p className="text-xs text-text-3">{standing.matchesPlayed === 1 ? 'game' : 'games'}</p>
           </div>
           <div className="w-14 shrink-0 text-right sm:w-16">
-            <p className="font-data text-base text-text-1">
+            <p className="font-display text-base font-semibold tabular-nums text-text-1">
               {standing.matchesPlayed > 0 ? Math.round((standing.wins / standing.matchesPlayed) * 100) : 0}%
             </p>
             <p className="text-xs text-text-3">WR</p>

@@ -155,11 +155,23 @@ export function AddPlayersSheet({
     );
   };
 
-  const addGuest = () => {
-    const name = query.trim();
+  const addGuest = (typed: string = query) => {
+    const name = typed.trim();
+    if (!name) return;
     toggle({ kind: "new-guest", key: `new-guest:${name.toLowerCase()}`, name });
     setQuery("");
+    setGuestName("");
+    setGuestOpen(false);
   };
+
+  // "New guest" opens its own name field, so adding someone without an
+  // account doesn't depend on knowing that typing a name in search works.
+  const [guestOpen, setGuestOpen] = React.useState(false);
+  const [guestName, setGuestName] = React.useState("");
+  const guestTaken =
+    guestName.trim().length > 0 &&
+    (allNames.includes(guestName.trim().toLowerCase()) ||
+      picked.some((p) => candidateName(p).toLowerCase() === guestName.trim().toLowerCase()));
 
   const submit = () => {
     onAdd(picked);
@@ -232,6 +244,47 @@ export function AddPlayersSheet({
           )}
         </div>
 
+        <div className="border-b border-card-border pb-2">
+          {guestOpen ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!guestTaken) addGuest(guestName);
+              }}
+            >
+              <input
+                autoFocus
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+                placeholder="Guest's name"
+                aria-label="Guest's name"
+                maxLength={60}
+                className="min-w-0 flex-1 rounded-lg border border-card-border bg-bg-raised px-3 py-2 text-sm text-text-1 placeholder:text-text-3 focus:border-accent-ring focus:outline-none"
+              />
+              <Button type="submit" size="sm" variant="secondary" disabled={!guestName.trim() || guestTaken || full}>
+                Add guest
+              </Button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setGuestOpen(true)}
+              disabled={full}
+              className="flex w-full items-center gap-3 py-2 text-left disabled:opacity-50"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-accent-ring text-accent">
+                <Plus className="h-4 w-4" />
+              </span>
+              <span className="text-sm font-semibold text-text-1">New guest</span>
+              <span className="text-xs text-text-3">No account needed</span>
+            </button>
+          )}
+          {guestTaken && (
+            <p className="pt-1 text-xs text-text-3">That name is already in the list. Pick them above.</p>
+          )}
+        </div>
+
         <ul aria-label="Players to add" className="divide-y divide-card-border">
           {showSelf && (
             <CandidateRow
@@ -265,7 +318,7 @@ export function AddPlayersSheet({
             <li>
               <button
                 type="button"
-                onClick={addGuest}
+                onClick={() => addGuest()}
                 disabled={full}
                 className="flex w-full items-center gap-3 py-2.5 text-left disabled:opacity-50"
               >

@@ -1,5 +1,7 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
@@ -138,7 +140,7 @@ export function CollectionSettingsForm({
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <label htmlFor="collection-name" className="text-sm font-medium text-text-1">
-              Collection Name
+              Pod name
             </label>
             <Input
               id="collection-name"
@@ -180,29 +182,22 @@ export function CollectionSettingsForm({
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
-            <input
-              type="checkbox"
+            <Checkbox
               id="collection-public"
               checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-              className={cn(
-                "mt-1 h-5 w-5 rounded",
-                "border-2 border-card-border bg-card",
-                "checked:bg-accent-fill checked:border-accent",
-                "focus:outline-none focus:border-accent",
-                "cursor-pointer transition-colors"
-              )}
+              onCheckedChange={setIsPublic}
+              className="mt-0.5"
             />
             <div>
               <label
                 htmlFor="collection-public"
                 className="text-text-1 font-medium cursor-pointer"
               >
-                Public collection
+                Public pod
               </label>
               <p className="text-text-2 text-sm mt-0.5">
-                Public collections appear in search results and anyone can view
-                the leaderboard. Private collections are only visible to members.
+                Public pods show up in search and anyone can see the leaderboard.
+                Private pods are only visible to members.
               </p>
             </div>
           </div>
@@ -217,18 +212,11 @@ export function CollectionSettingsForm({
         </CardHeader>
         <CardContent>
           <div className="flex items-start gap-3">
-            <input
-              type="checkbox"
+            <Checkbox
               id="require-confirmation"
               checked={requireConfirmation}
-              onChange={(e) => setRequireConfirmation(e.target.checked)}
-              className={cn(
-                "mt-1 h-5 w-5 rounded",
-                "border-2 border-card-border bg-card",
-                "checked:bg-accent-fill checked:border-accent",
-                "focus:outline-none focus:border-accent",
-                "cursor-pointer transition-colors"
-              )}
+              onCheckedChange={setRequireConfirmation}
+              className="mt-0.5"
             />
             <div>
               <label
@@ -238,7 +226,7 @@ export function CollectionSettingsForm({
                 Players confirm their own results
               </label>
               <p className="text-text-2 text-sm mt-0.5">
-                Off: a match counts as soon as it's logged. On: everyone except the
+                Off: a game counts as soon as it's logged. On: everyone except the
                 person who logged it confirms their seat before it counts.
               </p>
             </div>
@@ -250,7 +238,7 @@ export function CollectionSettingsForm({
       <Card>
         <CardHeader>
           <CardTitle>Who can log games</CardTitle>
-          <CardDescription>Who can log games</CardDescription>
+          <CardDescription>Who adds games to this pod</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -302,7 +290,7 @@ export function CollectionSettingsForm({
             onClick={handleSave}
             disabled={!canSave || isSaving}
           >
-            {isSaving ? "Saving..." : "Save Changes"}
+            {isSaving ? "Saving..." : "Save changes"}
           </Button>
         </div>
       )}
@@ -319,9 +307,9 @@ export function CollectionSettingsForm({
           {!showDeleteConfirm ? (
             <div className="flex items-center justify-between p-4 border border-loss/30 rounded-lg">
               <div>
-                <p className="font-medium text-text-1">Delete Collection</p>
+                <p className="font-medium text-text-1">Delete pod</p>
                 <p className="text-sm text-text-2">
-                  Permanently remove this collection and all its data
+                  Permanently removes this pod and its leaderboard
                 </p>
               </div>
               <Button 
