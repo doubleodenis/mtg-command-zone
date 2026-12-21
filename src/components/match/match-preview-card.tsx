@@ -97,7 +97,7 @@ function ArtTile({ participant, isYou, isEnemy, showDelta = false }: ArtTileProp
   return (
     <div className="min-w-0 space-y-1">
       {tile}
-      <div className="flex h-5 items-baseline justify-between gap-1 px-0.5">
+      <div className="flex h-5 items-baseline gap-1.5 px-0.5">
         {participant.ratingDelta && (
           <>
             <span className="font-display text-sm font-semibold tabular-nums text-text-1">
