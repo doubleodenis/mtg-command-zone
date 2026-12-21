@@ -230,6 +230,30 @@ export type PodPlayerInvite = {
 export type PodPlayerClaimStatus = 'pending' | 'approved' | 'declined'
 
 /**
+ * What a pod's invite link shows: the pod, whether the viewer is in it, and
+ * its unclaimed guests the viewer can ask to be
+ */
+export type PodInvite = {
+  collectionId: UUID
+  collectionName: string
+  ownerUsername: string | null
+  memberCount: number
+  isMember: boolean
+  /** The viewer owns the pod, so their claim needs no approval */
+  isOwner: boolean
+  guests: PodInviteGuest[]
+}
+
+export type PodInviteGuest = {
+  podPlayerId: UUID
+  displayName: string
+  matchCount: number
+  commanderNames: string[]
+  /** The viewer's latest claim request for this guest, if any */
+  requestStatus: PodPlayerClaimStatus | null
+}
+
+/**
  * Someone asking to be a guest pod player, waiting on the pod owner
  * (maps to pod_player_claim_requests)
  */
