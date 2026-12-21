@@ -4,7 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Avatar } from '@/components/ui'
 import { cn } from '@/lib/utils'
-import { ordinal, rankClass } from '@/lib/rank'
+import { ordinal, rankBadgeClass, rankClass } from '@/lib/rank'
+import { RatingDelta } from '@/components/ui/rating-delta'
 import type { LeaderboardEntry } from '@/types'
 
 const COMBINED = 'combined'
@@ -28,33 +29,73 @@ const FORMAT_TAB_LABELS: Record<string, string> = {
 interface LeaderboardRowProps {
   entry: LeaderboardEntry
   isYou?: boolean
+  /** Show the place as a filled badge (1st gold, 2nd silver, 3rd bronze) instead of colored text */
+  rankBadge?: boolean
+  /** Rating change from the last game, shown colored after the rating */
+  delta?: number
+  /**
+   * Leave out the small label under each number (games, WR, rating). Use with
+   * LeaderboardColumnHeads, which names each column once.
+   */
+  hideLabels?: boolean
 }
 
-export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
-  const content = (
-    <>
-      <span className={cn('w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base', rankClass(entry.rank))}>
-        {ordinal(entry.rank)}
-      </span>
+// Column widths, shared by the rows and the column heads so they line up.
+const COL = {
+  games: 'hidden w-12 sm:block', // phones drop games so names fit
+  winRate: 'w-12',
+  rating: 'w-14',
+  delta: 'w-9',
+}
 
+/** One header row naming the columns, for rows rendered with hideLabels */
+export function LeaderboardColumnHeads({ withDelta = false }: { withDelta?: boolean }) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-1.5 text-xs font-semibold text-text-3">
+      <span className="min-w-0 flex-1">Player</span>
+      <span className={cn('shrink-0 text-right', COL.games)}>Games</span>
+      <span className={cn('shrink-0 text-right', COL.winRate)}>WR</span>
+      <span className={cn('shrink-0 text-right', COL.rating)}>Rating</span>
+      {withDelta && <span className={cn('shrink-0', COL.delta)} aria-hidden />}
+    </div>
+  )
+}
+
+export function LeaderboardRow({
+  entry,
+  isYou = false,
+  rankBadge = false,
+  delta,
+  hideLabels = false,
+}: LeaderboardRowProps) {
+  if (hideLabels) {
+    return (
+      <RowShell entry={entry} isYou={isYou} compact>
+        <RankMark rank={entry.rank} badge={rankBadge} />
+        <PlayerName entry={entry} isYou={isYou} />
+        <p className={cn('shrink-0 text-right font-display text-sm font-semibold tabular-nums text-text-1', COL.games)}>
+          {entry.matchesPlayed}
+        </p>
+        <p className={cn('shrink-0 text-right font-display text-sm font-semibold tabular-nums text-text-1', COL.winRate)}>
+          {entry.winRate}%
+        </p>
+        <p className={cn('shrink-0 text-right font-display text-base font-bold tabular-nums text-text-1', COL.rating)}>
+          {entry.rating.toLocaleString()}
+        </p>
+        {delta !== undefined && (
+          <span className={cn('shrink-0', COL.delta)}>
+            <RatingDelta delta={delta} size="sm" />
+          </span>
+        )}
+      </RowShell>
+    )
+  }
+
+  return (
+    <RowShell entry={entry} isYou={isYou}>
+      <RankMark rank={entry.rank} badge={rankBadge} />
       <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" className="hidden sm:flex" />
-
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-bold text-text-1">{entry.displayName}</span>
-          {isYou && (
-            <span className="shrink-0 rounded-[5px] bg-accent-fill px-1.5 text-[11px] font-semibold leading-4 text-white">
-              You
-            </span>
-          )}
-          {!entry.username && (
-            <span className="shrink-0 rounded-[5px] border border-card-border px-1.5 text-[11px] leading-4 text-text-2">
-              Guest
-            </span>
-          )}
-        </div>
-      </div>
-
+      <PlayerName entry={entry} isYou={isYou} />
       <div className="hidden w-16 shrink-0 text-right sm:block">
         <p className="font-display text-base font-semibold tabular-nums text-text-1">{entry.matchesPlayed}</p>
         <p className="text-xs text-text-3">{entry.matchesPlayed === 1 ? 'game' : 'games'}</p>
@@ -68,17 +109,70 @@ export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
         <p className="text-xs text-text-3 sm:hidden">{entry.matchesPlayed} {entry.matchesPlayed === 1 ? 'game' : 'games'}</p>
         <p className="hidden text-xs text-text-3 sm:block">rating</p>
       </div>
-    </>
+    </RowShell>
   )
+}
 
+function RankMark({ rank, badge }: { rank: number; badge: boolean }) {
+  if (badge) {
+    return (
+      <span
+        className={cn(
+          'inline-flex h-6 w-10 shrink-0 items-center justify-center rounded-md font-display text-xs font-bold sm:text-sm',
+          rankBadgeClass(rank),
+        )}
+      >
+        {ordinal(rank)}
+      </span>
+    )
+  }
+  return (
+    <span className={cn('w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base', rankClass(rank))}>
+      {ordinal(rank)}
+    </span>
+  )
+}
+
+function PlayerName({ entry, isYou }: { entry: LeaderboardEntry; isYou: boolean }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate font-bold text-text-1">{entry.displayName}</span>
+        {isYou && (
+          <span className="shrink-0 rounded-[5px] bg-accent-fill px-1.5 text-[11px] font-semibold leading-4 text-white">
+            You
+          </span>
+        )}
+        {!entry.username && (
+          <span className="shrink-0 rounded-[5px] border border-card-border px-1.5 text-[11px] leading-4 text-text-2">
+            Guest
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function RowShell({
+  entry,
+  isYou,
+  compact = false,
+  children,
+}: {
+  entry: LeaderboardEntry
+  isYou: boolean
+  compact?: boolean
+  children: React.ReactNode
+}) {
   const className = cn(
-    'flex items-center gap-3 px-4 py-3',
+    'flex items-center gap-3 px-4',
+    compact ? 'py-2.5' : 'py-3',
     isYou && 'bg-accent-dim',
   )
 
   // Guests have no profile page, so their row isn't a link.
   if (!entry.username) {
-    return <div className={className}>{content}</div>
+    return <div className={className}>{children}</div>
   }
 
   return (
@@ -86,7 +180,7 @@ export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
       href={`/player/${entry.username}`}
       className={cn(className, 'transition-colors hover:bg-bg-raised/60')}
     >
-      {content}
+      {children}
     </Link>
   )
 }

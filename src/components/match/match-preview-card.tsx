@@ -87,9 +87,31 @@ interface ArtTileProps {
   participant: ParticipantDisplayInfo;
   isYou: boolean;
   isEnemy: boolean;
+  /** Show this seat's rating change under the tile */
+  showDelta?: boolean;
 }
 
-function ArtTile({ participant, isYou, isEnemy }: ArtTileProps) {
+function ArtTile({ participant, isYou, isEnemy, showDelta = false }: ArtTileProps) {
+  const tile = <ArtTileFace participant={participant} isYou={isYou} isEnemy={isEnemy} />;
+  if (!showDelta) return tile;
+  return (
+    <div className="min-w-0 space-y-1">
+      {tile}
+      <div className="flex h-5 items-baseline gap-1.5 px-0.5">
+        {participant.ratingDelta && (
+          <>
+            <span className="font-display text-sm font-semibold tabular-nums text-text-1">
+              {participant.ratingDelta.after.toLocaleString()}
+            </span>
+            <RatingDelta delta={participant.ratingDelta.delta} size="sm" className="font-semibold" />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ArtTileFace({ participant, isYou, isEnemy }: Omit<ArtTileProps, "showDelta">) {
   const commanderName =
     participant.deck?.commanderName ?? participant.guestCommanderName ?? null;
   const colors = participant.deck?.colorIdentity ?? [];
@@ -162,6 +184,9 @@ export function MatchPreviewCard({
   const user = match.userParticipant;
   const participants = orderParticipants(match);
   const delta = showElo ? (user?.ratingDelta?.delta ?? null) : null;
+  // Without the viewer's own change (signed out, or a game they didn't
+  // play), each seat shows its rating and change under its tile instead.
+  const seatDeltas = delta === null && match.participants.some((p) => p.ratingDelta !== null);
   const format = FORMAT_SHORT[match.formatSlug] ?? match.formatName;
   const narrowCols = participants.length <= 4 ? participants.length : 3;
   const teams = isTeamFormat(match.formatSlug) ? groupTeams(participants, user) : null;
@@ -207,7 +232,13 @@ export function MatchPreviewCard({
                   style={{ "--cols": team.players.length } as React.CSSProperties}
                 >
                   {team.players.map((p) => (
-                    <ArtTile key={p.id} participant={p} isYou={user?.id === p.id} isEnemy={false} />
+                    <ArtTile
+                      key={p.id}
+                      participant={p}
+                      isYou={user?.id === p.id}
+                      isEnemy={false}
+                      showDelta={seatDeltas}
+                    />
                   ))}
                 </div>
               </Fragment>
@@ -225,6 +256,7 @@ export function MatchPreviewCard({
                 participant={p}
                 isYou={user?.id === p.id}
                 isEnemy={isEnemyOf(p, user)}
+                showDelta={seatDeltas}
               />
             ))}
           </div>
