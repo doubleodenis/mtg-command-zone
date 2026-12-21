@@ -21,3 +21,11 @@ export function rankClass(rank: number): string {
   if (rank === 3) return "text-[#cd7f32]";
   return "text-text-3";
 }
+
+/** Filled badge for a place, as on the pre-redesign home card: 1st gold, 2nd silver, 3rd bronze */
+export function rankBadgeClass(rank: number): string {
+  if (rank === 1) return "bg-gold/75 text-white";
+  if (rank === 2) return "bg-text-2/75 text-white";
+  if (rank === 3) return "bg-[#cd7f32]/75 text-white";
+  return "bg-bg-overlay text-text-2";
+}

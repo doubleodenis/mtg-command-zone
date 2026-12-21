@@ -4,7 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Avatar } from '@/components/ui'
 import { cn } from '@/lib/utils'
-import { ordinal, rankClass } from '@/lib/rank'
+import { ordinal, rankBadgeClass, rankClass } from '@/lib/rank'
+import { RatingDelta } from '@/components/ui/rating-delta'
 import type { LeaderboardEntry } from '@/types'
 
 const COMBINED = 'combined'
@@ -28,14 +29,29 @@ const FORMAT_TAB_LABELS: Record<string, string> = {
 interface LeaderboardRowProps {
   entry: LeaderboardEntry
   isYou?: boolean
+  /** Show the place as a filled badge (1st gold, 2nd silver, 3rd bronze) instead of colored text */
+  rankBadge?: boolean
+  /** Rating change from the last game, shown colored next to the rating */
+  delta?: number
 }
 
-export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
+export function LeaderboardRow({ entry, isYou = false, rankBadge = false, delta }: LeaderboardRowProps) {
   const content = (
     <>
-      <span className={cn('w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base', rankClass(entry.rank))}>
-        {ordinal(entry.rank)}
-      </span>
+      {rankBadge ? (
+        <span
+          className={cn(
+            'inline-flex h-6 w-10 shrink-0 items-center justify-center rounded-md font-display text-xs font-bold sm:text-sm',
+            rankBadgeClass(entry.rank),
+          )}
+        >
+          {ordinal(entry.rank)}
+        </span>
+      ) : (
+        <span className={cn('w-9 shrink-0 font-display text-sm font-bold sm:w-11 sm:text-base', rankClass(entry.rank))}>
+          {ordinal(entry.rank)}
+        </span>
+      )}
 
       <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" className="hidden sm:flex" />
 
@@ -63,8 +79,13 @@ export function LeaderboardRow({ entry, isYou = false }: LeaderboardRowProps) {
         <p className="font-display text-base font-semibold tabular-nums text-text-1">{entry.winRate}%</p>
         <p className="text-xs text-text-3">WR</p>
       </div>
-      <div className="w-16 shrink-0 text-right sm:w-24">
-        <p className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">{entry.rating.toLocaleString()}</p>
+      <div className={cn('shrink-0 text-right', delta === undefined ? 'w-16 sm:w-24' : 'w-24 sm:w-32')}>
+        <p className="flex items-baseline justify-end gap-1.5">
+          {delta !== undefined && <RatingDelta delta={delta} size="sm" />}
+          <span className="font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl">
+            {entry.rating.toLocaleString()}
+          </span>
+        </p>
         <p className="text-xs text-text-3 sm:hidden">{entry.matchesPlayed} {entry.matchesPlayed === 1 ? 'game' : 'games'}</p>
         <p className="hidden text-xs text-text-3 sm:block">rating</p>
       </div>

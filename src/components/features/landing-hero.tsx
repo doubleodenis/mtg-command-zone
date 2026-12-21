@@ -5,11 +5,12 @@ import { LeaderboardRow } from "@/components/features/leaderboard-list";
 import type { LeaderboardEntry } from "@/types";
 
 // What a pod leaderboard looks like. Shown as an example, so it's labeled.
-const EXAMPLE: LeaderboardEntry[] = [
-  { id: "1", username: "mia", displayName: "Mia", avatarUrl: null, rating: 1064, matchesPlayed: 12, wins: 6, winRate: 50, rank: 1 },
-  { id: "2", username: "denis", displayName: "Denis", avatarUrl: null, rating: 1021, matchesPlayed: 12, wins: 4, winRate: 33, rank: 2 },
-  { id: "3", username: null, displayName: "Justin", avatarUrl: null, rating: 996, matchesPlayed: 4, wins: 1, winRate: 25, rank: 3 },
-  { id: "4", username: "leo", displayName: "Leo", avatarUrl: null, rating: 973, matchesPlayed: 9, wins: 1, winRate: 11, rank: 4 },
+// Made-up players, so no real person's name is on the public home page.
+const EXAMPLE: { entry: LeaderboardEntry; delta: number }[] = [
+  { entry: { id: "1", username: "phoenix", displayName: "Phoenix", avatarUrl: null, rating: 1064, matchesPlayed: 12, wins: 6, winRate: 50, rank: 1 }, delta: 28 },
+  { entry: { id: "2", username: "nightfall", displayName: "Nightfall", avatarUrl: null, rating: 1021, matchesPlayed: 12, wins: 4, winRate: 33, rank: 2 }, delta: 8 },
+  { entry: { id: "3", username: null, displayName: "Ember", avatarUrl: null, rating: 996, matchesPlayed: 4, wins: 1, winRate: 25, rank: 3 }, delta: -12 },
+  { entry: { id: "4", username: "verdant", displayName: "Verdant", avatarUrl: null, rating: 973, matchesPlayed: 9, wins: 1, winRate: 11, rank: 4 }, delta: -24 },
 ];
 
 /**
@@ -41,8 +42,8 @@ export function LandingHero() {
               <span className="text-xs text-text-3">Example</span>
             </div>
             <div className="divide-y divide-card-border">
-              {EXAMPLE.map((entry) => (
-                <LeaderboardRow key={entry.id} entry={entry} />
+              {EXAMPLE.map(({ entry, delta }) => (
+                <LeaderboardRow key={entry.id} entry={entry} delta={delta} rankBadge />
               ))}
             </div>
           </Card>
