@@ -92,7 +92,7 @@ export function LandingHero() {
 
         {/* Example leaderboard. Not interactive, so links are hidden from it. */}
         <div
-          className="min-w-0 select-none"
+          className="mx-auto w-full max-w-md min-w-0 select-none lg:mr-0"
           aria-label="Example pod leaderboard"
         >
           <TiltCard>

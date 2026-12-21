@@ -42,16 +42,16 @@ interface LeaderboardRowProps {
 
 // Column widths, shared by the rows and the column heads so they line up.
 const COL = {
-  games: 'hidden w-16 sm:block', // phones drop games so names fit
-  winRate: 'w-12 sm:w-16',
-  rating: 'w-14 sm:w-20',
-  delta: 'w-9 sm:w-10',
+  games: 'hidden w-12 sm:block', // phones drop games so names fit
+  winRate: 'w-12',
+  rating: 'w-14',
+  delta: 'w-9',
 }
 
 /** One header row naming the columns, for rows rendered with hideLabels */
 export function LeaderboardColumnHeads({ withDelta = false }: { withDelta?: boolean }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-2 text-xs font-semibold text-text-3">
+    <div className="flex items-center gap-3 px-4 py-1.5 text-xs font-semibold text-text-3">
       <span className="min-w-0 flex-1">Player</span>
       <span className={cn('shrink-0 text-right', COL.games)}>Games</span>
       <span className={cn('shrink-0 text-right', COL.winRate)}>WR</span>
@@ -70,17 +70,16 @@ export function LeaderboardRow({
 }: LeaderboardRowProps) {
   if (hideLabels) {
     return (
-      <RowShell entry={entry} isYou={isYou}>
+      <RowShell entry={entry} isYou={isYou} compact>
         <RankMark rank={entry.rank} badge={rankBadge} />
-        <Avatar src={entry.avatarUrl} fallback={entry.displayName} size="sm" className="hidden sm:flex" />
         <PlayerName entry={entry} isYou={isYou} />
-        <p className={cn('shrink-0 text-right font-display text-base font-semibold tabular-nums text-text-1', COL.games)}>
+        <p className={cn('shrink-0 text-right font-display text-sm font-semibold tabular-nums text-text-1', COL.games)}>
           {entry.matchesPlayed}
         </p>
-        <p className={cn('shrink-0 text-right font-display text-base font-semibold tabular-nums text-text-1', COL.winRate)}>
+        <p className={cn('shrink-0 text-right font-display text-sm font-semibold tabular-nums text-text-1', COL.winRate)}>
           {entry.winRate}%
         </p>
-        <p className={cn('shrink-0 text-right font-display text-lg font-bold tabular-nums text-text-1 sm:text-2xl', COL.rating)}>
+        <p className={cn('shrink-0 text-right font-display text-base font-bold tabular-nums text-text-1', COL.rating)}>
           {entry.rating.toLocaleString()}
         </p>
         {delta !== undefined && (
@@ -157,14 +156,17 @@ function PlayerName({ entry, isYou }: { entry: LeaderboardEntry; isYou: boolean 
 function RowShell({
   entry,
   isYou,
+  compact = false,
   children,
 }: {
   entry: LeaderboardEntry
   isYou: boolean
+  compact?: boolean
   children: React.ReactNode
 }) {
   const className = cn(
-    'flex items-center gap-3 px-4 py-3',
+    'flex items-center gap-3 px-4',
+    compact ? 'py-2.5' : 'py-3',
     isYou && 'bg-accent-dim',
   )
 
