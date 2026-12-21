@@ -21,6 +21,8 @@ import type {
   PodPlayerClaimRequest,
   PodPlayerClaimStatus,
   PodPlayerInvite,
+  PodInvite,
+  PodInviteGuest,
   Result,
 } from "@/types";
 
@@ -358,4 +360,110 @@ export async function getPodRecentPlay(
 
 function isBracket(value: number): value is Bracket {
   return value === 1 || value === 2 || value === 3 || value === 4;
+}
+
+// ============================================
+// The pod's invite link (migration 040)
+// ============================================
+
+/** The pod's invite token, made on first use. Members only. */
+export async function getOrCreatePodInvite(
+  client: SupabaseClient<Database>,
+  collectionId: string,
+): Promise<Result<string>> {
+  const { data, error } = await client.rpc("get_or_create_pod_invite", {
+    p_collection_id: collectionId,
+  });
+  if (error || !data) {
+    return { success: false, error: error?.message ?? "Could not make the invite link" };
+  }
+  return { success: true, data };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asClaimStatus(value: unknown): PodPlayerClaimStatus | null {
+  return value === "pending" || value === "approved" || value === "declined" ? value : null;
+}
+
+function mapPodInviteGuest(value: unknown): PodInviteGuest | null {
+  const g = asRecord(value);
+  if (!g || typeof g.pod_player_id !== "string" || typeof g.display_name !== "string") return null;
+  return {
+    podPlayerId: g.pod_player_id,
+    displayName: g.display_name,
+    matchCount: typeof g.match_count === "number" ? g.match_count : 0,
+    commanderNames: Array.isArray(g.commander_names)
+      ? g.commander_names.filter((n): n is string => typeof n === "string")
+      : [],
+    requestStatus: asClaimStatus(g.request_status),
+  };
+}
+
+/** What the pod's invite link shows; null when the link isn't valid. */
+export async function getPodInvite(
+  client: SupabaseClient<Database>,
+  token: string,
+): Promise<Result<PodInvite | null>> {
+  const { data, error } = await client.rpc("get_pod_invite", { p_token: token });
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  const row = asRecord(data);
+  if (!row || typeof row.collection_id !== "string" || typeof row.collection_name !== "string") {
+    return { success: true, data: null };
+  }
+  return {
+    success: true,
+    data: {
+      collectionId: row.collection_id,
+      collectionName: row.collection_name,
+      ownerUsername: typeof row.owner_username === "string" ? row.owner_username : null,
+      memberCount: typeof row.member_count === "number" ? row.member_count : 0,
+      isMember: row.is_member === true,
+      isOwner: row.is_owner === true,
+      guests: Array.isArray(row.guests)
+        ? row.guests.map(mapPodInviteGuest).filter((g): g is PodInviteGuest => g !== null)
+        : [],
+    },
+  };
+}
+
+/** Join the pod from its invite link. Returns the pod id. */
+export async function joinPodByInvite(
+  client: SupabaseClient<Database>,
+  token: string,
+): Promise<Result<string>> {
+  const { data, error } = await client.rpc("join_pod_by_invite", { p_token: token });
+  if (error || !data) {
+    return { success: false, error: error?.message ?? "Could not join the pod" };
+  }
+  return { success: true, data };
+}
+
+/**
+ * Ask to be one of the pod's guests from the pod's invite link. The pod
+ * owner approves; their own claim goes through at once.
+ */
+export async function requestPodGuestClaim(
+  client: SupabaseClient<Database>,
+  token: string,
+  podPlayerId: string,
+): Promise<Result<{ status: "pending" | "claimed"; collectionId: string }>> {
+  const { data, error } = await client.rpc("request_pod_guest_claim", {
+    p_token: token,
+    p_pod_player_id: podPlayerId,
+  });
+  const row = data?.[0];
+  if (error || !row) {
+    return { success: false, error: error?.message ?? "Could not send the request" };
+  }
+  return {
+    success: true,
+    data: { status: row.status === "claimed" ? "claimed" : "pending", collectionId: row.collection_id },
+  };
 }

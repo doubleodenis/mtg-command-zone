@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { createDeck, createPod, createUser, type TestUser } from "./support/supabase-admin";
+import { createDeck, createPod, createPodInvite, createUser, type TestUser } from "./support/supabase-admin";
 import { isolateExternalServices, logFreeForAllMatch, signIn } from "./support/pages";
 
 /**
@@ -102,7 +102,7 @@ test.describe("page states", () => {
     await capture(page, testInfo, "player-empty");
   });
 
-  test("empty: a pod with no games", async ({ page }, testInfo) => {
+  test("empty: a pod with no games", async ({ page, browser }, testInfo) => {
     const owner = await createUser("podowner");
     const member = await createUser("podmember");
     const pod = await createPod(owner, [member]);
@@ -114,6 +114,16 @@ test.describe("page states", () => {
 
     await visit(page, `/collections/${pod.id}/leaderboard`);
     await capture(page, testInfo, "pod-leaderboard-empty");
+
+    // The pod's invite link, opened by someone outside it: a pod with no guests.
+    const token = await createPodInvite(pod.id, owner.id);
+    const visitor = await createUser("visitor");
+    const visitorPage = await signedInPage(browser, visitor);
+    await visit(visitorPage, `/invite/${token}`);
+    await expect(visitorPage.getByRole("button", { name: `Join ${pod.name}` })).toBeVisible();
+    await expect(visitorPage.getByTestId("invite-guest")).toHaveCount(0);
+    await capture(visitorPage, testInfo, "pod-invite-empty");
+    await visitorPage.context().close();
   });
 
   test("filled: a pod with players, decks and games", async ({ browser }, testInfo) => {
@@ -199,6 +209,15 @@ test.describe("page states", () => {
     // The pod leads the page and links back to it.
     await expect(ownerPage.getByRole("link", { name: pod.name, exact: true }).first()).toBeVisible();
     await capture(ownerPage, testInfo, "game-filled");
+
+    // The pod's invite link, opened by someone outside it, lists the pod's guests.
+    const inviteToken = await createPodInvite(pod.id, owner.id);
+    const visitor = await createUser("visitor");
+    const visitorPage = await signedInPage(browser, visitor);
+    await visit(visitorPage, `/invite/${inviteToken}`);
+    await expect(visitorPage.getByTestId("invite-guest").filter({ hasText: "Jake" })).toBeVisible();
+    await capture(visitorPage, testInfo, "pod-invite-filled");
+    await visitorPage.context().close();
 
     await visit(ownerPage, `/player/${owner.username}`);
     await capture(ownerPage, testInfo, "player-filled");

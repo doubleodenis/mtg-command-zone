@@ -588,6 +588,27 @@ export type Database = {
           },
         ]
       }
+      pod_invites: {
+        Row: {
+          collection_id: string
+          created_at: string
+          created_by: string | null
+          token: string
+        }
+        Insert: {
+          collection_id: string
+          created_at?: string
+          created_by?: string | null
+          token?: string
+        }
+        Update: {
+          collection_id?: string
+          created_at?: string
+          created_by?: string | null
+          token?: string
+        }
+        Relationships: []
+      }
       pod_player_invites: {
         Row: {
           created_at: string
@@ -1060,6 +1081,19 @@ export type Database = {
       mark_notifications_seen: {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
+      }
+      get_or_create_pod_invite: {
+        Args: { p_collection_id: string }
+        Returns: string
+      }
+      get_pod_invite: { Args: { p_token: string }; Returns: Json }
+      join_pod_by_invite: { Args: { p_token: string }; Returns: string }
+      request_pod_guest_claim: {
+        Args: { p_pod_player_id: string; p_token: string }
+        Returns: {
+          collection_id: string
+          status: string
+        }[]
       }
       request_pod_player_claim: {
         Args: { p_token: string }
