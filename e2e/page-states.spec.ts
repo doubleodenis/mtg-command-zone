@@ -185,6 +185,7 @@ test.describe("page states", () => {
     // The banner leads with the pod: its rating chart and last results
     await expect(ownerPage.getByRole("group", { name: "Range" })).toBeVisible();
     await expect(ownerPage.getByLabel("Last results, oldest first")).toBeVisible();
+    await expect(ownerPage.getByTestId("top-commander").first()).toBeVisible();
     await capture(ownerPage, testInfo, "home-filled");
 
     await visit(ownerPage, "/matches");

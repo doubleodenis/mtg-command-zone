@@ -10,11 +10,12 @@ import { PodStandingRow } from "@/components/features/collection-activity-card";
 import { NavbarSearch } from "@/components/features/navbar-search";
 import { LandingHero } from "@/components/features/landing-hero";
 import { PlayerBanner } from "@/components/features/player-banner";
+import { CommanderTiles } from "@/components/features/commander-tiles";
 import { getPlayerRatingHistory } from "@/lib/supabase/pod-ratings";
 import { getProfileById } from "@/lib/supabase/profiles";
 import { buildPodTimelines, recentResults } from "@/lib/rating-timeline";
 // Raw database queries
-import { getActiveDecks } from "@/lib/supabase";
+import { getActiveDecks, getUserDecksWithStats } from "@/lib/supabase";
 // Business logic / data transformations
 import {
   getRecentMatchCards,
@@ -127,6 +128,7 @@ async function PersonalDashboard({ userId }: { userId: string }) {
     userDecksResult,
     historyResult,
     profileResult,
+    deckStatsResult,
   ] = await Promise.all([
     getRecentMatchCards(supabase, { limit: 5, userId }),
     getUserPendingConfirmations(supabase, userId),
@@ -134,6 +136,7 @@ async function PersonalDashboard({ userId }: { userId: string }) {
     getActiveDecks(supabase, userId),
     getPlayerRatingHistory(supabase, userId),
     getProfileById(supabase, userId),
+    getUserDecksWithStats(supabase, userId),
   ]);
 
   const recentMatches = recentMatchesResult.success
@@ -171,6 +174,12 @@ async function PersonalDashboard({ userId }: { userId: string }) {
       color: podColor.get(p.collection.id) ?? POD_COLORS[0],
       points: timelines.get(p.collection.id) ?? [],
     }));
+
+  // Your three most played commanders
+  const topCommanders = (deckStatsResult.success ? deckStatsResult.data : [])
+    .filter((d) => d.stats.gamesPlayed > 0)
+    .sort((a, b) => b.stats.gamesPlayed - a.stats.gamesPlayed)
+    .slice(0, 3);
 
   // The banner leads with the pod you've played most
   const mostPlayed = pods
@@ -256,6 +265,12 @@ async function PersonalDashboard({ userId }: { userId: string }) {
               </Card>
             )}
           </Section>
+
+          {topCommanders.length > 0 && (
+            <Section title="Top commanders">
+              <CommanderTiles decks={topCommanders} />
+            </Section>
+          )}
 
           {/* Only when something is waiting on you */}
           {pendingConfirmations.length > 0 && (
