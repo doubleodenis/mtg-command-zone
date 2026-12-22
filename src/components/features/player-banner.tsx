@@ -95,7 +95,7 @@ export function PlayerBanner({
     .filter((s) => s.points.length > 0);
 
   return (
-    <Card className="from-accent-fill/15 via-card to-card overflow-hidden bg-linear-to-br p-4 sm:p-6">
+    <Card className="overflow-hidden border-white/10 bg-black/40 p-4 backdrop-blur-md sm:p-6">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end">
         <div className="min-w-0 space-y-4">
           <p className="font-display text-text-1 text-3xl font-bold">
@@ -153,7 +153,7 @@ export function PlayerBanner({
           {form.length > 0 && <FormStrip results={form} />}
         </div>
 
-        <div className="border-card-border bg-bg-base/40 min-w-0 rounded-lg border p-3">
+        <div className="min-w-0 border-white/10 bg-black/30 rounded-lg border p-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
               {series.map((s) => (
