@@ -45,7 +45,13 @@ export default async function RootLayout({
     <html lang="en" className="dark">
       <body className={`${barlow.variable} ${chakraPetch.variable} ${jetbrainsMono.variable} font-body antialiased bg-bg-base text-text-1 min-h-screen flex flex-col`}>
         <Providers userId={user?.id}>
-          <div className="flex-1 flex flex-col bg-black/30 backdrop-blur-[2px]">
+          <div className="relative isolate flex-1 flex flex-col">
+            {/* A layer of its own: a blur on the wrapper would stop cards
+                inside it from blurring the page art behind them */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 -z-10 bg-black/30 backdrop-blur-[2px]"
+            />
             {children}
           </div>
           <Footer />

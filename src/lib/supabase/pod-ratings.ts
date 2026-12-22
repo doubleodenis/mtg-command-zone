@@ -13,6 +13,7 @@ import type { Database } from "@/types/database.types";
 import type { LeaderboardEntry } from "@/types/profile";
 import type { PodStanding, RatingDelta, Result } from "@/types";
 import { PERSONAL_POD_NAME } from "@/types/database-mappers";
+import type { RatingHistoryRow } from "@/lib/rating-timeline";
 
 type PlayerInfo = {
   id: string;
@@ -266,5 +267,50 @@ export async function getMatchRatingChanges(
         },
       ]),
     ),
+  };
+}
+
+/**
+ * Every rated game of a registered player, in pods the viewer can see: the
+ * rows the home page's rating chart and recent form are built from (see
+ * src/lib/rating-timeline.ts).
+ */
+export async function getPlayerRatingHistory(
+  client: SupabaseClient<Database>,
+  userId: string,
+): Promise<Result<RatingHistoryRow[]>> {
+  const { data, error } = await client
+    .from("pod_rating_history")
+    .select(
+      "collection_id, format_id, match_id, rating_after, is_win, played_at, " +
+        "pod_player:pod_players!pod_rating_history_pod_player_id_fkey!inner(user_id)",
+    )
+    .eq("pod_player.user_id", userId)
+    .order("played_at", { ascending: true })
+    .limit(2000);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  type Row = {
+    collection_id: string;
+    format_id: string;
+    match_id: string;
+    rating_after: number;
+    is_win: boolean;
+    played_at: string;
+  };
+
+  return {
+    success: true,
+    data: (data as unknown as Row[]).map((r) => ({
+      collectionId: r.collection_id,
+      formatId: r.format_id,
+      matchId: r.match_id,
+      ratingAfter: r.rating_after,
+      isWin: r.is_win,
+      playedAt: r.played_at,
+    })),
   };
 }

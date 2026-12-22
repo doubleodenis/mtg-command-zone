@@ -27,12 +27,14 @@ async function capture(page: Page, testInfo: TestInfo, name: string): Promise<vo
     );
     // Nothing may push the page wider than the screen. The body hides
     // sideways scroll, so measure the page's own boxes instead.
-    // Content inside a horizontal scroller (a tab strip) may run past the edge.
+    // Content inside a horizontal scroller (a tab strip) may run past the
+    // edge, and so may content a box clips (a chart redrawing after the
+    // resize): the scroller or box is measured itself.
     const overflow = await page.evaluate(() => {
       const inScroller = (el: Element) => {
-        for (let p = el.parentElement; p; p = p.parentElement) {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
           const x = getComputedStyle(p).overflowX;
-          if (x === "auto" || x === "scroll") return true;
+          if (x === "auto" || x === "scroll" || x === "hidden" || x === "clip") return true;
         }
         return false;
       };
@@ -76,6 +78,8 @@ test.describe("page states", () => {
 
     await visit(page, "/");
     await expect(page.getByRole("link", { name: "Make a pod" }).first()).toBeVisible();
+    // No rated games yet, so no rating banner
+    await expect(page.getByRole("group", { name: "Range" })).toHaveCount(0);
     await capture(page, testInfo, "home-empty");
 
     await visit(page, "/matches");
@@ -178,6 +182,10 @@ test.describe("page states", () => {
 
     await visit(ownerPage, "/");
     await expect(ownerPage.getByText(pod.name).first()).toBeVisible();
+    // The banner leads with the pod: its rating chart and last results
+    await expect(ownerPage.getByRole("group", { name: "Range" })).toBeVisible();
+    await expect(ownerPage.getByLabel("Last results, oldest first")).toBeVisible();
+    await expect(ownerPage.getByTestId("top-commander").first()).toBeVisible();
     await capture(ownerPage, testInfo, "home-filled");
 
     await visit(ownerPage, "/matches");
