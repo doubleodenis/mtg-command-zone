@@ -8,7 +8,11 @@ import {
   RatingHistoryChart,
   type RatingSeries,
 } from "@/components/features/rating-history-chart";
-import { changeSince, type GameResult } from "@/lib/rating-timeline";
+import {
+  changeSince,
+  windowPoints,
+  type GameResult,
+} from "@/lib/rating-timeline";
 import { ordinal, rankClass } from "@/lib/rank";
 import { cn } from "@/lib/utils";
 
@@ -38,11 +42,13 @@ type PlayerBannerProps = {
   series: RatingSeries[];
   /** Latest results across all pods, newest first */
   form: GameResult[];
+  /** When the page was rendered; lines run flat to here */
+  now: string;
 };
 
-function sinceIso(days: number | null): string | null {
+function sinceIso(now: string, days: number | null): string | null {
   if (days === null) return null;
-  return new Date(Date.now() - days * 86_400_000).toISOString();
+  return new Date(new Date(now).getTime() - days * 86_400_000).toISOString();
 }
 
 /** Last results as W/L squares, newest on the right */
@@ -74,20 +80,19 @@ export function PlayerBanner({
   pod,
   series,
   form,
+  now,
 }: PlayerBannerProps) {
   const [range, setRange] = useState<Range>("90D");
-  const since = sinceIso(RANGES.find((r) => r.label === range)?.days ?? null);
+  const since = sinceIso(
+    now,
+    RANGES.find((r) => r.label === range)?.days ?? null,
+  );
 
   const featured = series.find((s) => s.name === pod.name);
   const change = featured ? changeSince(featured.points, since) : null;
-  const shown = since
-    ? series
-        .map((s) => ({
-          ...s,
-          points: s.points.filter((p) => p.playedAt >= since),
-        }))
-        .filter((s) => s.points.length > 0)
-    : series;
+  const shown = series
+    .map((s) => ({ ...s, points: windowPoints(s.points, since, now) }))
+    .filter((s) => s.points.length > 0);
 
   return (
     <Card className="from-accent-fill/15 via-card to-card overflow-hidden bg-linear-to-br p-4 sm:p-6">

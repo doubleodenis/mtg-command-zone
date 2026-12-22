@@ -98,3 +98,31 @@ export function changeSince(
     firstIn > 0 ? points[firstIn - 1].rating : points[firstIn].rating;
   return points[points.length - 1].rating - before;
 }
+
+/**
+ * The points to draw for one pod over a range ending now. A pod with games
+ * before the range starts at the rating it had then, and every line runs
+ * flat from its last game to now, so a pod you haven't played lately still
+ * shows where you stand. Empty when the pod has no games up to now.
+ */
+export function windowPoints(
+  points: PodTimeline["points"],
+  sinceIso: string | null,
+  nowIso: string,
+): PodTimeline["points"] {
+  const inWindow = sinceIso
+    ? points.filter((p) => p.playedAt >= sinceIso)
+    : [...points];
+  const before = sinceIso
+    ? points.filter((p) => p.playedAt < sinceIso).at(-1)
+    : undefined;
+
+  const out =
+    before && sinceIso
+      ? [{ playedAt: sinceIso, rating: before.rating }, ...inWindow]
+      : inWindow;
+  const last = out.at(-1);
+  if (last && last.playedAt < nowIso)
+    out.push({ playedAt: nowIso, rating: last.rating });
+  return out;
+}

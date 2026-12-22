@@ -13,7 +13,11 @@ import { PlayerBanner } from "@/components/features/player-banner";
 import { CommanderTiles } from "@/components/features/commander-tiles";
 import { getPlayerRatingHistory } from "@/lib/supabase/pod-ratings";
 import { getProfileById } from "@/lib/supabase/profiles";
-import { buildPodTimelines, recentResults } from "@/lib/rating-timeline";
+import {
+  buildPodTimelines,
+  recentResults,
+  windowPoints,
+} from "@/lib/rating-timeline";
 // Raw database queries
 import { getActiveDecks, getUserDecksWithStats } from "@/lib/supabase";
 // Business logic / data transformations
@@ -159,7 +163,9 @@ async function PersonalDashboard({ userId }: { userId: string }) {
       (a.userStats.rank ?? 99) - (b.userStats.rank ?? 99),
   );
 
-  // Rating over time per pod, and the latest results across pods
+  // Rating over time per pod, and the latest results across pods. Lines
+  // run flat from each pod's last game to now.
+  const now = new Date().toISOString();
   const history = historyResult.success ? historyResult.data : [];
   const timelines = new Map(
     buildPodTimelines(history).map((t) => [t.collectionId, t.points]),
@@ -210,6 +216,7 @@ async function PersonalDashboard({ userId }: { userId: string }) {
           }}
           series={series}
           form={recentResults(history, 10)}
+          now={now}
         />
       )}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
@@ -247,7 +254,11 @@ async function PersonalDashboard({ userId }: { userId: string }) {
                         ? podColor.get(activity.collection.id)
                         : undefined
                     }
-                    trend={timelines.get(activity.collection.id)}
+                    trend={windowPoints(
+                      timelines.get(activity.collection.id) ?? [],
+                      null,
+                      now,
+                    )}
                   />
                 ))}
               </Card>
