@@ -1,103 +1,52 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import type { EmailOtpType } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
-type ProfileInsert = {
-  id: string;
-  username: string;
-  display_name: string | null;
-  avatar_url: string | null;
-};
+const EMAIL_LINK_TYPES: EmailOtpType[] = ["signup", "email", "recovery", "invite", "magiclink", "email_change"];
 
+/** Where Supabase sends people back after Discord, Google or an email link. */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
+  const next = safeRedirectPath(searchParams.get("next"));
+
+  // Behind Netlify the request's own origin is internal
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0] ?? "https";
+  const site =
+    process.env.NODE_ENV !== "development" && forwardedHost ? `${forwardedProto}://${forwardedHost}` : origin;
+
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/";
+  const tokenHash = searchParams.get("token_hash");
+  const linkType = EMAIL_LINK_TYPES.find((type) => type === searchParams.get("type"));
 
-  logger.auth('Callback initiated', { hasCode: !!code, next });
+  let failure = searchParams.get("error_code") === "otp_expired" ? "link_expired" : "auth_callback_error";
 
-  if (code) {
+  if (code || (tokenHash && linkType)) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { error } =
+      tokenHash && linkType
+        ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: linkType })
+        : await supabase.auth.exchangeCodeForSession(code ?? "");
 
-    if (error) {
-      logger.supabaseError('exchangeCodeForSession', error, { next });
-    }
+    // The profile already exists: the database makes it with the account, and
+    // the middleware sends new players to /welcome to fill it in.
+    if (!error) return NextResponse.redirect(`${site}${next}`);
 
-    if (!error) {
-      // Check if profile exists, create if not
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      logger.auth('User retrieved', { userId: user?.id, email: user?.email });
-
-      if (user) {
-        const { data: existingProfile, error: profileFetchError } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("id", user.id)
-          .single();
-
-        if (profileFetchError && profileFetchError.code !== 'PGRST116') {
-          // PGRST116 = not found, which is expected for new users
-          logger.supabaseError('fetch profile', profileFetchError, { userId: user.id });
-        }
-
-        if (!existingProfile) {
-          // Create new profile
-          const username =
-            user.user_metadata?.preferred_username ||
-            user.user_metadata?.user_name ||
-            user.email?.split("@")[0] ||
-            `user_${user.id.slice(0, 8)}`;
-
-          // Use the user's full name from OAuth or email signup as display name
-          const displayName =
-            user.user_metadata?.display_name ||
-            user.user_metadata?.full_name ||
-            user.user_metadata?.name ||
-            null;
-
-          const newProfile: ProfileInsert = {
-            id: user.id,
-            username: username.toLowerCase().replace(/[^a-z0-9_]/g, "_"),
-            display_name: displayName,
-            avatar_url: user.user_metadata?.avatar_url || null,
-          };
-
-          logger.auth('Creating new profile', { userId: user.id, username: newProfile.username });
-
-          const { error: insertError } = await supabase.from("profiles").insert(newProfile as never);
-          
-          if (insertError) {
-            logger.supabaseError('insert profile', insertError, { userId: user.id, username: newProfile.username });
-          } else {
-            logger.auth('Profile created successfully', { userId: user.id });
-          }
-        } else {
-          logger.auth('Existing profile found', { userId: user.id });
-        }
-
-        const forwardedHost = request.headers.get("x-forwarded-host");
-        const isLocalEnv = process.env.NODE_ENV === "development";
-
-        logger.auth('Redirecting after successful auth', { redirectUrl: next, isLocalEnv });
-
-        if (isLocalEnv) {
-          return NextResponse.redirect(`${origin}${next}`);
-        } else if (forwardedHost) {
-          return NextResponse.redirect(`https://${forwardedHost}${next}`);
-        } else {
-          return NextResponse.redirect(`${origin}${next}`);
-        }
-      } else {
-        logger.auth('No user returned after session exchange');
-      }
+    logger.supabaseError("auth callback", error, { next });
+    if (tokenHash) {
+      failure = "link_expired";
+    } else if (error.name === "AuthPKCECodeVerifierMissingError" || /code verifier/i.test(error.message)) {
+      // The email link was opened in a different browser from the one that
+      // asked for it. Supabase has confirmed the email by now, but only the
+      // first browser can be signed in from this link.
+      failure = "other_browser";
     }
   }
 
-  // Return the user to an error page with instructions
-  logger.auth('Auth callback failed, redirecting to login with error');
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_error`);
+  const login = new URL("/login", site);
+  login.searchParams.set("error", failure);
+  if (next !== "/") login.searchParams.set("redirectTo", next);
+  return NextResponse.redirect(login);
 }

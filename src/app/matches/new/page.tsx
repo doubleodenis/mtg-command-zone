@@ -78,13 +78,13 @@ export default async function NewMatchPage({
   const currentUser = profile ? {
     id: profile.id,
     username: profile.username,
-    displayName: null,
+    displayName: profile.displayName,
     avatarUrl: profile.avatarUrl,
   } : {
     id: user.id,
-    username: user.email?.split('@')[0] || 'You',
+    username: 'You',
     displayName: null,
-    avatarUrl: user.user_metadata?.avatar_url || null,
+    avatarUrl: null,
   };
 
   return (

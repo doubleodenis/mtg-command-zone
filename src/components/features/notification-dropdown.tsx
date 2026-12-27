@@ -233,7 +233,7 @@ function NotificationItem({ notification, onClick, onDismiss }: NotificationItem
           {notification.actor ? (
             <Avatar
               src={notification.actor.avatarUrl}
-              fallback={notification.actor.username}
+              fallback={notification.actor.displayName || notification.actor.username}
               size="sm"
             />
           ) : (
@@ -282,7 +282,7 @@ function NotificationItem({ notification, onClick, onDismiss }: NotificationItem
  */
 function NotificationMessage({ notification }: { notification: NotificationWithActor }) {
   const { type, data, actor } = notification;
-  const actorName = actor?.username ?? "Someone";
+  const actorName = actor?.displayName || actor?.username || "Someone";
 
   switch (type) {
     case "match_pending_confirmation":

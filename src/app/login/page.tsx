@@ -1,147 +1,142 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { AuthCard } from "@/components/layout";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+import { PasswordField } from "@/components/ui/password-field";
+import { authErrorMessage, callbackErrorMessage, passwordProblem } from "@/lib/auth-messages";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { cn } from "@/lib/utils";
 
-const PASSWORD_RULE = "At least 6 characters, with a lowercase letter, a capital and a number.";
-
-type AuthMode = "signin" | "signup";
+type AuthMode = "signin" | "signup" | "forgot";
 type LoadingState = "google" | "discord" | "email" | null;
+
+const TITLES: Record<AuthMode, string> = {
+  signin: "Log in",
+  signup: "Create your account",
+  forgot: "Reset your password",
+};
+const SUBMIT_LABELS: Record<AuthMode, string> = {
+  signin: "Sign in",
+  signup: "Create account",
+  forgot: "Email me a link",
+};
+
+/** Where Discord, Google and email links come back to, before `next`. */
+function callbackUrl(next: string): string {
+  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+}
 
 function LoginContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const redirectTo = searchParams.get("redirectTo") || "/";
-  const urlError = searchParams.get("error");
-  const initialMode = searchParams.get("mode") === "signup" ? "signup" : "signin";
-  
+  const redirectTo = safeRedirectPath(searchParams.get("redirectTo"));
+  // A reset link that failed comes back here to be sent again
+  const resetFailed = redirectTo === "/reset-password";
+  const requestedMode = searchParams.get("mode");
+  const initialMode: AuthMode =
+    requestedMode === "forgot" || resetFailed ? "forgot" : requestedMode === "signup" ? "signup" : "signin";
+
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [isLoading, setIsLoading] = useState<LoadingState>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [displayName, setDisplayName] = useState("");
-  const [error, setError] = useState<string | null>(urlError ? "Sign in didn't work. Try again." : null);
-  const [signupComplete, setSignupComplete] = useState(false);
+  const [error, setError] = useState<string | null>(callbackErrorMessage(searchParams.get("error"), resetFailed));
+  const [emailSent, setEmailSent] = useState(false);
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next);
+    setError(null);
+    setEmailSent(false);
+  };
+
+  const fail = (action: string, error: { message: string; code?: string; status?: number }) => {
+    console.error(`[Auth] ${action} error:`, { message: error.message, status: error.status, code: error.code });
+    setError(authErrorMessage(error));
+    setIsLoading(null);
+  };
 
   const handleOAuthLogin = async (provider: "google" | "discord") => {
     setIsLoading(provider);
     setError(null);
-    const supabase = createClient();
-
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { error } = await createClient().auth.signInWithOAuth({
       provider,
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${redirectTo}`,
-      },
+      options: { redirectTo: callbackUrl(redirectTo) },
     });
-
-    if (error) {
-      console.error("[Auth] OAuth error:", {
-        provider,
-        message: error.message,
-        status: error.status,
-        code: error.code,
-      });
-      setError(error.message);
-      setIsLoading(null);
-    }
+    if (error) fail("OAuth", error);
   };
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (!email || !password) {
-      setError("Enter your email and password.");
+    if (!email || (mode !== "forgot" && !password)) {
+      setError(mode === "forgot" ? "Enter your email." : "Enter your email and password.");
+      return;
+    }
+    const problem = mode === "signup" ? passwordProblem(password) : null;
+    if (problem) {
+      setError(problem);
+      return;
+    }
+
+    setIsLoading("email");
+    const { auth } = createClient();
+
+    if (mode === "forgot") {
+      const { error } = await auth.resetPasswordForEmail(email, { redirectTo: callbackUrl("/reset-password") });
+      if (error) return fail("Password reset", error);
+      setEmailSent(true);
+      setIsLoading(null);
       return;
     }
 
     if (mode === "signup") {
-      if (!displayName.trim()) {
-        setError("Enter a display name.");
-        return;
-      }
-      if (password.length < 6 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
-        setError(PASSWORD_RULE);
-        return;
-      }
-    }
-
-    setIsLoading("email");
-    const supabase = createClient();
-
-    if (mode === "signup") {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await auth.signUp({
         email,
         password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${redirectTo}`,
-          data: {
-            display_name: displayName.trim(),
-          },
-        },
+        options: { emailRedirectTo: callbackUrl(redirectTo) },
       });
-
-      if (error) {
-        console.error("[Auth] Sign up error:", {
-          email,
-          message: error.message,
-          status: error.status,
-          code: error.code,
-        });
-        setError(error.message);
+      if (error) return fail("Sign up", error);
+      // Without a session the email has to be confirmed first
+      if (!data.session) {
+        setEmailSent(true);
         setIsLoading(null);
         return;
       }
-
-      setSignupComplete(true);
-      setIsLoading(null);
     } else {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) {
-        console.error("[Auth] Sign in error:", {
-          email,
-          message: error.message,
-          status: error.status,
-          code: error.code,
-        });
-        setError(error.message);
-        setIsLoading(null);
-        return;
-      }
-
-      router.push(redirectTo);
+      const { error } = await auth.signInWithPassword({ email, password });
+      if (error) return fail("Sign in", error);
     }
+
+    // A full load, so every page is fetched as the signed-in player
+    window.location.assign(redirectTo);
   };
 
-  const toggleMode = () => {
-    setMode(mode === "signin" ? "signup" : "signin");
-    setError(null);
-    setSignupComplete(false);
-  };
-
-  if (signupComplete) {
+  if (emailSent) {
     return (
       <div className="flex flex-col items-center gap-4 py-2 text-center">
         <h1 className="font-display text-2xl font-bold text-text-1">Check your email</h1>
         <p className="text-text-2">
-          We sent a link to <span className="font-semibold text-text-1">{email}</span>. Open it to finish
-          making your account.
-          {redirectTo !== "/" && " You'll come back to where you left off."}
+          {mode === "forgot" ? (
+            <>
+              If <span className="font-semibold text-text-1">{email}</span> has an account, a link to choose a new
+              password is on its way.
+            </>
+          ) : (
+            <>
+              We sent a link to <span className="font-semibold text-text-1">{email}</span>. Open it to finish making
+              your account.
+              {redirectTo !== "/" && " You'll come back to where you left off."}
+            </>
+          )}
         </p>
-        <button type="button" onClick={toggleMode} className="text-sm text-accent hover:underline">
-          Already verified? Log in
+        <button type="button" onClick={() => switchMode("signin")} className="text-sm text-accent hover:underline">
+          {mode === "forgot" ? "Back to log in" : "Already have an account? Log in"}
         </button>
       </div>
     );
@@ -151,9 +146,7 @@ function LoginContent() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-center font-display text-2xl font-bold text-text-1">
-        {mode === "signin" ? "Log in" : "Create your account"}
-      </h1>
+      <h1 className="text-center font-display text-2xl font-bold text-text-1">{TITLES[mode]}</h1>
 
       {error && (
         <p role="alert" className="rounded-lg border border-loss/40 bg-loss/10 p-3 text-center text-sm text-loss">
@@ -161,47 +154,37 @@ function LoginContent() {
         </p>
       )}
 
-      {/* Quickest path first. Brand buttons stay flat: only primary actions glow. */}
-      <div className="flex flex-col gap-2.5">
-        <button
-          type="button"
-          onClick={() => handleOAuthLogin("discord")}
-          disabled={busy}
-          className={oauthClass("bg-[#5865f2] hover:bg-[#4f5ce0] text-white")}
-        >
-          {isLoading === "discord" ? <Spinner /> : <><DiscordIcon />Continue with Discord</>}
-        </button>
-        <button
-          type="button"
-          onClick={() => handleOAuthLogin("google")}
-          disabled={busy}
-          className={oauthClass("bg-card-raised border border-card-border hover:border-card-border-hi text-text-1")}
-        >
-          {isLoading === "google" ? <Spinner /> : <><GoogleIcon />Continue with Google</>}
-        </button>
-      </div>
+      {mode !== "forgot" && (
+        <>
+          {/* Quickest path first. Brand buttons stay flat: only primary actions glow. */}
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleOAuthLogin("discord")}
+              disabled={busy}
+              className={oauthClass("bg-[#5865f2] hover:bg-[#4f5ce0] text-white")}
+            >
+              {isLoading === "discord" ? <Spinner /> : <><DiscordIcon />Continue with Discord</>}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOAuthLogin("google")}
+              disabled={busy}
+              className={oauthClass("bg-card-raised border border-card-border hover:border-card-border-hi text-text-1")}
+            >
+              {isLoading === "google" ? <Spinner /> : <><GoogleIcon />Continue with Google</>}
+            </button>
+          </div>
 
-      <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-card-border" />
-        <span className="text-xs text-text-3">or use email</span>
-        <div className="h-px flex-1 bg-card-border" />
-      </div>
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-card-border" />
+            <span className="text-xs text-text-3">or use email</span>
+            <div className="h-px flex-1 bg-card-border" />
+          </div>
+        </>
+      )}
 
       <form onSubmit={handleEmailAuth} className="flex flex-col gap-3">
-        {mode === "signup" && (
-          <Field label="Display name" htmlFor="display-name">
-            <Input
-              id="display-name"
-              type="text"
-              placeholder="What your pod calls you"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              disabled={busy}
-              autoComplete="name"
-              required
-            />
-          </Field>
-        )}
         <Field label="Email" htmlFor="email">
           <Input
             id="email"
@@ -212,30 +195,21 @@ function LoginContent() {
             autoComplete="email"
           />
         </Field>
-        <Field label="Password" htmlFor="password">
-          <div className="relative">
-            <Input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={busy}
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              className="pr-16"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-text-2 hover:text-text-1"
-              aria-pressed={showPassword}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
-          {mode === "signup" && <p className="mt-1 text-xs text-text-3">{PASSWORD_RULE}</p>}
-        </Field>
+        {mode !== "forgot" && (
+          <PasswordField value={password} onChange={setPassword} isNew={mode === "signup"} disabled={busy} />
+        )}
+        {mode === "signin" && (
+          <button
+            type="button"
+            onClick={() => switchMode("forgot")}
+            disabled={busy}
+            className="self-end text-sm text-accent hover:underline"
+          >
+            Forgot your password?
+          </button>
+        )}
         <Button type="submit" variant="secondary" disabled={busy} className="h-11 w-full text-base">
-          {isLoading === "email" ? <Spinner /> : mode === "signin" ? "Sign in" : "Create account"}
+          {isLoading === "email" ? <Spinner /> : SUBMIT_LABELS[mode]}
         </Button>
       </form>
 
@@ -250,8 +224,13 @@ function LoginContent() {
       )}
 
       <p className="text-center text-sm text-text-2">
-        {mode === "signin" ? "New here? " : "Have an account? "}
-        <button type="button" onClick={toggleMode} disabled={busy} className="text-accent hover:underline">
+        {mode === "signin" ? "New here? " : mode === "signup" ? "Have an account? " : "Remembered it? "}
+        <button
+          type="button"
+          onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}
+          disabled={busy}
+          className="text-accent hover:underline"
+        >
           {mode === "signin" ? "Create an account" : "Log in"}
         </button>
       </p>
@@ -264,17 +243,6 @@ function oauthClass(extra: string) {
     "inline-flex h-11 w-full items-center justify-center gap-2 rounded-md font-display text-sm font-semibold tracking-wide",
     "transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] disabled:opacity-50",
     extra,
-  );
-}
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label htmlFor={htmlFor} className="mb-1 block text-sm font-semibold text-text-1">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }
 
@@ -312,23 +280,19 @@ function LoginFallback() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center p-4">
-      <Link href="/" className="mb-6 text-wordmark text-xl text-text-1">
-        Command<span className="text-accent">Zone</span>
-      </Link>
-
-      <Card className="w-full max-w-md p-6">
-        <Suspense fallback={<LoginFallback />}>
-          <LoginContent />
-        </Suspense>
-      </Card>
-
-      <p className="mt-6 text-sm text-text-2">
-        Just looking?{" "}
-        <Link href="/" className="text-accent hover:underline">
-          Search for players
-        </Link>
-      </p>
-    </div>
+    <AuthCard
+      footer={
+        <p className="mt-6 text-sm text-text-2">
+          Just looking?{" "}
+          <Link href="/" className="text-accent hover:underline">
+            Search for players
+          </Link>
+        </p>
+      }
+    >
+      <Suspense fallback={<LoginFallback />}>
+        <LoginContent />
+      </Suspense>
+    </AuthCard>
   );
 }

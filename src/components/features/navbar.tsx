@@ -43,12 +43,8 @@ export async function Navbar() {
       .single();
     
     if (error) {
-      // Profile doesn't exist yet - create a fallback from user metadata
-      profile = {
-        username: user.email?.split("@")[0] || "user",
-        display_name: user.user_metadata?.name || null,
-        avatar_url: user.user_metadata?.avatar_url || null,
-      };
+      // Couldn't load the profile: keep the menu usable without it
+      profile = { username: "player", display_name: null, avatar_url: null };
     } else {
       profile = data;
     }

@@ -11,8 +11,13 @@ export type Profile = {
   id: UUID
   username: string
   displayName: string | null
+  /** A stored avatar, not always an address: show it with <Avatar> */
   avatarUrl: string | null
   createdAt: ISODateString
+  /** When they finished /welcome; null sends them there */
+  onboardedAt: ISODateString | null
+  /** Last username change after setup; the next one waits 30 days */
+  usernameChangedAt: ISODateString | null
 }
 
 /**

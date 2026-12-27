@@ -24,7 +24,7 @@ export function FriendsTab({ friends, onClose }: FriendsTabProps) {
         >
           <Avatar
             src={friend.avatarUrl}
-            fallback={friend.username}
+            fallback={friend.displayName || friend.username}
             size="sm"
           />
           <div className="flex-1 min-w-0">

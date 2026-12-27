@@ -862,21 +862,27 @@ export type Database = {
           created_at: string | null
           display_name: string | null
           id: string
+          onboarded_at: string | null
           username: string
+          username_changed_at: string | null
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string | null
           display_name?: string | null
           id: string
+          onboarded_at?: string | null
           username: string
+          username_changed_at?: string | null
         }
         Update: {
           avatar_url?: string | null
           created_at?: string | null
           display_name?: string | null
           id?: string
+          onboarded_at?: string | null
           username?: string
+          username_changed_at?: string | null
         }
         Relationships: []
       }
@@ -947,6 +953,8 @@ export type Database = {
       }
     }
     Functions: {
+      current_username_for: { Args: { p_old_username: string }; Returns: string }
+      username_available: { Args: { p_username: string }; Returns: boolean }
       _personal_pod_for: { Args: { p_user_id: string }; Returns: string }
       _pod_player_for_guest: {
         Args: {

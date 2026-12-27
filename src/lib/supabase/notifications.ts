@@ -73,7 +73,6 @@ export async function getNotifications(
           username: row.actor.username,
           display_name: row.actor.display_name ?? null,
           avatar_url: row.actor.avatar_url,
-          created_at: null,
         })
       : null
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { Avatar } from "@/components/ui/avatar";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -164,37 +165,11 @@ export function NavbarSearch() {
                 e.currentTarget.style.backgroundColor = "transparent";
               }}
             >
-              <div
-                style={{
-                  height: "1.75rem",
-                  width: "1.75rem",
-                  borderRadius: "50%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "0.75rem",
-                  fontWeight: 500,
-                  overflow: "hidden",
-                  backgroundColor: "rgba(255, 255, 255, 0.1)",
-                  color: "#a1a1aa",
-                }}
-              >
-                {result.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={result.avatar_url}
-                    alt={result.username}
-                    style={{
-                      height: "100%",
-                      width: "100%",
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                    }}
-                  />
-                ) : (
-                  result.username.slice(0, 2).toUpperCase()
-                )}
-              </div>
+              <Avatar
+                src={result.avatar_url}
+                fallback={result.display_name || result.username}
+                size="sm"
+              />
               <div>
                 <div style={{ fontWeight: 500, color: "#ffffff", fontSize: "0.875rem" }}>
                   {result.display_name || result.username}

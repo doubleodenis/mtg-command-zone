@@ -55,9 +55,13 @@ export function uniqueSuffix(): string {
   return randomUUID().replace(/-/g, "").slice(0, 8);
 }
 
-/** Creates a confirmed email/password user; the DB trigger creates its profile. */
-export async function createUser(label: string): Promise<TestUser> {
-  const username = `e2e_${label}_${uniqueSuffix()}`;
+/**
+ * Creates a confirmed email/password user with a finished profile; the DB
+ * trigger creates the profile. `setUp: false` leaves it for /welcome.
+ */
+export async function createUser(label: string, options: { setUp?: boolean } = {}): Promise<TestUser> {
+  // Usernames stop at 20 characters
+  const username = `e2e_${label.slice(0, 7)}_${uniqueSuffix()}`;
   const email = `${username}@example.test`;
   const { data, error } = await admin().auth.admin.createUser({
     email,
@@ -68,7 +72,16 @@ export async function createUser(label: string): Promise<TestUser> {
   if (error || !data.user) {
     throw new Error(`createUser(${label}) failed: ${error?.message}`);
   }
-  return { id: data.user.id, email, password: TEST_PASSWORD, username };
+  const user = { id: data.user.id, email, password: TEST_PASSWORD, username };
+  if (options.setUp === false) return user;
+  const { error: profileError } = await admin()
+    .from("profiles")
+    .update({ display_name: username, onboarded_at: new Date().toISOString() })
+    .eq("id", data.user.id);
+  if (profileError) {
+    throw new Error(`createUser(${label}) profile failed: ${profileError.message}`);
+  }
+  return user;
 }
 
 /** Real color identities for the commanders the tests use. */

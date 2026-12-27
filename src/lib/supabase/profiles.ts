@@ -18,6 +18,7 @@ import {
   mapFriendRequest,
   mapOutgoingFriendRequest,
 } from '@/types/database-mappers'
+import { profileErrorMessage } from '@/lib/profile-rules'
 
 // ============================================
 // Profile Queries
@@ -91,7 +92,12 @@ export async function searchProfiles(
 export async function updateProfile(
   client: SupabaseClient<Database>,
   userId: string,
-  updates: { username?: string; display_name?: string | null; avatar_url?: string }
+  updates: {
+    username?: string
+    display_name?: string
+    avatar_url?: string | null
+    onboarded_at?: string
+  }
 ): Promise<Result<Profile>> {
   const { data, error } = await client
     .from('profiles')
@@ -101,10 +107,33 @@ export async function updateProfile(
     .single()
 
   if (error) {
-    return { success: false, error: error.message }
+    return { success: false, error: profileErrorMessage(error) }
   }
 
   return { success: true, data: mapProfileRow(data) }
+}
+
+/**
+ * Whether the signed-in player can take a username. Null when the check
+ * couldn't run; saving checks again either way.
+ */
+export async function isUsernameAvailable(
+  client: SupabaseClient<Database>,
+  username: string
+): Promise<boolean | null> {
+  const { data, error } = await client.rpc('username_available', { p_username: username })
+  return error ? null : data
+}
+
+/**
+ * The current username of the player who used to have this one, or null.
+ */
+export async function getCurrentUsername(
+  client: SupabaseClient<Database>,
+  oldUsername: string
+): Promise<string | null> {
+  const { data } = await client.rpc('current_username_for', { p_old_username: oldUsername })
+  return data ?? null
 }
 
 // ============================================

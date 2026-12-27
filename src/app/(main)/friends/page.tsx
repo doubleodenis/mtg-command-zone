@@ -120,7 +120,7 @@ function FriendRow({ friend }: { friend: Friend }) {
         <Link href={`/player/${friend.username}`}>
           <Avatar
             src={friend.avatarUrl}
-            fallback={friend.username}
+            fallback={friend.displayName || friend.username}
             size="md"
           />
         </Link>
@@ -131,7 +131,7 @@ function FriendRow({ friend }: { friend: Friend }) {
             className="hover:text-accent transition-colors"
           >
             <p className="font-medium text-text-1 truncate">
-              {friend.username}
+              {friend.displayName || friend.username}
             </p>
           </Link>
           <p className="text-sm text-text-3">
@@ -175,7 +175,7 @@ function FriendRequestRow({ request }: { request: FriendRequest }) {
         <Link href={`/player/${request.from.username}`}>
           <Avatar
             src={request.from.avatarUrl}
-            fallback={request.from.username}
+            fallback={request.from.displayName || request.from.username}
             size="md"
           />
         </Link>
@@ -186,7 +186,7 @@ function FriendRequestRow({ request }: { request: FriendRequest }) {
             className="hover:text-accent transition-colors"
           >
             <p className="font-medium text-text-1 truncate">
-              {request.from.username}
+              {request.from.displayName || request.from.username}
             </p>
           </Link>
           <p className="text-sm text-text-3">
@@ -225,7 +225,7 @@ function OutgoingRequestRow({ request }: { request: OutgoingFriendRequest }) {
         <Link href={`/player/${request.to.username}`}>
           <Avatar
             src={request.to.avatarUrl}
-            fallback={request.to.username}
+            fallback={request.to.displayName || request.to.username}
             size="md"
           />
         </Link>
@@ -236,7 +236,7 @@ function OutgoingRequestRow({ request }: { request: OutgoingFriendRequest }) {
             className="hover:text-accent transition-colors"
           >
             <p className="font-medium text-text-1 truncate">
-              {request.to.username}
+              {request.to.displayName || request.to.username}
             </p>
           </Link>
           <p className="text-sm text-text-3">

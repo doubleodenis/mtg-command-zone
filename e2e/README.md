@@ -3,7 +3,8 @@
 Playwright tests for the main flows (and every main page, empty and filled): logging a match in a pod (members, a
 guest with a commander, a winner) where every seat counts at once and the pod
 leaderboard ranks everyone, confirming a match from the notification bell in a
-pod that asks for confirmation, sending and accepting a friend request, and logging in a
+pod that asks for confirmation, signing up from a pod invite and setting up a
+profile, sending and accepting a friend request, and logging in a
 pod: a guest typed once is offered again next time with their commander, and
 the guest's invite link from the members page moves every match they played
 onto the account that opens it.
@@ -18,7 +19,7 @@ again and again on the same local database.
 ```bash
 # 1. Local Supabase (Docker). Realtime isn't needed.
 SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io npx supabase start \
-  -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+  -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
 # 2. Point the app and the tests at it
 eval "$(npx supabase status -o env)"

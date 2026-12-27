@@ -170,7 +170,7 @@ export function FriendSearch({ currentUserId }: FriendSearchProps) {
                   <Link href={`/player/${result.username}`}>
                     <Avatar
                       src={result.avatarUrl}
-                      fallback={result.username}
+                      fallback={result.displayName || result.username}
                       size="md"
                     />
                   </Link>
@@ -181,8 +181,9 @@ export function FriendSearch({ currentUserId }: FriendSearchProps) {
                       className="hover:text-accent transition-colors"
                     >
                       <p className="font-medium text-text-1 truncate">
-                        {result.username}
+                        {result.displayName || result.username}
                       </p>
+                      <p className="truncate text-sm text-text-3">@{result.username}</p>
                     </Link>
                   </div>
                 </div>

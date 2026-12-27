@@ -28,14 +28,14 @@ export default async function SettingsPage() {
           <div className="flex items-center gap-4">
             <Avatar
               src={profile?.avatarUrl}
-              fallback={profile?.username || user.email?.split("@")[0] || "U"}
+              fallback={profile?.displayName || profile?.username || "?"}
               size="lg"
             />
             <div className="flex-1 min-w-0">
               <p className="font-display text-lg text-text-1 truncate">
-                @{profile?.username || user.email?.split("@")[0]}
+                {profile?.displayName || profile?.username}
               </p>
-              <p className="text-ui text-text-2 truncate">{user.email}</p>
+              <p className="text-ui text-text-2 truncate">@{profile?.username}</p>
             </div>
           </div>
         </CardContent>
@@ -47,13 +47,13 @@ export default async function SettingsPage() {
           href="/settings/profile"
           icon={<User className="w-5 h-5" />}
           title="Profile"
-          description="Update your username and avatar"
+          description="Your avatar, display name and username"
         />
         <SettingsLink
           href="/settings/account"
           icon={<ShieldCheck className="w-5 h-5" />}
           title="Account"
-          description="Email, security, and account management"
+          description="Your email, password and account"
         />
       </div>
     </div>

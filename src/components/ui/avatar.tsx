@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import { resolveAvatarSrc } from "@/lib/avatar";
 import { cn, getInitials } from "@/lib/utils";
 
 export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
 
 interface AvatarProps {
+  /** The profile's stored avatar: an upload, a commander, or a photo URL */
   src?: string | null;
   alt?: string;
   fallback?: string;
@@ -23,13 +24,14 @@ const sizeClasses: Record<AvatarSize, string> = {
 };
 
 export function Avatar({ src, alt = "", fallback, size = "md", className }: AvatarProps) {
-  const [imageError, setImageError] = React.useState(false);
+  const imageSrc = resolveAvatarSrc(src);
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
   const initials = fallback ? getInitials(fallback) : alt ? getInitials(alt) : "?";
 
   return (
     <div
       className={cn(
-        "relative rounded-full overflow-hidden",
+        "relative shrink-0 rounded-full overflow-hidden",
         "bg-card border border-card-border",
         "flex items-center justify-center",
         "font-display font-medium text-text-2",
@@ -37,13 +39,16 @@ export function Avatar({ src, alt = "", fallback, size = "md", className }: Avat
         className
       )}
     >
-      {src && !imageError ? (
-        <Image
-          src={src}
+      {imageSrc && imageSrc !== failedSrc ? (
+        // Already small, so it skips the image optimizer
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={imageSrc}
           alt={alt}
-          fill
-          className="object-cover"
-          onError={() => setImageError(true)}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={() => setFailedSrc(imageSrc)}
         />
       ) : (
         <span>{initials}</span>

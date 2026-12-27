@@ -53,10 +53,14 @@ export function mapProfileRow(row: ProfileRow): Profile {
     displayName: row.display_name ?? null,
     avatarUrl: row.avatar_url,
     createdAt: row.created_at ?? new Date().toISOString(),
+    onboardedAt: row.onboarded_at,
+    usernameChangedAt: row.username_changed_at,
   }
 }
 
-export function mapProfileSummary(row: ProfileRow): ProfileSummary {
+export function mapProfileSummary(
+  row: Pick<ProfileRow, 'id' | 'username' | 'display_name' | 'avatar_url'>
+): ProfileSummary {
   return {
     id: row.id,
     username: row.username,

@@ -64,6 +64,8 @@ export function createMockProfile(overrides: Partial<Profile> = {}): Profile {
     displayName: MOCK_DISPLAY_NAMES[randomIndex] ?? null,
     avatarUrl: MOCK_AVATARS[randomIndex % MOCK_AVATARS.length],
     createdAt: generateMockDate(90),
+    onboardedAt: generateMockDate(90),
+    usernameChangedAt: null,
     ...overrides,
   }
 }
