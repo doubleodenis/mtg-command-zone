@@ -30,7 +30,7 @@ export function RequestsTab({
             <Link href={`/player/${request.from.username}`} onClick={onClose}>
               <Avatar
                 src={request.from.avatarUrl}
-                fallback={request.from.username}
+                fallback={request.from.displayName || request.from.username}
                 size="sm"
               />
             </Link>

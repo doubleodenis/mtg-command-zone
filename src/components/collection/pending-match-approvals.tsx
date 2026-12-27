@@ -130,14 +130,14 @@ function PendingMatchCard({
     <div className="flex items-start gap-3 p-3 rounded-lg border border-card-border bg-card">
       <Avatar
         src={addedBy.avatarUrl}
-        fallback={addedBy.username}
+        fallback={addedBy.displayName || addedBy.username}
         size="md"
       />
       
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium text-text-1 truncate">
-            {addedBy.username}
+            {addedBy.displayName || addedBy.username}
           </span>
           <span className="text-sm text-text-3">submitted a match</span>
         </div>

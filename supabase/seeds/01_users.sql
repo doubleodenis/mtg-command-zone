@@ -90,6 +90,11 @@ VALUES
   ('22222222-2222-2222-2222-222222222222', 'player2', 'Player Two', NULL)
 ON CONFLICT (id) DO NOTHING;
 
+-- The sign-up trigger made the profiles; finish their setup so logging in as
+-- a test user doesn't open /welcome.
+UPDATE profiles SET display_name = 'Player One', onboarded_at = NOW() WHERE id = '11111111-1111-1111-1111-111111111111';
+UPDATE profiles SET display_name = 'Player Two', onboarded_at = NOW() WHERE id = '22222222-2222-2222-2222-222222222222';
+
 -- ============================================
 -- FRIENDSHIPS
 -- ============================================

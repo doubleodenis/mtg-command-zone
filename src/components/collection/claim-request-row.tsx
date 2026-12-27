@@ -18,6 +18,7 @@ export function ClaimRequestRow({ request }: { request: PodPlayerClaimRequest })
   const [answered, setAnswered] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const { requester, guestName } = request;
+  const requesterName = requester.displayName || requester.username;
 
   const decide = async (approve: boolean) => {
     setBusy(approve ? "approve" : "decline");
@@ -36,11 +37,11 @@ export function ClaimRequestRow({ request }: { request: PodPlayerClaimRequest })
 
   return (
     <div data-testid="claim-request" className="flex flex-wrap items-center gap-4 px-4 py-3">
-      <Avatar src={requester.avatarUrl} fallback={requester.username} size="md" />
+      <Avatar src={requester.avatarUrl} fallback={requesterName} size="md" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium text-text-1">
           <Link href={`/player/${requester.username}`} className="hover:text-accent">
-            {requester.username}
+            {requesterName}
           </Link>
         </p>
         <p className="truncate text-sm text-text-3">
@@ -53,7 +54,7 @@ export function ClaimRequestRow({ request }: { request: PodPlayerClaimRequest })
             size="sm"
             onClick={() => decide(true)}
             disabled={busy !== null}
-            aria-label={`Approve ${requester.username} as ${guestName}`}
+            aria-label={`Approve ${requesterName} as ${guestName}`}
           >
             {busy === "approve" ? "Approving..." : "Approve"}
           </Button>
@@ -62,7 +63,7 @@ export function ClaimRequestRow({ request }: { request: PodPlayerClaimRequest })
             variant="outline"
             onClick={() => decide(false)}
             disabled={busy !== null}
-            aria-label={`Decline ${requester.username} as ${guestName}`}
+            aria-label={`Decline ${requesterName} as ${guestName}`}
           >
             Decline
           </Button>

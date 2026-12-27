@@ -214,7 +214,7 @@ function MembersList({ members }: { members: CollectionMemberWithProfile[] }) {
         >
           <Avatar
             src={member.profile.avatarUrl}
-            fallback={member.profile.username}
+            fallback={member.profile.displayName || member.profile.username}
             size="sm"
           />
           <span className="text-text-1 min-w-0 flex-1 truncate text-sm font-semibold">

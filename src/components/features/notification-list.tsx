@@ -315,7 +315,7 @@ function NotificationRow({
         {notification.actor ? (
           <Avatar
             src={notification.actor.avatarUrl}
-            fallback={notification.actor.username}
+            fallback={notification.actor.displayName || notification.actor.username}
             size="md"
           />
         ) : (
@@ -385,7 +385,7 @@ function NotificationRow({
  */
 function NotificationMessage({ notification }: { notification: NotificationWithActor }) {
   const { type, data, actor } = notification;
-  const actorName = actor?.username ?? "Someone";
+  const actorName = actor?.displayName || actor?.username || "Someone";
 
   switch (type) {
     case "match_pending_confirmation":

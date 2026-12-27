@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { Crown } from "lucide-react";
+import { resolveAvatarSrc } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 import { buildCommanderImageUrl } from "@/lib/scryfall/api";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -134,9 +135,10 @@ export function CommanderCard({
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-surface-raised">
             {avatarUrl ? (
               <Image
-                src={avatarUrl}
+                src={resolveAvatarSrc(avatarUrl) ?? avatarUrl}
                 alt={playerName}
                 fill
+                unoptimized
                 className="object-cover opacity-50"
               />
             ) : (

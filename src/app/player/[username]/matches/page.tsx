@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { MatchLog } from "@/components/match";
 import { createClient } from "@/lib/supabase/server";
-import { getProfileByUsername } from "@/lib/supabase";
+import { getCurrentUsername, getProfileByUsername } from "@/lib/supabase";
 import { getRecentMatchCards } from "@/lib/services";
 
 // Force dynamic rendering
@@ -23,6 +23,8 @@ export default async function PlayerMatchHistoryPage({ params }: PageProps) {
   const profileResult = await getProfileByUsername(supabase, username);
   
   if (!profileResult.success) {
+    const current = await getCurrentUsername(supabase, username);
+    if (current) redirect(`/player/${current}/matches`);
     notFound();
   }
   

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, ColorIdentity } from "@/components/ui";
 import { Section } from "@/components/layout";
@@ -10,6 +10,7 @@ import { MatchPreviewCard } from "@/components/match/match-preview-card";
 import { TopCommandersList } from "@/components/features/top-commanders-list";
 import { createClient } from "@/lib/supabase/server";
 import {
+  getCurrentUsername,
   getProfileByUsername,
   getUserStats,
   getFormatStats,
@@ -58,6 +59,8 @@ export default async function PlayerProfilePage({ params }: PageProps) {
   const profileResult = await getProfileByUsername(supabase, username);
   
   if (!profileResult.success) {
+    const current = await getCurrentUsername(supabase, username);
+    if (current) redirect(`/player/${current}`);
     notFound();
   }
   

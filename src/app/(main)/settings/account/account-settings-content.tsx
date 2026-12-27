@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -35,6 +36,7 @@ export default function AccountSettingsContent({
   const providerDisplay = provider
     ? provider.charAt(0).toUpperCase() + provider.slice(1)
     : "Email";
+  const usesPassword = providerDisplay === "Email";
 
   const handleDeleteAccount = async () => {
     if (deleteConfirmText !== "DELETE") return;
@@ -78,7 +80,7 @@ export default function AccountSettingsContent({
           <div className="flex items-center justify-between py-3 border-b border-card-border">
             <div>
               <p className="text-ui font-medium text-text-1">Sign-in Method</p>
-              <p className="text-ui text-text-2">OAuth via {providerDisplay}</p>
+              <p className="text-ui text-text-2">{usesPassword ? "Email and password" : `${providerDisplay} account`}</p>
             </div>
             <Badge variant="default">{providerDisplay}</Badge>
           </div>
@@ -95,15 +97,19 @@ export default function AccountSettingsContent({
       <Card>
         <CardHeader>
           <CardTitle>Security</CardTitle>
-          <CardDescription>Password and authentication settings</CardDescription>
+          <CardDescription>How you sign in</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="p-4 rounded-lg bg-bg-overlay">
+          {usesPassword ? (
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/reset-password">Change password</Link>
+            </Button>
+          ) : (
             <p className="text-ui text-text-2">
-              Your account is secured through {providerDisplay} OAuth. To change your password or
-              enable two-factor authentication, visit your {providerDisplay} account settings.
+              You sign in with {providerDisplay}, so your password and two-factor settings are in your{" "}
+              {providerDisplay} account.
             </p>
-          </div>
+          )}
         </CardContent>
       </Card>
 

@@ -52,7 +52,9 @@ src/
 │   ├── match/              # Match detail
 │   ├── matches/            # Match history + new match form
 │   ├── player/             # Public player profile
-│   ├── login/              # Auth page
+│   ├── login/              # Log in, sign up, forgot password
+│   ├── welcome/            # Profile setup, once after sign-up
+│   ├── reset-password/     # Choose a new password
 │   ├── join/               # Claim a guest pod player by invite link
 │   └── _design-system/     # Internal design system reference
 ├── components/
@@ -176,6 +178,10 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 
 **Pod player** — Everyone who plays in a pod (`pod_players`): members with an account, and guests with only a name and a usual commander. Every match belongs to one pod (`matches.pod_id`); a user with no pod logs into a personal pod (`collections.is_personal`). Logging starts by picking the pod, then tapping its players; typing a new name adds a guest. Any member can add a guest from the pod's members page (`add_pod_guest()`) and copy a guest's invite link (`/join/<token>`). Opening it signed in and tapping "This is me" calls `request_pod_player_claim()`, which records a pending request and notifies the pod owner; nothing moves yet. The owner approves or declines on the members page (`decide_pod_player_claim()`); approving runs `_claim_pod_player()`, which moves every match the guest played onto the requester's account, makes decks from the guest's commanders and adds them to the pod. The requester is notified either way. The pod owner's own claim needs no approval. See migration `038`.
 
+**Profile setup** — `handle_new_user()` makes a profile with a placeholder username (`player_xxxxxxxx`, never from the email). `src/middleware.ts` sends anyone without `profiles.onboarded_at` to `/welcome` to pick a display name, username and avatar, then on to the page they opened. Show `displayName || username` for people everywhere. The database checks every profile write (`check_profile_change()`, migration `041`): usernames change once every 30 days, and the old one stays reserved and redirects.
+
+**Avatars** — `profiles.avatar_url` holds `avatars/<user id>/<file>.jpg` (uploaded to the public `avatars` bucket, cropped in the browser), `commander:<card name>`, or the account's Discord/Google photo URL. Nothing else is accepted. Always render it with `<Avatar>`, which resolves it (`src/lib/avatar.ts`).
+
 **Placeholder participant** — A guest slot in a match (`placeholder_name`, `guest_commander_name`), linked to its pod player by `match_participants.pod_player_id`.
 
 **Placeholder deck** — `"Unknown Deck"` sentinel. When logging, another player's deck can stay unknown; they must pick or make one to confirm. Setting the real deck later doesn't change ratings: the seat's bracket was locked when logged.
@@ -218,6 +224,7 @@ Phases 1–10 are complete. Active work:
 
 **End-to-end tests cover the main flows only.** Each one runs the real app against a local Supabase stack (never mocks of our own code or database). The main flows are:
 - Signing in
+- Signing up from a pod invite, setting up the profile, and editing it later
 - Logging a game in a pod: players from the add-players sheet, a guest with a commander, a winner
 - The pod leaderboard after a game
 - Confirming a game from the bell in a pod that asks for confirmation

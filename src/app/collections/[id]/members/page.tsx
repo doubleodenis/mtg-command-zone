@@ -86,7 +86,7 @@ export default async function CollectionMembersPage({ params }: PageProps) {
               <Link href={`/player/${member.profile.username}`}>
                 <Avatar
                   src={member.profile.avatarUrl}
-                  fallback={member.profile.username}
+                  fallback={member.profile.displayName || member.profile.username}
                   size="md"
                 />
               </Link>
@@ -97,7 +97,7 @@ export default async function CollectionMembersPage({ params }: PageProps) {
                   className="hover:text-accent transition-colors"
                 >
                   <p className="text-text-1 truncate font-medium">
-                    {member.profile.username}
+                    {member.profile.displayName || member.profile.username}
                   </p>
                 </Link>
                 <p className="text-text-3 text-sm">
@@ -114,7 +114,7 @@ export default async function CollectionMembersPage({ params }: PageProps) {
                   <RemoveMemberButton
                     collectionId={id}
                     userId={member.userId}
-                    username={member.profile.username}
+                    username={member.profile.displayName || member.profile.username}
                   />
                 )}
               </div>

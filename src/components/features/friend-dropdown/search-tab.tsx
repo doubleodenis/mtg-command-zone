@@ -145,7 +145,7 @@ export function SearchTab({
               <Link href={`/player/${result.username}`} onClick={onClose}>
                 <Avatar
                   src={result.avatarUrl}
-                  fallback={result.username}
+                  fallback={result.displayName || result.username}
                   size="sm"
                 />
               </Link>

@@ -28,6 +28,7 @@ export { createClient as createBrowserClient } from './client'
 // Profile & Friends
 export {
   getProfileById,
+  getCurrentUsername,
   getProfileByUsername,
   searchProfiles,
   updateProfile,

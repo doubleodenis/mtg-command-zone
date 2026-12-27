@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Avatar } from "@/components/ui/avatar";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 
@@ -182,37 +183,11 @@ export function PlayerSearchInput({
                 e.currentTarget.style.backgroundColor = "transparent";
               }}
             >
-              <div
-                style={{
-                  height: "2.5rem",
-                  width: "2.5rem",
-                  borderRadius: "50%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "0.875rem",
-                  fontWeight: 500,
-                  overflow: "hidden",
-                  backgroundColor: "rgba(255, 255, 255, 0.1)",
-                  color: "#a1a1aa",
-                }}
-              >
-                {result.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={result.avatar_url}
-                    alt={result.username}
-                    style={{
-                      height: "100%",
-                      width: "100%",
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                    }}
-                  />
-                ) : (
-                  result.username.slice(0, 2).toUpperCase()
-                )}
-              </div>
+              <Avatar
+                src={result.avatar_url}
+                fallback={result.display_name || result.username}
+                size="md"
+              />
               <div>
                 <div style={{ fontWeight: 500, color: "#ffffff" }}>
                   {result.display_name || result.username}

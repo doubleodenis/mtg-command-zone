@@ -1,5 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeRedirectPath } from "@/lib/safe-redirect";
+
+/** Remembers which account finished /welcome, so pages don't look it up each time. */
+const SETUP_COOKIE = "cz_setup_done";
+
+/** Pages someone can open before their profile is set up. */
+const SETUP_EXEMPT = ["/welcome", "/auth", "/reset-password", "/privacy-policy", "/monitoring"];
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -61,7 +68,8 @@ export async function middleware(request: NextRequest) {
   if (isProtectedPath && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("redirectTo", request.nextUrl.pathname);
+    url.search = "";
+    url.searchParams.set("redirectTo", request.nextUrl.pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
 
@@ -72,9 +80,42 @@ export async function middleware(request: NextRequest) {
   );
 
   if (isAuthPath && user) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+    const next = safeRedirectPath(request.nextUrl.searchParams.get("redirectTo"));
+    return NextResponse.redirect(new URL(next, request.nextUrl.origin));
+  }
+
+  // New accounts pick a name before anything else, then carry on to the page
+  // they opened (a pod invite, for one).
+  const { pathname, search } = request.nextUrl;
+  if (
+    user &&
+    request.method === "GET" &&
+    request.cookies.get(SETUP_COOKIE)?.value !== user.id &&
+    !SETUP_EXEMPT.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  ) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("onboarded_at")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile && !profile.onboarded_at) {
+      const url = new URL("/welcome", request.nextUrl.origin);
+      if (pathname !== "/") url.searchParams.set("next", pathname + search);
+      const redirect = NextResponse.redirect(url);
+      // Keep a session refreshed above
+      supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+      return redirect;
+    }
+    if (profile) {
+      supabaseResponse.cookies.set(SETUP_COOKIE, user.id, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: request.nextUrl.protocol === "https:",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+      });
+    }
   }
 
   return supabaseResponse;

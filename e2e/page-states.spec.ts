@@ -70,6 +70,28 @@ test.describe("page states", () => {
     await visit(page, "/login");
     await expect(page.getByRole("button", { name: /Discord/ })).toBeVisible();
     await capture(page, testInfo, "login");
+
+    await visit(page, "/login?mode=signup");
+    await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
+    await capture(page, testInfo, "sign-up");
+
+    await visit(page, "/login?mode=forgot");
+    await expect(page.getByRole("button", { name: "Email me a link" })).toBeVisible();
+    await capture(page, testInfo, "forgot-password");
+  });
+
+  test("profile setup", async ({ page }, testInfo) => {
+    const user = await createUser("welcome", { setUp: false });
+    await signIn(page, user);
+    await expect(page).toHaveURL(/\/welcome/);
+    await expect(page.getByLabel("Username")).toHaveValue("");
+    await capture(page, testInfo, "welcome-empty");
+
+    await page.getByLabel("Display name").fill(`Mike ${user.username.slice(-8)}`);
+    await expect(page.getByText(/ is available\.$/)).toBeVisible();
+    await page.getByRole("button", { name: "Pick a commander" }).click();
+    await page.getByRole("button", { name: "Edgar Markov" }).click();
+    await capture(page, testInfo, "welcome-filled");
   });
 
   test("empty: a brand new account", async ({ page }, testInfo) => {
@@ -104,6 +126,12 @@ test.describe("page states", () => {
 
     await visit(page, `/player/${user.username}`);
     await capture(page, testInfo, "player-empty");
+
+    // No avatar and no decks
+    await visit(page, "/settings/profile");
+    await expect(page.getByRole("button", { name: "Pick a commander" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(0);
+    await capture(page, testInfo, "profile-settings-empty");
   });
 
   test("empty: a pod with no games", async ({ page, browser }, testInfo) => {
@@ -229,6 +257,17 @@ test.describe("page states", () => {
 
     await visit(ownerPage, `/player/${owner.username}`);
     await capture(ownerPage, testInfo, "player-filled");
+
+    // The avatar picker offers the commanders from the player's decks first
+    await visit(ownerPage, "/settings/profile");
+    await ownerPage.getByRole("button", { name: "Pick a commander" }).click();
+    const decks = ownerPage.getByRole("region", { name: "Your decks" });
+    await expect(decks.getByRole("button")).toHaveCount(2);
+    await capture(ownerPage, testInfo, "avatar-picker");
+    await decks.getByRole("button", { name: /Krenko/ }).click();
+    await ownerPage.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(ownerPage.getByRole("status")).toHaveText("Saved");
+    await capture(ownerPage, testInfo, "profile-settings-filled");
 
     await visit(ownerPage, `/matches/new?pod=${pod.id}`);
     await expect(ownerPage.getByRole("list", { name: "Players" }).getByRole("listitem").first()).toBeVisible();

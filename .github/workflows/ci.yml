@@ -140,8 +140,8 @@ jobs:
       # (`npx supabase`), so this job doesn't depend on setup-cli resolving
       # "latest" through the rate-limited GitHub API.
 
-      # The app needs the database, auth (gotrue), the REST API (postgrest)
-      # and the gateway (kong). Everything else stays off to keep the job
+      # The app needs the database, auth (gotrue), the REST API (postgrest),
+      # storage (avatar uploads) and the gateway (kong). Everything else stays off to keep the job
       # fast. Realtime is off too; the tests don't rely on live updates.
       # Docker Hub turns away bursts of anonymous pulls from shared runner
       # IPs and clears within seconds, so the start is tried up to three
@@ -151,7 +151,7 @@ jobs:
           SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
         run: |
           for attempt in 1 2 3; do
-            npx supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor && exit 0
+            npx supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor && exit 0
             echo "supabase start failed (attempt $attempt); retrying in 30s"
             npx supabase stop --no-backup || true
             sleep 30
