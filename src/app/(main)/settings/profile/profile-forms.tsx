@@ -3,6 +3,7 @@
 import * as React from "react";
 import { changeUsername, updateProfileDetails } from "@/app/actions/profile";
 import { AvatarPicker, type AvatarPickerProps } from "@/components/profile/avatar-picker";
+import { PlayerPlate } from "@/components/profile/player-plate";
 import { UsernameField } from "@/components/profile/username-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,16 +61,7 @@ export function ProfileDetailsForm({
     <Card>
       <CardContent className="p-6">
         <form onSubmit={submit} className="max-w-md space-y-5">
-          <AvatarPicker
-            userId={profile.id}
-            name={displayName || profile.username}
-            value={avatar}
-            onChange={setAvatar}
-            saved={saved.avatar}
-            provider={provider}
-            deckCommanders={deckCommanders}
-            disabled={saving}
-          />
+          <PlayerPlate name={displayName || profile.username} avatar={avatar} />
           <Field label="Display name" htmlFor="display-name" hint="Shown on leaderboards and in games.">
             <Input
               id="display-name"
@@ -77,10 +69,20 @@ export function ProfileDetailsForm({
               onChange={(e) => setDisplayName(e.target.value)}
               maxLength={DISPLAY_NAME_MAX}
               autoComplete="nickname"
+              aria-describedby="display-name-message"
               disabled={saving}
               required
             />
           </Field>
+          <AvatarPicker
+            userId={profile.id}
+            value={avatar}
+            onChange={setAvatar}
+            saved={saved.avatar}
+            provider={provider}
+            deckCommanders={deckCommanders}
+            disabled={saving}
+          />
           {error && (
             <p role="alert" className="text-sm text-loss">
               {error}

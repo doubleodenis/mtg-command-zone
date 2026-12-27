@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
-/** A labelled form control with a hint, or an error in its place. */
+/**
+ * A labelled form control with a hint, or an error in its place. The message
+ * has the id `<htmlFor>-message`, for the control's aria-describedby.
+ */
 export function Field({
   label,
   htmlFor,
@@ -21,11 +24,15 @@ export function Field({
       </label>
       {children}
       {error ? (
-        <p role="alert" className="mt-1 text-sm text-loss">
+        <p id={`${htmlFor}-message`} role="alert" className="mt-1 text-sm text-loss">
           {error}
         </p>
       ) : (
-        hint && <p className="mt-1 text-sm text-text-2">{hint}</p>
+        hint && (
+          <p id={`${htmlFor}-message`} className="mt-1 text-sm text-text-2">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );

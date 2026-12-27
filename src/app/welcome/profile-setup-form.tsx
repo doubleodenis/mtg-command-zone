@@ -3,11 +3,12 @@
 import * as React from "react";
 import { completeProfileSetup } from "@/app/actions/profile";
 import { AvatarPicker, type AvatarPickerProps } from "@/components/profile/avatar-picker";
+import { PlayerPlate } from "@/components/profile/player-plate";
 import { UsernameField } from "@/components/profile/username-field";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { DISPLAY_NAME_MAX, displayNameProblem, suggestUsername } from "@/lib/profile-rules";
+import { DISPLAY_NAME_MAX, displayNameProblem, suggestUsername, usernameProblem } from "@/lib/profile-rules";
 
 export function ProfileSetupForm({
   userId,
@@ -31,9 +32,20 @@ export function ProfileSetupForm({
   const [avatar, setAvatar] = React.useState(initialAvatar);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Shown once they try to continue, not while they are still typing
+  const [nameError, setNameError] = React.useState<string | null>(null);
+  const [usernameError, setUsernameError] = React.useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nameProblem = displayNameProblem(displayName);
+    const handleProblem = username ? usernameProblem(username) : "Pick a username.";
+    setNameError(nameProblem);
+    setUsernameError(handleProblem);
+    if (nameProblem || handleProblem) {
+      document.getElementById(nameProblem ? "display-name" : "username")?.focus();
+      return;
+    }
     setSaving(true);
     setError(null);
     const result = await completeProfileSetup({ displayName, username, avatar });
@@ -47,48 +59,63 @@ export function ProfileSetupForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
-      <h1 className="text-center font-display text-2xl font-bold text-text-1">Set up your profile</h1>
-      <AvatarPicker
-        userId={userId}
+    <form onSubmit={submit} noValidate>
+      <h1 className="px-6 pt-6 pb-5 text-center font-display text-2xl font-bold text-text-1">Set up your profile</h1>
+      <PlayerPlate
         name={displayName}
-        value={avatar}
-        onChange={setAvatar}
-        saved={initialAvatar}
-        provider={provider}
-        disabled={saving}
+        username={username}
+        avatar={avatar}
+        className="border-y border-card-border bg-bg-surface px-6 py-4"
       />
-      <Field label="Display name" htmlFor="display-name" hint="Shown on leaderboards and in games.">
-        <Input
-          id="display-name"
-          value={displayName}
-          onChange={(e) => {
-            setDisplayName(e.target.value);
-            if (!usernameEdited) setUsername(suggestUsername(e.target.value));
+      <div className="flex flex-col gap-5 p-6">
+        <Field label="Display name" htmlFor="display-name" hint="Shown on leaderboards and in games." error={nameError}>
+          <Input
+            id="display-name"
+            value={displayName}
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              setNameError(null);
+              if (!usernameEdited) {
+                setUsername(suggestUsername(e.target.value));
+                setUsernameError(null);
+              }
+            }}
+            maxLength={DISPLAY_NAME_MAX}
+            placeholder="What your pod calls you"
+            autoComplete="nickname"
+            aria-invalid={!!nameError}
+            aria-describedby="display-name-message"
+            disabled={saving}
+            required
+          />
+        </Field>
+        <UsernameField
+          value={username}
+          onChange={(value) => {
+            setUsername(value);
+            setUsernameEdited(true);
+            setUsernameError(null);
           }}
-          maxLength={DISPLAY_NAME_MAX}
-          placeholder="What your pod calls you"
-          autoComplete="nickname"
+          error={usernameError}
           disabled={saving}
-          required
         />
-      </Field>
-      <UsernameField
-        value={username}
-        onChange={(value) => {
-          setUsername(value);
-          setUsernameEdited(true);
-        }}
-        disabled={saving}
-      />
-      {error && (
-        <p role="alert" className="rounded-lg border border-loss/40 bg-loss/10 p-3 text-center text-sm text-loss">
-          {error}
-        </p>
-      )}
-      <Button type="submit" className="h-11 w-full" disabled={saving || !!displayNameProblem(displayName) || !username}>
-        {saving ? "Saving..." : "Continue"}
-      </Button>
+        <AvatarPicker
+          userId={userId}
+          value={avatar}
+          onChange={setAvatar}
+          saved={initialAvatar}
+          provider={provider}
+          disabled={saving}
+        />
+        {error && (
+          <p role="alert" className="rounded-lg border border-loss/40 bg-loss/10 p-3 text-center text-sm text-loss">
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="h-11 w-full" disabled={saving}>
+          {saving ? "Saving..." : "Continue"}
+        </Button>
+      </div>
     </form>
   );
 }

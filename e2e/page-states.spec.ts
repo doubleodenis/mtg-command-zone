@@ -89,7 +89,6 @@ test.describe("page states", () => {
 
     await page.getByLabel("Display name").fill(`Mike ${user.username.slice(-8)}`);
     await expect(page.getByText(/ is available\.$/)).toBeVisible();
-    await page.getByRole("button", { name: "Pick a commander" }).click();
     await page.getByRole("button", { name: "Edgar Markov" }).click();
     await capture(page, testInfo, "welcome-filled");
   });
@@ -129,7 +128,7 @@ test.describe("page states", () => {
 
     // No avatar and no decks
     await visit(page, "/settings/profile");
-    await expect(page.getByRole("button", { name: "Pick a commander" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Avatar" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(0);
     await capture(page, testInfo, "profile-settings-empty");
   });
@@ -260,7 +259,7 @@ test.describe("page states", () => {
 
     // The avatar picker offers the commanders from the player's decks first
     await visit(ownerPage, "/settings/profile");
-    await ownerPage.getByRole("button", { name: "Pick a commander" }).click();
+    await ownerPage.getByRole("button", { name: "Search", exact: true }).click();
     const decks = ownerPage.getByRole("region", { name: "Your decks" });
     await expect(decks.getByRole("button")).toHaveCount(2);
     await capture(ownerPage, testInfo, "avatar-picker");

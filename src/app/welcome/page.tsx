@@ -42,7 +42,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const suggestionFree = suggestion !== "" && (await isUsernameAvailable(supabase, suggestion));
 
   return (
-    <AuthCard>
+    <AuthCard className="overflow-hidden p-0">
       <ProfileSetupForm
         userId={user.id}
         initialDisplayName={displayName}

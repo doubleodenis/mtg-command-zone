@@ -1,15 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Search, Upload, X } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { Loader2, Search, Upload, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CommanderArt } from "@/components/ui/commander-art";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { avatarCommander, commanderAvatar } from "@/lib/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { avatarCommander, commanderAvatar, resolveAvatarSrc } from "@/lib/avatar";
 import { cropPhoto } from "@/lib/crop-photo";
-import { searchCommanders } from "@/lib/scryfall/api";
+import { buildCommanderImageUrl, searchCommanders } from "@/lib/scryfall/api";
 import { removeUnusedAvatars, uploadAvatar } from "@/lib/supabase/avatars";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -28,8 +28,6 @@ const POPULAR_COMMANDERS = [
 
 export interface AvatarPickerProps {
   userId: string;
-  /** Initials when there is no picture */
-  name: string;
   /** The picked avatar, in the form the profile stores */
   value: string | null;
   onChange: (value: string | null) => void;
@@ -42,13 +40,16 @@ export interface AvatarPickerProps {
   disabled?: boolean;
 }
 
+/** Commanders, the account photo, "Search" and "Upload" fill two rows of four. */
+const TILES = 8;
+
 /**
  * Pick a commander's art, upload a photo, or use the one from Discord or
- * Google. Uploads are cropped and shrunk in the browser first.
+ * Google. The usual picks are one tap; Search opens every commander. Uploads
+ * are cropped and shrunk in the browser first.
  */
 export function AvatarPicker({
   userId,
-  name,
   value,
   onChange,
   saved,
@@ -61,6 +62,11 @@ export function AvatarPicker({
   const [error, setError] = React.useState<string | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
+  const pick = (avatar: string | null) => {
+    setError(null);
+    onChange(avatar);
+  };
+
   const upload = async (file: File) => {
     setUploading(true);
     setError(null);
@@ -69,8 +75,10 @@ export function AvatarPicker({
       const supabase = createClient();
       await removeUnusedAvatars(supabase, userId, [saved]);
       const result = await uploadAvatar(supabase, userId, image);
-      if (result.success) onChange(result.data);
-      else setError("Couldn't upload that photo. Try again.");
+      if (result.success) {
+        await preload(resolveAvatarSrc(result.data));
+        onChange(result.data);
+      } else setError("Couldn't upload that photo. Try again.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't upload that photo. Try again.");
     } finally {
@@ -79,69 +87,167 @@ export function AvatarPicker({
   };
 
   const busy = disabled || uploading;
+  const commanders = [...new Set([...deckCommanders, ...POPULAR_COMMANDERS])].slice(0, TILES - (provider ? 3 : 2));
+  const picked = avatarCommander(value);
+  const searched = picked && !commanders.includes(picked) ? picked : null;
+  const uploaded = value && !picked && value !== provider?.photo ? resolveAvatarSrc(value) : null;
 
   return (
-    <div role="group" aria-label="Avatar" className="space-y-2">
-      <div className="flex items-center gap-4">
-        <Avatar src={value} fallback={name || "?"} size="xl" className="ring-2 ring-accent/40" />
-        <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-          <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => setSheetOpen(true)}>
-            Pick a commander
+    <div role="group" aria-label="Avatar">
+      <div className="mb-1 flex h-7 items-center justify-between">
+        <span aria-hidden className="text-sm font-semibold text-text-1">
+          Avatar
+        </span>
+        {value && (
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            className="-mr-2 h-7 px-2"
+            disabled={busy}
+            onClick={() => pick(null)}
+          >
+            Remove
           </Button>
-          <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
-            <Upload className="h-3.5 w-3.5" />
-            {uploading ? "Uploading..." : "Upload photo"}
-          </Button>
-          {provider && value !== provider.photo && (
-            <Button
-              variant="secondary"
-              size="sm"
-              type="button"
-              disabled={busy}
-              onClick={() => onChange(provider.photo)}
-            >
-              Use {provider.name} photo
-            </Button>
-          )}
-          {value && (
-            <Button variant="ghost" size="sm" type="button" disabled={busy} onClick={() => onChange(null)}>
-              <X className="h-3.5 w-3.5" />
-              Remove
-            </Button>
-          )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            aria-label="Upload photo"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              // Lets the same file be picked again after an error
-              e.target.value = "";
-              if (file) void upload(file);
-            }}
-          />
-        </div>
+        )}
       </div>
+      <div className="grid grid-cols-4 gap-2">
+        {provider && (
+          <Tile
+            label={`${provider.name} photo`}
+            image={provider.photo}
+            selected={value === provider.photo}
+            disabled={busy}
+            onClick={() => pick(provider.photo)}
+          />
+        )}
+        {commanders.map((commander) => (
+          <Tile
+            key={commander}
+            label={commander}
+            image={buildCommanderImageUrl(commander, "art_crop")}
+            selected={commander === picked}
+            disabled={busy}
+            onClick={() => pick(commanderAvatar(commander))}
+          />
+        ))}
+        <Tile
+          label="Search"
+          icon={Search}
+          image={searched && buildCommanderImageUrl(searched, "art_crop")}
+          selected={!!searched}
+          disabled={busy}
+          onClick={() => setSheetOpen(true)}
+        />
+        <Tile
+          label={uploading ? "Uploading" : "Upload"}
+          icon={uploading ? Loader2 : Upload}
+          spin={uploading}
+          image={uploaded}
+          selected={!!uploaded}
+          disabled={busy}
+          onClick={() => fileRef.current?.click()}
+        />
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        aria-label="Upload photo"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          // Lets the same file be picked again after an error
+          e.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
       {error && (
-        <p role="alert" className="text-sm text-loss">
+        <p role="alert" className="mt-2 text-sm text-loss">
           {error}
         </p>
       )}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent title="Pick a commander">
+        <SheetContent
+          title="Pick a commander"
+          onOpenAutoFocus={(e) => {
+            // They tapped Search, so start in the search box, not on Close
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>("input[type=search]")?.focus();
+          }}
+        >
           <CommanderGrid
-            selected={avatarCommander(value)}
+            selected={picked}
             deckCommanders={deckCommanders}
             onPick={(commander) => {
-              onChange(commanderAvatar(commander));
+              pick(commanderAvatar(commander));
               setSheetOpen(false);
             }}
           />
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+/** Waits for a picture, so it fades in whole. A failed load isn't an error here. */
+async function preload(src: string | null) {
+  if (!src) return;
+  const image = new Image();
+  image.src = src;
+  await image.decode().catch(() => {});
+}
+
+/** One square choice: a picture, or an icon and label over the pick it holds. */
+function Tile({
+  label,
+  image,
+  icon: Icon,
+  spin,
+  selected,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  image?: string | null;
+  icon?: LucideIcon;
+  spin?: boolean;
+  selected: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={selected}
+      title={Icon ? undefined : label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "relative aspect-square cursor-pointer overflow-hidden rounded-md border border-card-border bg-bg-overlay outline-none",
+        "transition-[scale,border-color,box-shadow,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
+        "hover:border-text-3 focus-visible:ring-2 focus-visible:ring-text-1 focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        selected && "border-accent ring-2 ring-accent hover:border-accent",
+      )}
+    >
+      {image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt=""
+          referrerPolicy="no-referrer"
+          className={cn("absolute inset-0 h-full w-full object-cover", Icon && "opacity-40")}
+        />
+      )}
+      {Icon && (
+        <span className="relative flex h-full flex-col items-center justify-center gap-1 text-sm font-semibold text-text-1">
+          <Icon aria-hidden className={cn("h-5 w-5", spin && "animate-spin")} />
+          {label}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -173,10 +279,11 @@ function CommanderGrid({
   }, [searching, term]);
 
   const decks = [...new Set(deckCommanders)];
-  const found = results?.query === term ? results.names : null;
+  const loading = results?.query !== term;
 
   return (
-    <div className="space-y-4">
+    // The top padding keeps the search box's focus ring from being clipped
+    <div className="space-y-4 pt-1">
       <div className="relative">
         <Search aria-hidden className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-3" />
         <Input
@@ -189,12 +296,19 @@ function CommanderGrid({
         />
       </div>
       {searching ? (
-        found === null ? (
-          <p className="text-sm text-text-2">Searching...</p>
-        ) : found.length === 0 ? (
+        results === null ? (
+          <div role="status" aria-label="Searching" className="grid grid-cols-3 gap-2">
+            {Array.from({ length: 9 }, (_, i) => (
+              <Skeleton key={i} className="aspect-square rounded-md" />
+            ))}
+          </div>
+        ) : results.names.length === 0 && !loading ? (
           <p className="text-sm text-text-2">No commander matches “{term}”.</p>
         ) : (
-          <CommanderTilesToPick label="Search results" names={found} selected={selected} onPick={onPick} />
+          // The last results stay, dimmed, until the next ones arrive
+          <div className={cn("transition-opacity duration-150", loading && "opacity-50")}>
+            <CommanderTilesToPick label="Search results" names={results.names} selected={selected} onPick={onPick} />
+          </div>
         )
       ) : (
         <>
@@ -237,7 +351,7 @@ function CommanderTilesToPick({
             type="button"
             onClick={() => onPick(commander)}
             aria-pressed={commander === selected}
-            className="group cursor-pointer rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
+            className="group cursor-pointer rounded-md text-left outline-none transition-[scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:ring-2 focus-visible:ring-text-1 active:scale-[0.97]"
           >
             <CommanderArt
               commanderName={commander}
