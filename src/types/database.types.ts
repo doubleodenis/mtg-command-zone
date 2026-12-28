@@ -336,7 +336,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
-          bracket?: number
+          bracket: number
           confirmed_at?: string | null
           created_at?: string | null
           deck_id?: string | null
@@ -533,6 +533,68 @@ export type Database = {
           },
         ]
       }
+      old_usernames: {
+        Row: {
+          released_at: string
+          user_id: string
+          username: string
+        }
+        Insert: {
+          released_at?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          released_at?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "old_usernames_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pod_invites: {
+        Row: {
+          collection_id: string
+          created_at: string
+          created_by: string | null
+          token: string
+        }
+        Insert: {
+          collection_id: string
+          created_at?: string
+          created_by?: string | null
+          token?: string
+        }
+        Update: {
+          collection_id?: string
+          created_at?: string
+          created_by?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pod_invites_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: true
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pod_player_claim_requests: {
         Row: {
           collection_id: string
@@ -573,6 +635,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "pod_player_claim_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pod_player_claim_requests_pod_player_id_fkey"
+            columns: ["pod_player_id"]
+            isOneToOne: false
+            referencedRelation: "pod_player_ratings"
+            referencedColumns: ["pod_player_id"]
+          },
+          {
             foreignKeyName: "pod_player_claim_requests_pod_player_id_fkey"
             columns: ["pod_player_id"]
             isOneToOne: false
@@ -587,27 +663,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      pod_invites: {
-        Row: {
-          collection_id: string
-          created_at: string
-          created_by: string | null
-          token: string
-        }
-        Insert: {
-          collection_id: string
-          created_at?: string
-          created_by?: string | null
-          token?: string
-        }
-        Update: {
-          collection_id?: string
-          created_at?: string
-          created_by?: string | null
-          token?: string
-        }
-        Relationships: []
       }
       pod_player_invites: {
         Row: {
@@ -953,8 +1008,10 @@ export type Database = {
       }
     }
     Functions: {
-      current_username_for: { Args: { p_old_username: string }; Returns: string }
-      username_available: { Args: { p_username: string }; Returns: boolean }
+      _claim_pod_player: {
+        Args: { p_pod_player_id: string; p_uid: string }
+        Returns: string
+      }
       _personal_pod_for: { Args: { p_user_id: string }; Returns: string }
       _pod_player_for_guest: {
         Args: {
@@ -971,6 +1028,13 @@ export type Database = {
       }
       _replay_pod_ratings: { Args: { p_pod: string }; Returns: number }
       _replay_pods: { Args: { p_pods: string[] }; Returns: undefined }
+      _request_pod_player_claim: {
+        Args: { p_pod_player_id: string; p_uid: string }
+        Returns: {
+          collection_id: string
+          status: string
+        }[]
+      }
       add_pod_guest: {
         Args: { p_collection_id: string; p_commander?: string; p_name: string }
         Returns: string
@@ -1007,6 +1071,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      current_username_for: {
+        Args: { p_old_username: string }
+        Returns: string
+      }
       decide_pod_player_claim: {
         Args: { p_approve: boolean; p_request_id: string }
         Returns: string
@@ -1034,10 +1102,15 @@ export type Database = {
         Returns: string
       }
       get_or_create_personal_pod: { Args: never; Returns: string }
+      get_or_create_pod_invite: {
+        Args: { p_collection_id: string }
+        Returns: string
+      }
       get_or_create_pod_player_invite: {
         Args: { p_pod_player_id: string }
         Returns: string
       }
+      get_pod_invite: { Args: { p_token: string }; Returns: Json }
       get_pod_player_invite: {
         Args: { p_token: string }
         Returns: {
@@ -1050,7 +1123,7 @@ export type Database = {
           is_pod_owner: boolean
           match_count: number
           pod_player_id: string
-          request_status: string | null
+          request_status: string
         }[]
       }
       get_unread_notification_count: {
@@ -1070,6 +1143,10 @@ export type Database = {
           wins: number
         }[]
       }
+      is_allowed_avatar: {
+        Args: { p_avatar: string; p_user_id: string }
+        Returns: boolean
+      }
       is_collection_member: {
         Args: { p_collection_id: string; p_user_id: string }
         Returns: boolean
@@ -1082,6 +1159,8 @@ export type Database = {
         Args: { p_collection_id: string }
         Returns: boolean
       }
+      is_valid_username: { Args: { p_username: string }; Returns: boolean }
+      join_pod_by_invite: { Args: { p_token: string }; Returns: string }
       mark_notifications_read: {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
@@ -1090,12 +1169,11 @@ export type Database = {
         Args: { p_notification_ids?: string[]; p_recipient_id: string }
         Returns: number
       }
-      get_or_create_pod_invite: {
-        Args: { p_collection_id: string }
-        Returns: string
+      own_avatar_file_count: { Args: never; Returns: number }
+      replay_all_pod_ratings: {
+        Args: { p_dry_run?: boolean; p_triggered_by?: string }
+        Returns: Json
       }
-      get_pod_invite: { Args: { p_token: string }; Returns: Json }
-      join_pod_by_invite: { Args: { p_token: string }; Returns: string }
       request_pod_guest_claim: {
         Args: { p_pod_player_id: string; p_token: string }
         Returns: {
@@ -1110,10 +1188,7 @@ export type Database = {
           status: string
         }[]
       }
-      replay_all_pod_ratings: {
-        Args: { p_dry_run?: boolean; p_triggered_by?: string }
-        Returns: Json
-      }
+      username_available: { Args: { p_username: string }; Returns: boolean }
     }
     Enums: {
       approval_status: "approved" | "pending" | "rejected"
@@ -1127,11 +1202,11 @@ export type Database = {
       notification_type:
         | "match_pending_confirmation"
         | "match_pending_approval"
-        | "match_logged"
         | "collection_invite"
         | "collection_join_request"
         | "friend_request"
         | "friend_accepted"
+        | "match_logged"
         | "pod_player_claim_request"
         | "pod_player_claim_approved"
         | "pod_player_claim_declined"
@@ -1283,11 +1358,11 @@ export const Constants = {
       notification_type: [
         "match_pending_confirmation",
         "match_pending_approval",
-        "match_logged",
         "collection_invite",
         "collection_join_request",
         "friend_request",
         "friend_accepted",
+        "match_logged",
         "pod_player_claim_request",
         "pod_player_claim_approved",
         "pod_player_claim_declined",

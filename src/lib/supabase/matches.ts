@@ -6,7 +6,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Database } from '@/types/database.types'
+import type { Database, TablesInsert } from '@/types/database.types'
 import type { Result, PaginationParams } from '@/types'
 import type {
   Match,
@@ -505,7 +505,8 @@ export async function createMatch(
 
   const { error: participantsError } = await client
     .from("match_participants")
-    .insert(participantInserts);
+    // The generated type requires a bracket, but a trigger fills in a missing one
+    .insert(participantInserts as TablesInsert<"match_participants">[]);
 
   if (participantsError) {
     // Rollback: delete the match
