@@ -44,6 +44,7 @@ export function ProfileDropdown({ username, displayName, avatarUrl }: ProfileDro
         className="cursor-pointer ml-1 rounded-full ring-offset-bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         aria-expanded={isOpen}
         aria-haspopup="true"
+        aria-label="Your account"
       >
         <Avatar src={avatarUrl} fallback={displayName || username} size="sm" />
       </button>
@@ -70,18 +71,6 @@ export function ProfileDropdown({ username, displayName, avatarUrl }: ProfileDro
             <DropdownItem href={`/player/${username}`} onClick={() => setIsOpen(false)}>
               <UserIcon className="w-4 h-4" />
               Profile
-            </DropdownItem>
-            <DropdownItem href="/decks" onClick={() => setIsOpen(false)}>
-              <DeckIcon className="w-4 h-4" />
-              My Decks
-            </DropdownItem>
-            <DropdownItem href="/collections" onClick={() => setIsOpen(false)}>
-              <CollectionIcon className="w-4 h-4" />
-              Collections
-            </DropdownItem>
-            <DropdownItem href="/matches" onClick={() => setIsOpen(false)}>
-              <MatchIcon className="w-4 h-4" />
-              Your games
             </DropdownItem>
           </div>
 

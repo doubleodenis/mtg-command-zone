@@ -4,11 +4,12 @@ import type { SubNavItem } from "@/components/layout";
 /**
  * Main navigation items shown when logged in (personal dashboard)
  */
-export const AUTHENTICATED_NAV: NavItem[] = [
+export const getMainNav = (username: string): NavItem[] => [
   { label: "Home", href: "/" },
-  { label: "Games", href: "/matches" },
+  { label: "Games", href: "/matches", alsoActiveOn: ["/match"] },
   { label: "Decks", href: "/decks" },
   { label: "Pods", href: "/collections" },
+  { label: "Profile", href: `/player/${username}` },
 ];
 
 /**

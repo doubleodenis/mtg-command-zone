@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
+import { InlineTabNav } from "@/components/layout";
+import { getMainNav } from "@/lib/nav-config";
 import { NavbarSearch } from "./navbar-search";
 import { ProfileDropdown } from "./profile-dropdown";
 import { NotificationDropdown } from "./notification-dropdown";
@@ -89,8 +91,11 @@ export async function Navbar() {
           <span className="hidden min-[360px]:inline">Command<span className="text-accent">Zone</span></span>
         </Link>
 
-        {/* Search Bar — always visible */}
-        <div className="flex-1 max-w-sm mx-8 hidden md:block">
+        {user && profile && (
+          <InlineTabNav items={getMainNav(profile.username)} className="ml-8 hidden lg:flex" />
+        )}
+
+        <div className="flex-1 max-w-sm mx-8 hidden md:block lg:max-w-xs lg:ml-auto lg:mr-4">
           <NavbarSearch />
         </div>
 
