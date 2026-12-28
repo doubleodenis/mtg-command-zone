@@ -9,6 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { Result } from '@/types'
 import type { PlayerStats, FormatStats } from '@/types/profile'
+import { calculateStreaks, type Streaks } from '@/lib/streaks'
 
 /**
  * Get user stats using the database function
@@ -65,6 +66,30 @@ export async function getUserStats(
       longestWinStreak: 0,
     },
   }
+}
+
+/**
+ * A player's streaks over the same games getUserStats counts: every pod the
+ * viewer can see, confirmed seats only.
+ */
+export async function getUserStreaks(
+  client: SupabaseClient<Database>,
+  userId: string
+): Promise<Result<Streaks>> {
+  const { data, error } = await client
+    .from('match_participants')
+    .select('match_id, is_winner, match:matches!inner(played_at)')
+    .eq('user_id', userId)
+    .not('confirmed_at', 'is', null)
+    .order('match(played_at)', { ascending: false })
+    .order('match_id', { ascending: false })
+
+  if (error) {
+    return { success: false, error: error.message }
+  }
+
+  // Newest first from the database, so a row limit drops the oldest games
+  return { success: true, data: calculateStreaks(data.map((p) => p.is_winner).reverse()) }
 }
 
 /**

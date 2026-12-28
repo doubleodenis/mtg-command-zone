@@ -9,23 +9,18 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts'
-
-type ColorStats = {
-  W: number
-  U: number
-  B: number
-  R: number
-  G: number
-}
+import type { DeckColor, DeckColorCounts } from '@/lib/deck-colors'
 
 type ColorRadarChartProps = {
-  colorStats: ColorStats
+  /** Decks that run each color */
+  colors: DeckColorCounts
+  deckCount: number
   height?: number
   className?: string
 }
 
 // Color names for display
-const COLOR_NAMES: Record<string, string> = {
+const COLOR_NAMES: Record<DeckColor, string> = {
   W: 'White',
   U: 'Blue',
   B: 'Black',
@@ -33,38 +28,24 @@ const COLOR_NAMES: Record<string, string> = {
   G: 'Green',
 }
 
-// MTG mana colors for the chart
-const MANA_COLORS: Record<string, string> = {
-  W: '#F9FAF4', // White
-  U: '#0E68AB', // Blue
-  B: '#150B00', // Black
-  R: '#D3202A', // Red
-  G: '#00733E', // Green
-}
-
 /**
- * Radar chart showing player's color identity distribution
- * based on all commanders they've played.
+ * Radar chart of the colors a player's decks run, one point per color.
  */
 export function ColorRadarChart({
-  colorStats,
+  colors,
+  deckCount,
   height = 250,
   className,
 }: ColorRadarChartProps) {
-  // Calculate total for percentages
-  const total = Object.values(colorStats).reduce((a, b) => a + b, 0)
-
   // Transform data for the radar chart - order in WUBRG sequence
-  const chartData = ['W', 'U', 'B', 'R', 'G'].map((color) => ({
-    color,
+  const chartData = (['W', 'U', 'B', 'R', 'G'] as const).map((color) => ({
     name: COLOR_NAMES[color],
-    value: colorStats[color as keyof ColorStats],
-    percentage: total > 0 ? Math.round((colorStats[color as keyof ColorStats] / total) * 100) : 0,
-    fill: MANA_COLORS[color],
+    value: colors[color],
+    percentage: deckCount > 0 ? Math.round((colors[color] / deckCount) * 100) : 0,
   }))
 
   // Find the max value for the domain
-  const maxValue = Math.max(...Object.values(colorStats), 1)
+  const maxValue = Math.max(...Object.values(colors), 1)
 
   return (
     <div className={className}>
@@ -83,7 +64,7 @@ export function ColorRadarChart({
             axisLine={false}
           />
           <Radar
-            name="Games"
+            name="Decks"
             dataKey="value"
             stroke="#aa28d8"
             fill="#aa28d8"
@@ -98,7 +79,7 @@ export function ColorRadarChart({
                   <div className="bg-surface border border-card-border rounded-lg px-3 py-2 shadow-lg">
                     <p className="text-sm font-medium text-text-1">{data.name}</p>
                     <p className="text-xs text-text-2">
-                      {data.value} games ({data.percentage}%)
+                      {data.value} of {deckCount} {deckCount === 1 ? 'deck' : 'decks'} ({data.percentage}%)
                     </p>
                   </div>
                 )

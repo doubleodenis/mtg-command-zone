@@ -13,6 +13,7 @@ import {
   getCurrentUsername,
   getProfileByUsername,
   getUserStats,
+  getUserStreaks,
   getFormatStats,
   getUserDecksWithStats,
   getPlayerPodStandings,
@@ -22,16 +23,8 @@ import {
   getHeadToHeadComparison,
 } from "@/lib/services";
 import type { PodStanding } from "@/types";
+import { countDeckColors, type DeckColor, type DeckColorCounts } from "@/lib/deck-colors";
 import { formatShort } from "@/lib/format-label";
-
-// Type for color stats used in radar chart
-type ColorStats = {
-  W: number;
-  U: number;
-  B: number;
-  R: number;
-  G: number;
-};
 
 // Type for formatted format stats in the UI
 type FormatStatEntry = {
@@ -68,12 +61,13 @@ export default async function PlayerProfilePage({ params }: PageProps) {
   const isOwnProfile = currentUser?.id === profile.id;
 
   // Fetch all user data in parallel
-  const [statsResult, standingsResult, formatStatsResult, recentMatchesResult, userDecksResult] = await Promise.all([
+  const [statsResult, standingsResult, formatStatsResult, recentMatchesResult, userDecksResult, streaksResult] = await Promise.all([
     getUserStats(supabase, profile.id),
     getPlayerPodStandings(supabase, profile.id),
     getFormatStats(supabase, profile.id),
     getRecentMatchCards(supabase, { userId: profile.id, viewerUserId: currentUser?.id, limit: 5 }),
     getUserDecksWithStats(supabase, profile.id),
+    getUserStreaks(supabase, profile.id),
   ]);
 
   // Extract data with fallbacks
@@ -86,6 +80,8 @@ export default async function PlayerProfilePage({ params }: PageProps) {
     longestWinStreak: 0,
   };
   
+  const streaks = streaksResult.success ? streaksResult.data : { current: 0, longestWin: 0 };
+
   // Pod ratings the viewer can see (pods they share with this player)
   const podStandings = standingsResult.success
     ? [...standingsResult.data].sort((a, b) => b.matchesPlayed - a.matchesPlayed)
@@ -119,18 +115,9 @@ export default async function PlayerProfilePage({ params }: PageProps) {
     }
   }
 
-  // Calculate color stats from user's decks (weighted by games played)
-  const colorStats: ColorStats = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  for (const deck of userDecks) {
-    const gamesPlayed = deck.stats.gamesPlayed;
-    if (gamesPlayed > 0 && deck.colorIdentity) {
-      for (const color of deck.colorIdentity) {
-        if (color in colorStats) {
-          colorStats[color as keyof ColorStats] += gamesPlayed;
-        }
-      }
-    }
-  }
+  // The colors of the decks they have now, played or not
+  const activeDecks = userDecks.filter((d) => d.isActive);
+  const deckColors = countDeckColors(activeDecks);
 
   // Transform format stats to expected format
   const formattedFormatStats = formatStats.map((s) => ({
@@ -171,8 +158,11 @@ export default async function PlayerProfilePage({ params }: PageProps) {
           sublabel={bestCommander?.commanderName ?? "No decks yet"}
         />
         <DashboardStatCard
-          label="Pods"
-          animatedValue={podStandings.length}
+          label="Streak"
+          animatedValue={Math.abs(streaks.current)}
+          prefix={streaks.current > 0 ? "W" : streaks.current < 0 ? "L" : ""}
+          tone={streaks.current > 0 ? "win" : streaks.current < 0 ? "loss" : undefined}
+          sublabel={streaks.longestWin > 0 ? `Best W${streaks.longestWin}` : undefined}
         />
       </div>
 
@@ -220,11 +210,20 @@ export default async function PlayerProfilePage({ params }: PageProps) {
         {/* Right Column - Color Identity & Format Stats */}
         <div className="space-y-8">
           {/* Color Identity Radar */}
-          <Section title="Color profile">
+          <Section
+            title="Color profile"
+            action={
+              activeDecks.length > 0 && (
+                <span className="text-sm tabular-nums text-text-3">
+                  {activeDecks.length} {activeDecks.length === 1 ? "deck" : "decks"}
+                </span>
+              )
+            }
+          >
             <Card>
               <CardContent className="p-4">
-                <ColorRadarChart colorStats={colorStats} height={220} />
-                <ColorBreakdown colorStats={colorStats} />
+                <ColorRadarChart colors={deckColors} deckCount={activeDecks.length} height={220} />
+                <ColorBreakdown colors={deckColors} deckCount={activeDecks.length} />
               </CardContent>
             </Card>
           </Section>
@@ -282,49 +281,44 @@ function ProfileHeader({
   );
 }
 
-function ColorBreakdown({
-  colorStats,
-}: {
-  colorStats: { W: number; U: number; B: number; R: number; G: number };
-}) {
-  const total = Object.values(colorStats).reduce((a, b) => a + b, 0);
-  const colors = [
-    { key: "W", name: "White", games: colorStats.W },
-    { key: "U", name: "Blue", games: colorStats.U },
-    { key: "B", name: "Black", games: colorStats.B },
-    { key: "R", name: "Red", games: colorStats.R },
-    { key: "G", name: "Green", games: colorStats.G },
-  ].sort((a, b) => b.games - a.games);
+const COLOR_ORDER: DeckColor[] = ["W", "U", "B", "R", "G"];
 
-  // Handle empty state
-  if (total === 0) {
+/** The share of decks that run each color, most common first */
+function ColorBreakdown({
+  colors,
+  deckCount,
+}: {
+  colors: DeckColorCounts;
+  deckCount: number;
+}) {
+  if (deckCount === 0) {
     return (
       <div className="mt-4 pt-4 border-t border-card-border">
-        <p className="text-text-3 text-sm text-center py-2">
-          No color data yet
-        </p>
+        <p className="text-text-3 text-sm text-center py-2">No decks yet</p>
       </div>
     );
   }
 
+  const rows = COLOR_ORDER.map((color) => ({
+    color,
+    percent: Math.round((colors[color] / deckCount) * 100),
+  })).sort((a, b) => b.percent - a.percent);
+
   return (
     <div className="mt-4 pt-4 border-t border-card-border space-y-2">
-      {colors.map((color) => (
-        <div key={color.key} className="flex items-center gap-3">
-          <ColorIdentity
-            colors={[color.key as "W" | "U" | "B" | "R" | "G"]}
-            size="md"
-          />
+      {rows.map(({ color, percent }) => (
+        <div key={color} className="flex items-center gap-3">
+          <ColorIdentity colors={[color]} size="md" />
           <div className="flex-1">
             <div className="h-2 bg-surface rounded-full overflow-hidden">
               <div
                 className="h-full bg-accent/60 rounded-full"
-                style={{ width: `${(color.games / total) * 100}%` }}
+                style={{ width: `${percent}%` }}
               />
             </div>
           </div>
-          <span className="text-sm text-text-2 w-16 text-right">
-            {Math.round((color.games / total) * 100)}%
+          <span className="text-sm text-text-2 w-16 text-right tabular-nums">
+            {percent}%
           </span>
         </div>
       ))}

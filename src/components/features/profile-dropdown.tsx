@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { User, Layers, Users, FileText, Settings, LogOut } from "lucide-react";
+import { User, Settings, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
@@ -44,6 +44,7 @@ export function ProfileDropdown({ username, displayName, avatarUrl }: ProfileDro
         className="cursor-pointer ml-1 rounded-full ring-offset-bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         aria-expanded={isOpen}
         aria-haspopup="true"
+        aria-label="Your account"
       >
         <Avatar src={avatarUrl} fallback={displayName || username} size="sm" />
       </button>
@@ -70,18 +71,6 @@ export function ProfileDropdown({ username, displayName, avatarUrl }: ProfileDro
             <DropdownItem href={`/player/${username}`} onClick={() => setIsOpen(false)}>
               <UserIcon className="w-4 h-4" />
               Profile
-            </DropdownItem>
-            <DropdownItem href="/decks" onClick={() => setIsOpen(false)}>
-              <DeckIcon className="w-4 h-4" />
-              My Decks
-            </DropdownItem>
-            <DropdownItem href="/collections" onClick={() => setIsOpen(false)}>
-              <CollectionIcon className="w-4 h-4" />
-              Collections
-            </DropdownItem>
-            <DropdownItem href="/matches" onClick={() => setIsOpen(false)}>
-              <MatchIcon className="w-4 h-4" />
-              Your games
             </DropdownItem>
           </div>
 
@@ -140,18 +129,6 @@ function UserIcon({ className }: { className?: string }) {
   return <User className={className} />;
 }
 
-function DeckIcon({ className }: { className?: string }) {
-  return <Layers className={className} />;
-}
-
-function CollectionIcon({ className }: { className?: string }) {
-  return <Users className={className} />;
-}
-
-function MatchIcon({ className }: { className?: string }) {
-  return <FileText className={className} />;
-}
-
 function SettingsIcon({ className }: { className?: string }) {
   return <Settings className={className} />;
 }
@@ -175,66 +152,6 @@ function UserIcon({ className }: { className?: string }) {
     >
       <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
       <circle cx="12" cy="7" r="4" />
-    </svg>
-  );
-}
-
-function DeckIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <rect x="3" y="4" width="7" height="14" rx="1" />
-      <rect x="10" y="3" width="7" height="14" rx="1" />
-      <rect x="14" y="5" width="7" height="14" rx="1" />
-    </svg>
-  );
-}
-
-function CollectionIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
-function MatchIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-      <polyline points="14 2 14 8 20 8" />
-      <line x1="16" y1="13" x2="8" y2="13" />
-      <line x1="16" y1="17" x2="8" y2="17" />
-      <line x1="10" y1="9" x2="8" y2="9" />
     </svg>
   );
 }

@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ratingAxis } from "@/lib/rating-axis";
 
 type Meeting = {
   matchId: string;
@@ -49,6 +50,8 @@ export function RivalryMeetingsChart({
     formatName: m.formatName,
   }));
 
+  const axis = ratingAxis(meetings.flatMap((m) => [m.yourRating, m.opponentRating]));
+
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -61,6 +64,9 @@ export function RivalryMeetingsChart({
           tickMargin={8}
         />
         <YAxis
+          domain={axis.domain}
+          ticks={axis.ticks}
+          interval={0}
           axisLine={false}
           tickLine={false}
           tick={{ fill: "#8b909c", fontSize: 10 }}
@@ -85,6 +91,7 @@ export function RivalryMeetingsChart({
         />
         <Line
           type="monotone"
+          isAnimationActive={false}
           dataKey="you"
           stroke="#aa28d8"
           strokeWidth={2.5}
@@ -106,6 +113,7 @@ export function RivalryMeetingsChart({
         />
         <Line
           type="monotone"
+          isAnimationActive={false}
           dataKey="opponent"
           stroke="#d4a843"
           strokeWidth={2.5}
