@@ -10,6 +10,8 @@ import type { ProfileSummary, PlayerStats } from "@/types";
 type RelationshipRecord = {
   wins: number;
   losses: number;
+  /** Games you both won as opponents, like Pentagram neighbours */
+  ties?: number;
   matchesPlayed: number;
   winRate: number;
 };
@@ -19,6 +21,8 @@ type FormatVsRecord = {
   formatName: string;
   wins: number;
   losses: number;
+  /** Games you both won as opponents, like Pentagram neighbours */
+  ties?: number;
   matchesPlayed: number;
   winRate: number;
 };
@@ -241,7 +245,9 @@ function FormatBeatChips({ byFormat }: FormatBeatChipsProps) {
     <div className="flex flex-wrap gap-2">
       {byFormat.map((format) => {
         const style =
-          format.winRate > 50
+          format.wins + format.losses === 0
+            ? "border-card-border bg-card-raised text-text-2"
+            : format.winRate > 50
             ? "border-win-ring bg-win-subtle text-win"
             : format.winRate < 50
             ? "border-loss-ring bg-loss-subtle text-loss"
@@ -250,7 +256,8 @@ function FormatBeatChips({ byFormat }: FormatBeatChipsProps) {
           <div key={format.formatSlug} className={cn("flex items-baseline gap-2 rounded-md border px-3.5 py-2", style)}>
             <span className="font-display font-semibold text-sm text-text-1">{format.formatName}</span>
             <span className="text-mono-xs">
-              <span className="mr-2">{format.winRate}%</span>{format.wins}W {format.losses}L
+              {format.wins + format.losses > 0 && <span className="mr-2">{format.winRate}%</span>}
+              {format.wins}W {format.losses}L{format.ties ? ` ${format.ties}T` : ""}
             </span>
           </div>
         );
@@ -320,8 +327,11 @@ type RelationshipCardProps = {
 };
 
 function RelationshipCard({ title, icon, record }: RelationshipCardProps) {
-  const winRateColor =
-    record.winRate >= 50
+  // With only ties there is no win rate yet
+  const hasDecided = record.wins + record.losses > 0;
+  const winRateColor = !hasDecided
+    ? "text-text-1"
+    : record.winRate >= 50
       ? "text-win"
       : record.winRate < 40
       ? "text-loss"
@@ -341,7 +351,7 @@ function RelationshipCard({ title, icon, record }: RelationshipCardProps) {
             <span
               className={cn("font-display text-2xl font-bold", winRateColor)}
             >
-              {record.winRate}%
+              {hasDecided ? `${record.winRate}%` : "–"}
             </span>
             <span className="text-sm text-text-2 ml-1">win rate</span>
           </div>
@@ -351,6 +361,12 @@ function RelationshipCard({ title, icon, record }: RelationshipCardProps) {
             <span className="text-win font-medium">{record.wins}W</span>
             <span className="mx-1">-</span>
             <span className="text-loss font-medium">{record.losses}L</span>
+            {record.ties ? (
+              <>
+                <span className="mx-1">-</span>
+                <span className="font-medium text-text-1">{record.ties}T</span>
+              </>
+            ) : null}
             <span className="ml-2 text-text-3">
               ({record.matchesPlayed} matches)
             </span>

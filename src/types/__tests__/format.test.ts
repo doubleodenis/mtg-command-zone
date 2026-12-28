@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getResultError, getSeatRelationship, getTeamId } from '@/types/format'
-
-const seat = (seatPosition: number) => ({ team: null, seatPosition })
-const onTeam = (team: string | null) => ({ team })
+import { areTeammates, getResultError, getTeamId } from '@/types/format'
 
 describe('getTeamId', () => {
   it('fills Two-Headed Dragon teams two seats at a time, up to four teams', () => {
@@ -15,19 +12,11 @@ describe('getTeamId', () => {
   })
 })
 
-describe('getSeatRelationship', () => {
-  it('counts Pentagram neighbours as teammates and the two seats across as enemies', () => {
-    const relations = [1, 2, 3, 4].map((other) => getSeatRelationship('pentagram', seat(0), seat(other)))
-    expect(relations).toEqual(['teammate', 'enemy', 'enemy', 'teammate'])
-  })
-
-  it('counts only your own team as teammates in Two-Headed Dragon', () => {
-    expect(getSeatRelationship('2hd', onTeam('A'), onTeam('A'))).toBe('teammate')
-    expect(getSeatRelationship('2hd', onTeam('A'), onTeam('C'))).toBe('enemy')
-  })
-
-  it('counts everyone as an enemy without teams', () => {
-    expect(getSeatRelationship('ffa', onTeam(null), onTeam(null))).toBe('enemy')
+describe('areTeammates', () => {
+  it('needs both seats on the same team, so Pentagram and FFA have none', () => {
+    expect(areTeammates('A', 'A')).toBe(true)
+    expect(areTeammates('A', 'C')).toBe(false)
+    expect(areTeammates(null, null)).toBe(false)
   })
 })
 

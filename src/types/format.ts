@@ -105,8 +105,8 @@ export type FormatConfigPentagram = {
   format: 'pentagram'
   playerCount: 5
   /**
-   * Adjacency map: for each seat position (0-4), lists the indices of adjacent (ally) seats
-   * Non-adjacent seats are enemies
+   * Adjacency map: for each seat position (0-4), lists the indices of the neighbouring seats
+   * Non-adjacent seats are the enemies to knock out
    */
   adjacencyMap: Record<number, [number, number]>
   /** 'split': two winners share one win in the ratings; otherwise each gets a full win */
@@ -195,7 +195,7 @@ export type ParticipantDataPentagram = {
    */
   targetParticipantIds: [UUID, UUID]
   /**
-   * IDs of this player's allies (adjacent players)
+   * IDs of this player's neighbours: not targets, but not teammates either
    */
   allyParticipantIds: [UUID, UUID]
 }
@@ -205,8 +205,8 @@ export type ParticipantDataPentagram = {
 // ============================================
 
 /**
- * Standard pentagram adjacency: each player's allies are the two adjacent seats
- * Position 0's allies are 1 and 4, enemies are 2 and 3, etc.
+ * Standard pentagram adjacency: each player's neighbours are the two adjacent seats
+ * Position 0's neighbours are 1 and 4, enemies are 2 and 3, etc.
  */
 export const PENTAGRAM_ADJACENCY_MAP: Record<number, [number, number]> = {
   0: [1, 4],
@@ -249,23 +249,12 @@ export function getTeamId(slug: FormatSlug, seatIndex: number): string | null {
   return size === null ? null : String.fromCharCode(65 + Math.floor(seatIndex / size))
 }
 
-export type SeatInfo = {
-  team: string | null
-  /** Pentagram only: 0 to 4 around the table */
-  seatPosition?: number | null
-}
-
 /**
- * How two seats in the same game stand to each other. In Pentagram your
- * neighbours are allies and the two seats across are enemies; in team formats
- * your team is; everyone else is an enemy.
+ * Teammates win and lose together, so only team formats have them. Pentagram
+ * neighbours aren't teammates: they can attack and knock each other out.
  */
-export function getSeatRelationship(slug: string, a: SeatInfo, b: SeatInfo): 'teammate' | 'enemy' {
-  if (slug === 'pentagram') {
-    if (a.seatPosition == null || b.seatPosition == null) return 'enemy'
-    return PENTAGRAM_ADJACENCY_MAP[a.seatPosition]?.includes(b.seatPosition) ? 'teammate' : 'enemy'
-  }
-  return a.team !== null && a.team === b.team ? 'teammate' : 'enemy'
+export function areTeammates(teamA: string | null, teamB: string | null): boolean {
+  return teamA !== null && teamA === teamB
 }
 
 /**

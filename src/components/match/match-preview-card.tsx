@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { ColorIdentity, RatingDelta } from "@/components/ui";
 import { CommanderArt } from "@/components/ui/commander-art";
 import { cn } from "@/lib/utils";
-import { getSeatRelationship, getTeamSize } from "@/types/format";
+import { getPentagramEnemies, getTeamSize } from "@/types/format";
 import type {
   FormatSlug,
   MatchCardData,
@@ -65,15 +65,8 @@ function isEnemyOf(
 ): boolean {
   const mine = user?.participantData;
   const theirs = participant.participantData;
-  if (!user || participant.id === user.id) return false;
   if (mine?.format !== "pentagram" || theirs?.format !== "pentagram") return false;
-  return (
-    getSeatRelationship(
-      "pentagram",
-      { team: null, seatPosition: mine.seatPosition },
-      { team: null, seatPosition: theirs.seatPosition },
-    ) === "enemy"
-  );
+  return getPentagramEnemies(mine.seatPosition).includes(theirs.seatPosition);
 }
 
 export function formatShortDate(iso: string): string {

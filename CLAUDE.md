@@ -166,14 +166,14 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 |---|---|---|---|
 | FFA | 3+ | No | Active |
 | 1v1 | 2 | Yes | Active |
-| Pentagram | 5 | Special (ally/enemy by seat position) | Active |
+| Pentagram | 5 | No (enemies by seat position) | Active |
 | Two-Headed Dragon (`2hd`) | 4, 6 or 8 | Yes (teams of 2, usually 1v1 teams, or a free-for-all of 3 or 4 teams) | Active — its own format, not the `2v2` below |
 | 2v2 | 4 | Yes | Sidelined (`is_active = false`) — kept in the schema, currently hidden from match creation, may return as its own format later |
 | 3v3 | 6 | Yes | Sidelined (`is_active = false`) — same as 2v2 |
 
-**Pentagram** — each player's two adjacent players are allies; their two non-adjacent players are enemies. All 5 players' ratings and brackets factor into the expected score. Two neighbours can win together (their enemies fall at once) and then share the win, ½ each; two enemies can't both win.
+**Pentagram** — each player's two non-adjacent players are their enemies, the ones to knock out. Their two neighbours aren't teammates: neighbours can attack and knock each other out. All 5 players' ratings and brackets factor into the expected score. Two neighbours can tie (their enemies fall at once) and then share the win, ½ each; two enemies can't both win. `<PentagramTable>` draws the seating order on the log form and the game page.
 
-**Teammates** — `getSeatRelationship()` in `src/types/format.ts` decides who is a teammate: your team in team formats, your two neighbours in Pentagram, nobody in FFA. The player comparison uses it; don't compare `team` directly.
+**Teammates** — only seats on the same team, in team formats (`areTeammates()` in `src/types/format.ts`). Everyone else is an opponent. When two opponents both win, the player comparison counts a tie, kept out of the win rate (`getVersusOutcome()`).
 
 ---
 

@@ -17,7 +17,9 @@ import { getPentagramEnemies, getResultError, getTeamId, getTeamSize } from "@/t
 import type { FormatSummary, FormatSlug, MatchData } from "@/types/format";
 import type { Bracket, DeckSummary, ParticipantInput, ColorIdentity, PodPlayer } from "@/types";
 
-import { LogPlayerRow, slotName } from "./log-player-row";
+import { CommanderArt } from "@/components/ui/commander-art";
+import { LogPlayerRow, slotCommander, slotName } from "./log-player-row";
+import { PentagramTable } from "./pentagram-table";
 import { AddPlayersSheet, type AddedPlayer, type Candidate } from "./add-players-sheet";
 import type { ParticipantSlot, PodOption, SearchResult } from "./match-form-types";
 
@@ -471,6 +473,8 @@ export function MatchForm({
     (teamSize - (participants.length % teamSize)) % teamSize,
   );
 
+  const yourSeat = participants.findIndex((p) => p.type === "registered" && p.userId === currentUserId);
+
   /** Who a seat is with (teams) or against (Pentagram) */
   const seatNote = (index: number): string => {
     if (isPentagram) {
@@ -656,6 +660,53 @@ export function MatchForm({
           )}
         </ul>
       </Card>
+
+      {/* Pentagram: where everyone sits, updated as seats move */}
+      {isPentagram && (
+        <Card className="space-y-2 p-3 sm:p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-label text-text-2">Seating order</h2>
+            <span className="text-xs text-text-3">Lines join enemies</span>
+          </div>
+          <PentagramTable focusSeat={yourSeat === -1 ? null : yourSeat} className="max-w-sm">
+            {[0, 1, 2, 3, 4].map((seat) => {
+              const slot = participants[seat];
+              if (!slot) {
+                return (
+                  <div
+                    key={seat}
+                    className="flex aspect-[5/6] items-center justify-center rounded-md border border-dashed border-card-border-hi bg-card text-xs text-text-3"
+                  >
+                    Seat {seat + 1}
+                  </div>
+                );
+              }
+              const isYou = seat === yourSeat;
+              const decks = slot.userId ? (userDecks[slot.userId] ?? []) : [];
+              return (
+                <div
+                  key={seat}
+                  className={cn(
+                    "rounded-md",
+                    slot.isWinner ? "ring-2 ring-win" : isYou ? "ring-2 ring-accent-fill" : "ring-1 ring-card-border",
+                  )}
+                >
+                  <CommanderArt
+                    commanderName={slotCommander(slot, decks)?.commanderName ?? null}
+                    fallbackName={slotName(slot)}
+                    className="aspect-[5/6]"
+                  >
+                    <p className="truncate text-xs font-semibold text-white drop-shadow">
+                      <span className="mr-1 text-white/60">{seat + 1}</span>
+                      {isYou ? "You" : slotName(slot)}
+                    </p>
+                  </CommanderArt>
+                </div>
+              );
+            })}
+          </PentagramTable>
+        </Card>
+      )}
 
       {/* Notes, folded until wanted */}
       {showNotes ? (

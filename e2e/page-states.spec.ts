@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { createDeck, createPod, createPodInvite, createUser, type TestUser } from "./support/supabase-admin";
-import { isolateExternalServices, logGame, signIn } from "./support/pages";
+import { isolateExternalServices, logGame, seatRows, signIn } from "./support/pages";
 
 /**
  * Every main page in both of its states: empty (a brand new account) and
@@ -189,11 +189,15 @@ test.describe("page states", () => {
         beforeSave: () => captureForm("log-game-two-headed-dragon"),
       },
     );
-    // Pentagram neighbours: allies, and you won
+    // Pentagram neighbours, who tied: both won
     const pentagram = await logGame(page, [you, them, again("Jake"), again("Mia"), again("Ana")], 0, {
       pod: pod.name,
       format: "Pentagram",
-      beforeSave: () => captureForm("log-game-pentagram"),
+      beforeSave: async () => {
+        await seatRows(page).nth(1).getByRole("button", { name: / won$/ }).click();
+        await expect(page.getByRole("list", { name: "Seating order" }).getByRole("listitem")).toHaveCount(5);
+        await captureForm("log-game-pentagram");
+      },
     });
 
     for (const [id, players, name] of [
@@ -209,13 +213,14 @@ test.describe("page states", () => {
     await visit(page, "/matches");
     await capture(page, testInfo, "games-team-formats");
 
-    // Teammates twice (the pair and the Pentagram neighbours), enemies once
+    // Teammates once (the pair). As opponents: one loss, and a tie as Pentagram neighbours
     await visit(page, `/player/${partner.username}`);
     const record = (title: string) => page.getByText(title, { exact: true }).locator("../..");
-    await expect(record("As teammates")).toContainText("2W");
+    await expect(record("As teammates")).toContainText("1W");
     await expect(record("As teammates")).toContainText("0L");
     await expect(record("As enemies")).toContainText("0W");
     await expect(record("As enemies")).toContainText("1L");
+    await expect(record("As enemies")).toContainText("1T");
     await capture(page, testInfo, "player-comparison-teammates");
     await page.context().close();
   });

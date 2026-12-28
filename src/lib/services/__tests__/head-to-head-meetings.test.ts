@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { buildMeetings, calculateRivalryStreak, calculateRatingGapTrend } from '@/lib/services/head-to-head-meetings'
+import {
+  buildMeetings,
+  buildVersusRecord,
+  calculateRatingGapTrend,
+  calculateRivalryStreak,
+  getVersusOutcome,
+} from '@/lib/services/head-to-head-meetings'
 import type { SharedMatchInfo, RatingHistoryRow, Meeting } from '@/lib/services/head-to-head-meetings'
 
 const YOU = 'user-you'
@@ -159,5 +165,27 @@ describe('calculateRatingGapTrend', () => {
     ]
     const trend = calculateRatingGapTrend(meetings)
     expect(trend).toEqual({ current: 5, past: -75, daysSpan: 40 })
+  })
+})
+
+describe('getVersusOutcome', () => {
+  const won = (team: string | null = null) => ({ team, isWinner: true })
+  const lost = (team: string | null = null) => ({ team, isWinner: false })
+
+  it('is a tie when two opponents both win, as Pentagram neighbours can', () => {
+    expect(getVersusOutcome(won(), won())).toBe('tie')
+    expect(getVersusOutcome(won(), lost())).toBe('win')
+    expect(getVersusOutcome(lost(), won())).toBe('loss')
+  })
+
+  it('is a win when teammates win together', () => {
+    expect(getVersusOutcome(won('A'), won('A'))).toBe('win')
+  })
+})
+
+describe('buildVersusRecord', () => {
+  it('keeps ties out of the win rate', () => {
+    expect(buildVersusRecord(['win', 'tie', 'loss', 'tie'])).toEqual({ wins: 1, losses: 1, ties: 2, matchesPlayed: 4, winRate: 50 })
+    expect(buildVersusRecord(['tie']).winRate).toBe(0)
   })
 })

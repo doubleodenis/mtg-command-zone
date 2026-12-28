@@ -92,7 +92,7 @@ Sidelined (rows exist in the `formats` table with `is_active = false`; hidden fr
 
 ### Pentagram Format — Special Rules
 
-In Pentagram, players are seated in a 5-point star arrangement. Each player's two **adjacent** players are considered **allies** — they do not need to be eliminated to win. A player wins by eliminating only their **two non-adjacent** opponents. Two neighbours can win at the same time; both are winners and share the win in the ratings. Allies count as teammates in player comparisons.
+In Pentagram, players are seated in a 5-point star arrangement. Each player's two **adjacent** players are their **neighbours**: they do not need to be eliminated to win, but they are not teammates and can attack and knock each other out. A player wins by eliminating only their **two non-adjacent** opponents. Two neighbours can win at the same time, which is a tie: both are winners, they share the win in the ratings, and player comparisons count it as a tie.
 
 ```
           [Player 1]
@@ -102,7 +102,7 @@ In Pentagram, players are seated in a 5-point star arrangement. Each player's tw
    [Player 4]     [Player 3]
 
 Player 1's enemies: Player 3, Player 4
-Player 1's allies:  Player 2, Player 5
+Player 1's neighbours: Player 2, Player 5
 ```
 
 ### Format Extensibility
