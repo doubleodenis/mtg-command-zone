@@ -14,7 +14,11 @@ type DashboardStatCardProps = {
   prefix?: string
   /** Static text after the animated number */
   suffix?: string
+  /** Colors the value as a good or bad result */
+  tone?: 'win' | 'loss'
 }
+
+const TONE_CLASS = { win: 'text-win', loss: 'text-loss' }
 
 /**
  * Simple stat card for dashboard grids.
@@ -23,7 +27,7 @@ type DashboardStatCardProps = {
  * @example
  * ```tsx
  * <DashboardStatCard label="Win rate" animatedValue={50} suffix="%" />
- * <DashboardStatCard label="Best Streak" animatedValue={3} suffix=" wins" />
+ * <DashboardStatCard label="Streak" animatedValue={3} prefix="W" tone="win" />
  * <DashboardStatCard label="Rating" animatedValue={1847} />
  * ```
  */
@@ -34,6 +38,7 @@ export function DashboardStatCard({
   decimals = 0,
   prefix = "",
   suffix = "",
+  tone,
 }: DashboardStatCardProps) {
   return (
     <Card>
@@ -44,7 +49,7 @@ export function DashboardStatCard({
           decimals={decimals}
           prefix={prefix}
           suffix={suffix}
-          className="text-stat text-text-1"
+          className={`text-stat ${tone ? TONE_CLASS[tone] : 'text-text-1'}`}
         />
         {sublabel && (
           <p className="text-mono-sm text-text-2 mt-1">{sublabel}</p>

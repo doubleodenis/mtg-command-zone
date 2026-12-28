@@ -93,7 +93,7 @@ export {
 } from './matches'
 
 // Player stats (across pods)
-export { getUserStats, getFormatStats } from './stats'
+export { getUserStats, getUserStreaks, getFormatStats } from './stats'
 
 // Pod ratings
 export {

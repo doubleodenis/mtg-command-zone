@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Section } from "@/components/layout";
+import { Section, StickyColumn } from "@/components/layout";
 import { MatchPreviewCard } from "@/components/match/match-preview-card";
 import { TopCommandersList } from "@/components/features/top-commanders-list";
 import { PendingConfirmationCard } from "@/components/features/pending-confirmation-card";
@@ -220,7 +220,7 @@ async function PersonalDashboard({ userId }: { userId: string }) {
         />
       )}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-        <aside className="space-y-8 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+        <StickyColumn className="space-y-8 lg:col-start-2 lg:row-start-1">
           <Button asChild className="w-full lg:hidden">
             <Link href="/matches/new">Log game</Link>
           </Button>
@@ -297,7 +297,7 @@ async function PersonalDashboard({ userId }: { userId: string }) {
               </div>
             </Section>
           )}
-        </aside>
+        </StickyColumn>
 
         <div className="lg:col-start-1 lg:row-start-1">
           <Section

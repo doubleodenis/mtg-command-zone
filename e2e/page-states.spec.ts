@@ -201,6 +201,7 @@ test.describe("page states", () => {
           { user: owner, deck: "Atraxa", self: true },
           { user: other, deck: "Edgar" },
           { guest: "Jake", fromPod: true },
+          { user: member, deck: "Krenko" },
         ],
         2,
         { pod: pod.name },
@@ -214,6 +215,9 @@ test.describe("page states", () => {
     await expect(ownerPage.getByLabel("Last results, oldest first")).toBeVisible();
     await expect(ownerPage.getByTestId("top-commander").first()).toBeVisible();
     await capture(ownerPage, testInfo, "home-filled");
+    // The side column stays in view, all of it, at the end of the page
+    await ownerPage.getByText("Privacy policy").scrollIntoViewIfNeeded();
+    await expect(ownerPage.getByTestId("top-commander").first()).toBeInViewport({ ratio: 1 });
 
     await visit(ownerPage, "/matches");
     await expect(ownerPage.getByText("No games yet")).toHaveCount(0);
@@ -255,7 +259,14 @@ test.describe("page states", () => {
     await visitorPage.context().close();
 
     await visit(ownerPage, `/player/${owner.username}`);
+    // Color profile counts decks, not games: 1 of the 2 decks runs red
+    await expect(ownerPage.getByText("2 decks", { exact: true })).toBeVisible();
+    await expect(ownerPage.getByText("L2", { exact: true })).toBeVisible();
     await capture(ownerPage, testInfo, "player-filled");
+
+    await visit(ownerPage, `/player/${member.username}`);
+    await expect(ownerPage.getByText("Rating gap, last 3 games")).toBeVisible();
+    await capture(ownerPage, testInfo, "player-compared");
 
     // The avatar picker offers the commanders from the player's decks first
     await visit(ownerPage, "/settings/profile");
