@@ -12,6 +12,8 @@ import { createClient } from "@/lib/supabase/client";
 import { getFriends } from "@/lib/supabase/profiles";
 import { getPodPlayers, getPodRecentPlay, type PodRecentPlay } from "@/lib/supabase/pod-players";
 import { logMatch } from "@/app/actions/match";
+import { formatShort } from "@/lib/format-label";
+import { getPentagramEnemies, getResultError, getTeamId, getTeamSize } from "@/types/format";
 import type { FormatSummary, FormatSlug, MatchData } from "@/types/format";
 import type { Bracket, DeckSummary, ParticipantInput, ColorIdentity, PodPlayer } from "@/types";
 
@@ -23,18 +25,13 @@ import type { ParticipantSlot, PodOption, SearchResult } from "./match-form-type
 // Helpers
 // ============================================
 
-const FORMAT_SHORT: Partial<Record<FormatSlug, string>> = {
-  ffa: "FFA",
-  "1v1": "1v1",
-  pentagram: "Pentagram",
-};
-
 function formatLabel(format: FormatSummary): string {
-  return FORMAT_SHORT[format.slug as FormatSlug] ?? format.name;
+  return formatShort(format.slug, format.name);
 }
 
 function formatPlayers(format: FormatSummary): string {
   if (format.slug === "pentagram") return "5 players in seat order";
+  if (format.slug === "2hd") return `Teams of 2, ${format.minPlayers} to ${format.maxPlayers} players`;
   if (format.maxPlayers && format.maxPlayers === format.minPlayers) return `${format.minPlayers} players`;
   if (format.maxPlayers) return `${format.minPlayers} to ${format.maxPlayers} players`;
   return `${format.minPlayers} or more players`;
@@ -51,15 +48,21 @@ function whenLabel(iso: string): string {
   return `${date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${time}`;
 }
 
-/** Pentagram enemies are the two non-adjacent seats */
-function pentagramEnemies(index: number): [number, number] {
-  return [(index + 2) % 5, (index + 3) % 5];
+function teamFor(format: FormatSummary | null, index: number): string | undefined {
+  return (format && getTeamId(format.slug, index)) ?? undefined;
 }
 
-function teamFor(format: FormatSummary | null, index: number): string | undefined {
-  if (!format?.hasTeams || format.slug === "pentagram") return undefined;
-  const size = format.slug === "1v1" ? 1 : format.slug === "2v2" ? 2 : format.slug === "3v3" ? 3 : 1;
-  return index < size ? "A" : "B";
+function winnerIndexes(slots: ParticipantSlot[]): number[] {
+  return slots.flatMap((p, i) => (p.isWinner ? [i] : []));
+}
+
+/**
+ * After the seats change, a result can stop making sense: a winning team
+ * split up, or two winners now sitting as enemies. Then it's picked again.
+ */
+function settleWinners(format: FormatSummary | null, slots: ParticipantSlot[]): ParticipantSlot[] {
+  if (!format || !getResultError(format.slug, slots.length, winnerIndexes(slots))) return slots;
+  return slots.map((p) => ({ ...p, isWinner: false }));
 }
 
 function slotKey(slot: ParticipantSlot): string {
@@ -315,7 +318,7 @@ export function MatchForm({
         });
       }
     }
-    setParticipants((prev) => [...prev, ...slots]);
+    setParticipants((prev) => settleWinners(selectedFormat, [...prev, ...slots]));
   };
 
   // ----------------------------------------
@@ -338,27 +341,31 @@ export function MatchForm({
     setParticipants((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
 
   const toggleWinner = (index: number) => {
-    // A game has one winning side: in team formats picking a winner clears
-    // the other team; in FFA and Pentagram more than one can be marked.
+    // A team wins together, and only one team wins. In Pentagram two
+    // neighbours can both win, but never two enemies. In FFA more than one
+    // player can be marked.
     const team = teamFor(selectedFormat, index);
-    setParticipants((prev) =>
-      prev.map((p, i) => {
-        if (i === index) return { ...p, isWinner: !p.isWinner };
-        if (team && teamFor(selectedFormat, i) !== team) return { ...p, isWinner: false };
-        if (team && teamFor(selectedFormat, i) === team) return { ...p, isWinner: !prev[index].isWinner };
+    const enemies: number[] = selectedFormat?.slug === "pentagram" ? getPentagramEnemies(index) : [];
+    setParticipants((prev) => {
+      const won = !prev[index].isWinner;
+      return prev.map((p, i) => {
+        if (i === index) return { ...p, isWinner: won };
+        if (team) return { ...p, isWinner: won && teamFor(selectedFormat, i) === team };
+        if (won && enemies.includes(i)) return { ...p, isWinner: false };
         return p;
-      }),
-    );
+      });
+    });
   };
 
-  const remove = (index: number) => setParticipants((prev) => prev.filter((_, i) => i !== index));
+  const remove = (index: number) => 
+    setParticipants((prev) => settleWinners(selectedFormat, prev.filter((_, i) => i !== index)));
 
   const move = (from: number, to: number) =>
     setParticipants((prev) => {
       const next = [...prev];
       const [slot] = next.splice(from, 1);
       next.splice(to, 0, slot);
-      return next;
+      return settleWinners(selectedFormat, next);
     });
 
   // ----------------------------------------
@@ -368,8 +375,12 @@ export function MatchForm({
   const buildMatchData = (): MatchData => {
     const slug = selectedFormat?.slug as FormatSlug;
     if (slug === "ffa" || slug === "1v1") return { format: slug };
-    if (slug === "2v2" || slug === "3v3") {
-      return { format: slug, teams: { A: { name: "Team A" }, B: { name: "Team B" } } };
+    if (slug === "2v2" || slug === "3v3" || slug === "2hd") {
+      const teamIds = new Set(participants.map((_, i) => getTeamId(slug, i) ?? ""));
+      return {
+        format: slug,
+        teams: Object.fromEntries([...teamIds].map((id) => [id, { name: `Team ${id}` }])),
+      };
     }
     if (slug === "pentagram") {
       const seatingOrder = participants.map((p) => p.userId || `placeholder-${p.placeholderName}`);
@@ -389,18 +400,14 @@ export function MatchForm({
     if (selectedFormat.maxPlayers && participants.length > selectedFormat.maxPlayers) {
       return `${formatLabel(selectedFormat)} takes at most ${selectedFormat.maxPlayers} players`;
     }
+    const resultError = getResultError(selectedFormat.slug, participants.length, winnerIndexes(participants));
+    if (resultError) return resultError;
     if (!participants.some((p) => p.isWinner)) return "Tap Won on whoever won";
     const me = participants.find((p) => p.type === "registered" && p.userId === currentUserId);
     if (me && !me.deckId) {
       return currentUserDecks.length === 0
         ? "Make a deck first, so this game counts toward its stats"
         : "Pick your commander";
-    }
-    if (selectedFormat.hasTeams && selectedFormat.slug !== "pentagram") {
-      const winnerTeams = new Set(
-        participants.map((p, i) => (p.isWinner ? teamFor(selectedFormat, i) : null)).filter(Boolean),
-      );
-      if (winnerTeams.size > 1) return "Only one side can win";
     }
     return null;
   };
@@ -433,7 +440,7 @@ export function MatchForm({
               bracket: seatBracket(p),
             },
       );
-      const winnerIndices = participants.map((p, i) => (p.isWinner ? i : -1)).filter((i) => i !== -1);
+      const winnerIndices = winnerIndexes(participants);
 
       const result = await logMatch({
         formatId: selectedFormat!.id,
@@ -456,6 +463,26 @@ export function MatchForm({
 
   const isPentagram = selectedFormat?.slug === "pentagram";
   const canAddMore = seatsLeft === null || seatsLeft > 0;
+  const teamSize = (selectedFormat && getTeamSize(selectedFormat.slug)) ?? 1;
+  const hasTeams = teamSize > 1;
+  // Seats still to fill: up to the format's minimum, then up to a full team
+  const seatsNeeded = Math.max(
+    (selectedFormat?.minPlayers ?? 0) - participants.length,
+    (teamSize - (participants.length % teamSize)) % teamSize,
+  );
+
+  /** Who a seat is with (teams) or against (Pentagram) */
+  const seatNote = (index: number): string => {
+    if (isPentagram) {
+      const enemies = getPentagramEnemies(index).map((e) =>
+        participants[e] ? slotName(participants[e]) : `seat ${e + 1}`,
+      );
+      return `Enemies: ${enemies.join(", ")}`;
+    }
+    const team = teamFor(selectedFormat, index);
+    const partners = participants.filter((_, i) => i !== index && teamFor(selectedFormat, i) === team);
+    return partners.length > 0 ? `With ${partners.map(slotName).join(", ")}` : "Needs a teammate";
+  };
 
   return (
     <form onSubmit={handleSubmit} className={cn("space-y-4", className)}>
@@ -567,8 +594,11 @@ export function MatchForm({
       <Card className="px-3 py-1 sm:px-4">
         <ul aria-label="Players" className="divide-y divide-card-border">
           {participants.map((slot, index) => (
+            <React.Fragment key={slotKey(slot)}>
+            {hasTeams && index % teamSize === 0 && (
+              <li className="text-label pb-1 pt-3 text-text-2">Team {teamFor(selectedFormat, index)}</li>
+            )}
             <LogPlayerRow
-              key={slotKey(slot)}
               slot={slot}
               isYou={slot.type === "registered" && slot.userId === currentUserId}
               decks={slot.type === "registered" && slot.userId ? (userDecks[slot.userId] ?? []) : []}
@@ -588,18 +618,17 @@ export function MatchForm({
                   : undefined
               }
               seat={
-                isPentagram
+                isPentagram || hasTeams
                   ? {
                       number: index + 1,
-                      enemies: pentagramEnemies(index).map((e) =>
-                        participants[e] ? slotName(participants[e]) : `seat ${e + 1}`,
-                      ) as [string, string],
+                      note: seatNote(index),
                       onUp: index > 0 ? () => move(index, index - 1) : undefined,
                       onDown: index < participants.length - 1 ? () => move(index, index + 1) : undefined,
                     }
                   : undefined
               }
             />
+            </React.Fragment>
           ))}
           {canAddMore && (
             <li>
@@ -613,9 +642,12 @@ export function MatchForm({
                 </span>
                 <span className="text-sm font-semibold">
                   Add player
-                  {selectedFormat && participants.length < selectedFormat.minPlayers && (
+                  {selectedFormat && seatsNeeded > 0 && (
                     <span className="block text-xs font-normal text-text-3">
-                      {selectedFormat.minPlayers - participants.length} more needed for {formatLabel(selectedFormat)}
+                      {seatsNeeded} more needed{" "}
+                      {participants.length < selectedFormat.minPlayers
+                        ? `for ${formatLabel(selectedFormat)}`
+                        : "to fill the team"}
                     </span>
                   )}
                 </span>

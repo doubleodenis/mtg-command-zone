@@ -93,6 +93,7 @@ const FORMAT_OPTIONS: { value: FormatSlug | "all"; label: string }[] = [
   { value: "all", label: "All Formats" },
   { value: "ffa", label: "FFA" },
   { value: "1v1", label: "1v1" },
+  { value: "2hd", label: "2HD" },
   { value: "pentagram", label: "Pentagram" },
 ];
 

@@ -73,23 +73,25 @@ export type GuestSlot = { guest: string; commander?: string; fromPod?: boolean }
 export type PlayerSlot = { user: TestUser; deck?: string; self?: boolean };
 
 /**
- * Logs a Free For All game through the real form and returns the new match id.
- * `players` fill the seats in order; `winner` is the index of the seat that won.
+ * Logs a game through the real form (Free For All unless `format` names
+ * another) and returns the new match id. `players` fill the seats in order; `winner` is the index of the seat that won.
  * The form seats the logger first, so a `self` player must come first.
+ * In team formats seats fill teams in order, and the winner's whole team wins.
+ * `beforeSave` runs with the form filled in.
  * `pod` picks the pod by name; without it the form's own default stays.
  */
-export async function logFreeForAllMatch(
+export async function logGame(
   page: Page,
   players: Array<PlayerSlot | GuestSlot>,
   winner: number,
-  options: { pod?: string } = {}
+  options: { pod?: string; format?: string; beforeSave?: () => Promise<void> } = {}
 ): Promise<string> {
   await page.goto("/matches/new");
   if (options.pod) {
     await page.getByRole("button", { name: /^Pod: .*Change pod$/ }).click();
     await page.getByRole("dialog", { name: "Pod" }).getByRole("button", { name: options.pod, exact: true }).click();
   }
-  await chooseFormat(page, "Free For All");
+  await chooseFormat(page, options.format ?? "Free For All");
 
   const rows = seatRows(page);
   const selfIndex = players.findIndex((p) => "user" in p && p.self);
@@ -119,6 +121,7 @@ export async function logFreeForAllMatch(
   }
 
   await rows.nth(winner).getByRole("button", { name: / won$/ }).click();
+  await options.beforeSave?.();
   await page.locator("form").getByRole("button", { name: "Log game", exact: true }).click();
   await expect(page).toHaveURL(/\/match\/[0-9a-f-]{36}$/);
   return page.url().split("/match/")[1];

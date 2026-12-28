@@ -90,6 +90,21 @@ describe('effectiveRating', () => {
 // ============================================
 
 describe('rateGame', () => {
+  // Same numbers as supabase/tests/042_two_headed_dragon.check.sql
+  it('rates Two-Headed Dragon teams as one side each', () => {
+    const game = (teams: string[], ratings = teams.map(() => 1000)) =>
+      rateGame(teams.map((team, i) => ({ rating: ratings[i], matchesPlayed: 0, isWinner: team === 'A', team })))
+    expect(game(['A', 'A', 'B', 'B']).map((r) => r.delta)).toEqual([16, 16, -16, -16])
+    expect(game(['A', 'A', 'B', 'B', 'C', 'C', 'D', 'D']).map((r) => r.delta)).toEqual([24, 24, -8, -8, -8, -8, -8, -8])
+    // The team plays at its average: 1200 and 800 are an even match for 1000 and 1000
+    expect(game(['A', 'A', 'B', 'B'], [1200, 800, 1000, 1000]).map((r) => r.delta)).toEqual([16, 16, -16, -16])
+  })
+
+  it('splits a shared Pentagram win between the two winners', () => {
+    const seats = [true, true, false, false, false].map((isWinner) => ({ rating: 1000, matchesPlayed: 0, isWinner }))
+    expect(rateGame(seats, { splitWin: true }).map((r) => r.delta)).toEqual([10, 10, -6, -6, -6])
+  })
+
   it('rates an even 3-player FFA: winner +21, the others -11', () => {
     const results = rateGame([
       { rating: 1000, matchesPlayed: 0, isWinner: true },

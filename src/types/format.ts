@@ -12,7 +12,7 @@ export type WinConditionType = 'last_standing' | 'eliminate_team' | 'eliminate_t
 /**
  * Format slug identifiers
  */
-export type FormatSlug = '1v1' | '2v2' | '3v3' | 'ffa' | 'pentagram'
+export type FormatSlug = '1v1' | '2v2' | '3v3' | '2hd' | 'ffa' | 'pentagram'
 
 /**
  * Base format record (maps to formats table)
@@ -46,6 +46,7 @@ export type FormatConfig =
   | FormatConfig1v1
   | FormatConfig2v2
   | FormatConfig3v3
+  | FormatConfig2hd
   | FormatConfigFFA
   | FormatConfigPentagram
 
@@ -77,6 +78,18 @@ export type FormatConfig3v3 = {
 }
 
 /**
+ * Two-Headed Dragon format config: teams of 2, usually one team against
+ * another, or free-for-all between 3 or 4 teams
+ */
+export type FormatConfig2hd = {
+  format: '2hd'
+  teamCount: null
+  playersPerTeam: 2
+  /** The team is rated as one side: its average rating against the other teams' */
+  rateBy: 'team'
+}
+
+/**
  * FFA (Free For All) format config
  */
 export type FormatConfigFFA = {
@@ -96,6 +109,8 @@ export type FormatConfigPentagram = {
    * Non-adjacent seats are enemies
    */
   adjacencyMap: Record<number, [number, number]>
+  /** 'split': two winners share one win in the ratings; otherwise each gets a full win */
+  winCredit?: 'split'
 }
 
 // ============================================
@@ -118,10 +133,10 @@ export type MatchDataSimple = {
 }
 
 /**
- * Match data for team formats (2v2, 3v3)
+ * Match data for team formats (2v2, 3v3, Two-Headed Dragon)
  */
 export type MatchDataTeam = {
-  format: '2v2' | '3v3'
+  format: '2v2' | '3v3' | '2hd'
   teams: {
     [teamId: string]: {
       name?: string
@@ -164,7 +179,7 @@ export type ParticipantDataSimple = {
  * Participant data for team formats
  */
 export type ParticipantDataTeam = {
-  format: '2v2' | '3v3'
+  format: '2v2' | '3v3' | '2hd'
   teamId: string
 }
 
@@ -209,4 +224,67 @@ export function getPentagramEnemies(seatPosition: number): [number, number] {
   const allPositions = [0, 1, 2, 3, 4]
   const enemies = allPositions.filter(p => p !== seatPosition && !allies.includes(p))
   return enemies as [number, number]
+}
+
+// ============================================
+// Teams
+// ============================================
+
+/** Seats per team for formats with teams; seats fill teams in order */
+const TEAM_SIZE: Partial<Record<FormatSlug, number>> = {
+  '1v1': 1,
+  '2v2': 2,
+  '3v3': 3,
+  '2hd': 2,
+}
+
+/** Players on each team, or null for formats without teams */
+export function getTeamSize(slug: FormatSlug): number | null {
+  return TEAM_SIZE[slug] ?? null
+}
+
+/** The team ("A", "B", ...) a seat plays on, or null for formats without teams */
+export function getTeamId(slug: FormatSlug, seatIndex: number): string | null {
+  const size = getTeamSize(slug)
+  return size === null ? null : String.fromCharCode(65 + Math.floor(seatIndex / size))
+}
+
+export type SeatInfo = {
+  team: string | null
+  /** Pentagram only: 0 to 4 around the table */
+  seatPosition?: number | null
+}
+
+/**
+ * How two seats in the same game stand to each other. In Pentagram your
+ * neighbours are allies and the two seats across are enemies; in team formats
+ * your team is; everyone else is an enemy.
+ */
+export function getSeatRelationship(slug: string, a: SeatInfo, b: SeatInfo): 'teammate' | 'enemy' {
+  if (slug === 'pentagram') {
+    if (a.seatPosition == null || b.seatPosition == null) return 'enemy'
+    return PENTAGRAM_ADJACENCY_MAP[a.seatPosition]?.includes(b.seatPosition) ? 'teammate' : 'enemy'
+  }
+  return a.team !== null && a.team === b.team ? 'teammate' : 'enemy'
+}
+
+/**
+ * Why a result can't be right for the format, or null when it can. `seats` is
+ * the number of players and `winners` the winning seats' indexes.
+ */
+export function getResultError(slug: FormatSlug, seats: number, winners: number[]): string | null {
+  const size = getTeamSize(slug)
+  if (size !== null) {
+    if (seats % size !== 0) return `Every team needs ${size} players`
+    const teams = new Set(winners.map((i) => getTeamId(slug, i)))
+    if (teams.size > 1) return 'Only one team can win'
+    if (winners.length > 0 && winners.length !== size) return 'A team wins or loses together'
+  }
+  if (slug === 'pentagram') {
+    const enemiesBothWon = winners.some((a) =>
+      winners.some((b) => a !== b && getPentagramEnemies(a).includes(b)),
+    )
+    if (enemiesBothWon) return "Two enemies can't both win"
+  }
+  return null
 }

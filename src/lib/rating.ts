@@ -11,6 +11,11 @@
  *   expected         = 10^(effective/400) / Σ 10^(effective_i/400) over the table
  *   delta            = round(K × (actual − expected)), actual = 1 for a win
  * Every seat moves from the ratings everyone had before the game.
+ *
+ * In Two-Headed Dragon a team is one side: it plays at its players' average
+ * effective rating, and expected is the team's share against the other teams.
+ * In Pentagram two neighbours can win together; they share the win (½ each).
+ * The database reads both rules from formats.config (migration 042).
  */
 
 import type { Bracket } from '@/types/common'
@@ -53,6 +58,13 @@ export type GameSeat = {
   /** The seat's bracket, locked when the game was logged (2 when none was given) */
   bracket?: Bracket
   isWinner: boolean
+  /** The seat's team, in formats rated by team; without it the seat plays alone */
+  team?: string
+}
+
+export type RateGameOptions = {
+  /** Several winning sides share one win instead of getting a full win each */
+  splitWin?: boolean
 }
 
 export type SeatResult = {
@@ -65,12 +77,20 @@ export type SeatResult = {
 /**
  * Rate one game. Returns one result per seat, in the same order.
  */
-export function rateGame(seats: GameSeat[]): SeatResult[] {
-  const effective = seats.map((s) => effectiveRating(s.rating, s.bracket))
+export function rateGame(seats: GameSeat[], options: RateGameOptions = {}): SeatResult[] {
+  const sideOf = seats.map((seat, i) => (seat.team === undefined ? `seat:${i}` : `team:${seat.team}`))
+  const sides = [...new Set(sideOf)]
+  const strengths = sides.map((side) => {
+    const players = seats.filter((_, i) => sideOf[i] === side)
+    return players.reduce((sum, p) => sum + effectiveRating(p.rating, p.bracket), 0) / players.length
+  })
+  const winningSides = new Set(sideOf.filter((_, i) => seats[i].isWinner)).size
+
   return seats.map((seat, i) => {
-    const expected = calculateExpectedScore(effective[i], effective)
+    const expected = calculateExpectedScore(strengths[sides.indexOf(sideOf[i])], strengths)
     const kFactor = getKFactor(seat.matchesPlayed)
-    const delta = Math.round(kFactor * ((seat.isWinner ? 1 : 0) - expected))
+    const actual = !seat.isWinner ? 0 : options.splitWin ? 1 / winningSides : 1
+    const delta = Math.round(kFactor * (actual - expected))
     return { expected, kFactor, delta, ratingAfter: seat.rating + delta }
   })
 }

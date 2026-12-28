@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { ColorIdentity, RatingDelta } from "@/components/ui";
 import { CommanderArt } from "@/components/ui/commander-art";
 import { cn } from "@/lib/utils";
+import { getSeatRelationship, getTeamSize } from "@/types/format";
 import type {
   FormatSlug,
   MatchCardData,
@@ -15,16 +16,17 @@ export const FORMAT_SHORT: Record<FormatSlug, string> = {
   "1v1": "1v1",
   "2v2": "2v2",
   "3v3": "3v3",
+  "2hd": "2HD",
   ffa: "FFA",
   pentagram: "Pentagram",
 };
 
 function isTeamFormat(formatSlug: FormatSlug): boolean {
-  return formatSlug === "1v1" || formatSlug === "2v2" || formatSlug === "3v3";
+  return getTeamSize(formatSlug) !== null;
 }
 
 /** Seat order for Pentagram, team order for team formats, logged order otherwise */
-function orderParticipants(match: MatchCardData): ParticipantDisplayInfo[] {
+export function orderParticipants(match: MatchCardData): ParticipantDisplayInfo[] {
   if (match.formatSlug === "pentagram") {
     return [...match.participants].sort((a, b) => {
       const seatA = (a.participantData as ParticipantDataPentagram | null)?.seatPosition ?? 0;
@@ -42,7 +44,7 @@ function orderParticipants(match: MatchCardData): ParticipantDisplayInfo[] {
  * Team games split into their teams, the viewer's team first. Null when the
  * seats have no teams recorded, so the card falls back to one row.
  */
-function groupTeams(
+export function groupTeams(
   participants: ParticipantDisplayInfo[],
   user: ParticipantDisplayInfo | null,
 ): { key: string; players: ParticipantDisplayInfo[] }[] | null {
@@ -61,9 +63,17 @@ function isEnemyOf(
   participant: ParticipantDisplayInfo,
   user: ParticipantDisplayInfo | null,
 ): boolean {
-  const data = user?.participantData;
-  if (!data || data.format !== "pentagram") return false;
-  return (data as ParticipantDataPentagram).targetParticipantIds.includes(participant.id);
+  const mine = user?.participantData;
+  const theirs = participant.participantData;
+  if (!user || participant.id === user.id) return false;
+  if (mine?.format !== "pentagram" || theirs?.format !== "pentagram") return false;
+  return (
+    getSeatRelationship(
+      "pentagram",
+      { team: null, seatPosition: mine.seatPosition },
+      { team: null, seatPosition: theirs.seatPosition },
+    ) === "enemy"
+  );
 }
 
 export function formatShortDate(iso: string): string {
@@ -160,6 +170,30 @@ function ArtTileFace({ participant, isYou, isEnemy }: Omit<ArtTileProps, "showDe
   );
 }
 
+/** A team's tiles in one box, green when they won */
+export function TeamBox({
+  isWinner,
+  size,
+  children,
+}: {
+  isWinner: boolean;
+  /** Players on the team */
+  size: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "grid gap-1.5 rounded-lg border p-1.5 [grid-template-columns:repeat(var(--size),minmax(0,1fr))]",
+        isWinner ? "border-win-ring bg-win-subtle" : "border-card-border bg-card-raised",
+      )}
+      style={{ "--size": size } as React.CSSProperties}
+    >
+      {children}
+    </div>
+  );
+}
+
 interface MatchPreviewCardProps {
   match: MatchCardData;
   /** Show the viewer's rating change for this game */
@@ -208,7 +242,29 @@ export function MatchPreviewCard({
           </div>
           <span className="shrink-0 text-xs text-text-3">{formatShortDate(match.playedAt)}</span>
         </div>
-        {teams ? (
+        {teams && teams.length > 2 ? (
+          // Three or four teams: each team as its own box, two boxes a row
+          <div
+            className={cn(
+              "grid grid-cols-2 gap-2",
+              teams.length === 3 && "@lg:grid-cols-3",
+            )}
+          >
+            {teams.map((team) => (
+              <TeamBox key={team.key} size={team.players.length} isWinner={team.players.some((p) => p.isWinner)}>
+                {team.players.map((p) => (
+                  <ArtTile
+                    key={p.id}
+                    participant={p}
+                    isYou={user?.id === p.id}
+                    isEnemy={false}
+                    showDelta={seatDeltas}
+                  />
+                ))}
+              </TeamBox>
+            ))}
+          </div>
+        ) : teams ? (
           // Team games: each team as its own group, split by "vs". Side by
           // side, except 3v3 on a narrow card, where the teams stack.
           <div className={cn("flex gap-2", stackTeams ? "flex-col @lg:flex-row" : "flex-row")}>

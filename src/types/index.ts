@@ -60,6 +60,7 @@ export type {
   FormatConfig1v1,
   FormatConfig2v2,
   FormatConfig3v3,
+  FormatConfig2hd,
   FormatConfigFFA,
   FormatConfigPentagram,
   FormatSlug,

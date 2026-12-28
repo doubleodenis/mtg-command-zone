@@ -7,6 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { Result } from '@/types'
+import { getSeatRelationship, type SeatInfo } from '@/types/format'
 import { RATING_CONFIG } from '@/types/rating'
 import {
   buildMeetings,
@@ -195,6 +196,12 @@ export type HeadToHeadComparison = {
   ratingGapTrend: RatingGapTrend | null
 }
 
+/** A participant row's team and, in Pentagram, seat around the table */
+function toSeatInfo(row: { team: string | null; participant_data: unknown }): SeatInfo {
+  const seat = (row.participant_data as { seatPosition?: unknown } | null)?.seatPosition
+  return { team: row.team, seatPosition: typeof seat === 'number' ? seat : null }
+}
+
 /**
  * Get head-to-head comparison data between two players.
  * From current user's perspective (wins/losses are "your" results against opponent).
@@ -220,7 +227,8 @@ export async function getHeadToHeadComparison(
     .select(`
       match_id,
       is_winner,
-      team
+      team,
+      participant_data
     `)
     .eq('user_id', targetUserId)
 
@@ -241,7 +249,8 @@ export async function getHeadToHeadComparison(
     .select(`
       match_id,
       is_winner,
-      team
+      team,
+      participant_data
     `)
     .eq('user_id', currentUserId)
     .in('match_id', targetMatchIds)
@@ -289,10 +298,10 @@ export async function getHeadToHeadComparison(
   }
 
   // Create lookup maps
-  const targetTeamByMatch = new Map(
+  const targetSeatByMatch = new Map(
     targetParticipations
       ?.filter((p) => sharedMatchIds.includes(p.match_id))
-      .map((p) => [p.match_id, p.team])
+      .map((p) => [p.match_id, toSeatInfo(p)])
   )
 
   const matchInfoLookup = new Map(
@@ -313,13 +322,15 @@ export async function getHeadToHeadComparison(
   const formatMap = new Map<string, { slug: string; name: string; wins: number; losses: number }>()
 
   for (const p of currentParticipations ?? []) {
-    const targetTeam = targetTeamByMatch.get(p.match_id)
+    const targetSeat = targetSeatByMatch.get(p.match_id)
     const formatInfo = matchInfoLookup.get(p.match_id)
     const isWin = p.is_winner
-    const isSameTeam = p.team !== null && p.team === targetTeam
+    const isTeammate =
+      targetSeat !== undefined &&
+      getSeatRelationship(formatInfo?.formatSlug ?? '', toSeatInfo(p), targetSeat) === 'teammate'
 
     // Relationship tracking
-    if (isSameTeam) {
+    if (isTeammate) {
       asTeammates.matchesPlayed++
       if (isWin) asTeammates.wins++
       else asTeammates.losses++
@@ -330,7 +341,7 @@ export async function getHeadToHeadComparison(
     }
 
     // Format tracking (only count as enemies for format stats)
-    if (!isSameTeam && formatInfo) {
+    if (!isTeammate && formatInfo) {
       const existing = formatMap.get(formatInfo.formatSlug)
       if (existing) {
         if (isWin) existing.wins++

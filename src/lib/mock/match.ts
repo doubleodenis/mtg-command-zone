@@ -38,6 +38,8 @@ export function createMockMatchData(formatSlug: FormatSlug = 'ffa'): MatchData {
       return { format: '2v2', teams: { A: {}, B: {} } }
     case '3v3':
       return { format: '3v3', teams: { A: {}, B: {} } }
+    case '2hd':
+      return { format: '2hd', teams: { A: {}, B: {} } }
     case 'pentagram':
       return {
         format: 'pentagram',
@@ -65,6 +67,8 @@ export function createMockParticipantData(
       return { format: '2v2', teamId: options.teamId ?? 'A' }
     case '3v3':
       return { format: '3v3', teamId: options.teamId ?? 'A' }
+    case '2hd':
+      return { format: '2hd', teamId: options.teamId ?? 'A' }
     case 'pentagram': {
       const seat = options.seatPosition ?? 0
       return {

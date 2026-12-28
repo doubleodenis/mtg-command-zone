@@ -48,10 +48,10 @@ interface LogPlayerRowProps {
   onSelectBracket: (bracket: Bracket) => void;
   /** Your row only: a deck made from the picker, added to your list */
   onDeckCreated?: (deck: DeckSummary) => void;
-  /** Pentagram: seat number and the two enemies' names */
+  /** Formats where the order matters: the seat number, and who it puts you with or against */
   seat?: {
     number: number;
-    enemies: [string, string];
+    note: string;
     onUp?: () => void;
     onDown?: () => void;
   };
@@ -218,8 +218,8 @@ export function LogPlayerRow({
           )
         )}
         {seat && (
-          <span className="text-text-3 block truncate text-xs">
-            Enemies: {seat.enemies[0]}, {seat.enemies[1]}
+          <span className="text-text-3 line-clamp-2 text-xs">
+            {seat.note}
           </span>
         )}
       </div>

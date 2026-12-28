@@ -2,7 +2,7 @@
 
 > A competitive stat-tracking and Rating system for Magic: The Gathering's Commander format and its variants. Inspired by platforms like Leetify and Statlocker.
 
-> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned, and Two-Headed Giant is parked.
+> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned. Two-Headed Dragon was added in December 2026, after the PRD parked team formats.
 
 ---
 
@@ -78,9 +78,10 @@ Currently active (selectable in match creation):
 |---|---|---|---|
 | **1v1** | 2 | Yes (1v1) | Eliminate the opposing player |
 | **FFA** (Free For All) | 3+ (typically 4) | No | Last player standing |
+| **Two-Headed Dragon** | 4, 6 or 8 | Yes (teams of 2) | Last team standing |
 | **Pentagram** | 5 | Special (see below) | Defeat your two non-adjacent opponents |
 
-**2-Headed Giant** — 4 players, 2 teams of 2 — is parked: not built and not planned for now (see the PRD). If it returns, it will be a distinct format from the `2v2` row below, not a rename of it.
+**Two-Headed Dragon** is usually one team of 2 against another, and can be a free-for-all between 3 or 4 teams. It is its own format, not the `2v2` row below.
 
 Sidelined (rows exist in the `formats` table with `is_active = false`; hidden from match creation, may return as their own formats later):
 
@@ -91,7 +92,7 @@ Sidelined (rows exist in the `formats` table with `is_active = false`; hidden fr
 
 ### Pentagram Format — Special Rules
 
-In Pentagram, players are seated in a 5-point star arrangement. Each player's two **adjacent** players are considered **allies** — they do not need to be eliminated to win. A player wins by eliminating only their **two non-adjacent** opponents.
+In Pentagram, players are seated in a 5-point star arrangement. Each player's two **adjacent** players are considered **allies** — they do not need to be eliminated to win. A player wins by eliminating only their **two non-adjacent** opponents. Two neighbours can win at the same time; both are winners and share the win in the ratings. Allies count as teammates in player comparisons.
 
 ```
           [Player 1]
@@ -356,7 +357,9 @@ This is the standard logistic Elo curve extended to N players. Brackets are fold
 
 The same math lives in `src/lib/rating.ts` and in the database replay (`_replay_pod_ratings`, migration 034).
 
-**Pentagram:** all 5 players' effective ratings factor into the expected score.
+**Pentagram:** all 5 players' effective ratings factor into the expected score. When two neighbours win together, Actual is ½ for each.
+
+**Two-Headed Dragon:** each team is one side, playing at its players' average effective rating. Expected is the team's share against the other teams, and both players use it with their own K.
 
 **Raw win rate is intentionally excluded** from the rating formula — it is already implicitly captured by a player's rating over time, and adding it directly would cause double-counting. Win rate is displayed prominently as a separate stat on the dashboard.
 
