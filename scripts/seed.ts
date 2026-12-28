@@ -344,7 +344,8 @@ async function seedMatches(
   if (data) {
     for (const match of data) {
       const participantCount = 4
-      const participants: TablesInsert<'match_participants'>[] = []
+      // A trigger fills in the bracket from the deck
+      const participants: Omit<TablesInsert<'match_participants'>, 'bracket'>[] = []
       const winnerIndex = Math.floor(Math.random() * participantCount)
 
       // Shuffle profiles and pick participants
@@ -380,7 +381,7 @@ async function seedMatches(
         })
       }
 
-      const { error: pError } = await supabase.from('match_participants').insert(participants)
+      const { error: pError } = await supabase.from('match_participants').insert(participants as TablesInsert<'match_participants'>[])
 
       if (pError) {
         console.error('Error seeding participants for match:', match.id, pError)
