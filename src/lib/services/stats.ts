@@ -7,9 +7,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 import type { Result } from '@/types'
+import { areTeammates } from '@/types/format'
 import { RATING_CONFIG } from '@/types/rating'
 import {
   buildMeetings,
+  buildVersusRecord,
+  getVersusOutcome,
   calculateRivalryStreak,
   calculateRatingGapTrend,
 } from './head-to-head-meetings'
@@ -17,6 +20,7 @@ import type {
   SharedMatchInfo,
   RatingHistoryRow,
   Meeting,
+  VersusRecord,
   RivalryStreak,
   RatingGapTrend,
 } from './head-to-head-meetings'
@@ -152,20 +156,9 @@ export async function getUserStats(
 // Head-to-Head Comparison
 // ============================================
 
-type RelationshipRecord = {
-  wins: number
-  losses: number
-  matchesPlayed: number
-  winRate: number
-}
-
-type FormatVsRecord = {
+type FormatVsRecord = VersusRecord & {
   formatSlug: string
   formatName: string
-  wins: number
-  losses: number
-  matchesPlayed: number
-  winRate: number
 }
 
 export type HeadToHeadComparison = {
@@ -185,8 +178,8 @@ export type HeadToHeadComparison = {
     stats: { totalMatches: number; wins: number; losses: number; winRate: number; currentStreak: number; longestWinStreak: number }
     rating: number
   }
-  asEnemies: RelationshipRecord
-  asTeammates: RelationshipRecord
+  asEnemies: VersusRecord
+  asTeammates: VersusRecord
   byFormat: FormatVsRecord[]
   firstMetAt: string | null
   mostRecentMatchAt: string | null
@@ -289,10 +282,10 @@ export async function getHeadToHeadComparison(
   }
 
   // Create lookup maps
-  const targetTeamByMatch = new Map(
+  const targetSeatByMatch = new Map(
     targetParticipations
       ?.filter((p) => sharedMatchIds.includes(p.match_id))
-      .map((p) => [p.match_id, p.team])
+      .map((p) => [p.match_id, { team: p.team, isWinner: p.is_winner }])
   )
 
   const matchInfoLookup = new Map(
@@ -307,61 +300,38 @@ export async function getHeadToHeadComparison(
     ])
   )
 
-  // Calculate stats
-  const asEnemies = { wins: 0, losses: 0, matchesPlayed: 0, winRate: 0 }
-  const asTeammates = { wins: 0, losses: 0, matchesPlayed: 0, winRate: 0 }
-  const formatMap = new Map<string, { slug: string; name: string; wins: number; losses: number }>()
+  // Your results with and against them. The format breakdown only counts
+  // games as opponents.
+  type Outcome = ReturnType<typeof getVersusOutcome>
+  const enemyOutcomes: Outcome[] = []
+  const teammateOutcomes: Outcome[] = []
+  const formatMap = new Map<string, { slug: string; name: string; outcomes: Outcome[] }>()
 
   for (const p of currentParticipations ?? []) {
-    const targetTeam = targetTeamByMatch.get(p.match_id)
+    const you = { team: p.team, isWinner: p.is_winner }
+    const them = targetSeatByMatch.get(p.match_id)
+    if (!them) continue
+    const outcome = getVersusOutcome(you, them)
+
+    if (areTeammates(you.team, them.team)) {
+      teammateOutcomes.push(outcome)
+      continue
+    }
+    enemyOutcomes.push(outcome)
+
     const formatInfo = matchInfoLookup.get(p.match_id)
-    const isWin = p.is_winner
-    const isSameTeam = p.team !== null && p.team === targetTeam
-
-    // Relationship tracking
-    if (isSameTeam) {
-      asTeammates.matchesPlayed++
-      if (isWin) asTeammates.wins++
-      else asTeammates.losses++
-    } else {
-      asEnemies.matchesPlayed++
-      if (isWin) asEnemies.wins++
-      else asEnemies.losses++
+    if (!formatInfo) continue
+    const entry = formatMap.get(formatInfo.formatSlug) ?? {
+      slug: formatInfo.formatSlug,
+      name: formatInfo.formatName,
+      outcomes: [],
     }
-
-    // Format tracking (only count as enemies for format stats)
-    if (!isSameTeam && formatInfo) {
-      const existing = formatMap.get(formatInfo.formatSlug)
-      if (existing) {
-        if (isWin) existing.wins++
-        else existing.losses++
-      } else {
-        formatMap.set(formatInfo.formatSlug, {
-          slug: formatInfo.formatSlug,
-          name: formatInfo.formatName,
-          wins: isWin ? 1 : 0,
-          losses: isWin ? 0 : 1,
-        })
-      }
-    }
+    entry.outcomes.push(outcome)
+    formatMap.set(formatInfo.formatSlug, entry)
   }
 
-  // Calculate win rates
-  const calcWinRate = (w: number, total: number) => (total > 0 ? Math.round((w / total) * 100) : 0)
-
-  asEnemies.winRate = calcWinRate(asEnemies.wins, asEnemies.matchesPlayed)
-  asTeammates.winRate = calcWinRate(asTeammates.wins, asTeammates.matchesPlayed)
-
-  // Format breakdown
   const byFormat: FormatVsRecord[] = Array.from(formatMap.values())
-    .map((f) => ({
-      formatSlug: f.slug,
-      formatName: f.name,
-      wins: f.wins,
-      losses: f.losses,
-      matchesPlayed: f.wins + f.losses,
-      winRate: calcWinRate(f.wins, f.wins + f.losses),
-    }))
+    .map((f) => ({ formatSlug: f.slug, formatName: f.name, ...buildVersusRecord(f.outcomes) }))
     .sort((a, b) => b.matchesPlayed - a.matchesPlayed)
 
   // Build the rivalry-timeline inputs and compute meetings/streak/rating-gap trend
@@ -436,18 +406,8 @@ export async function getHeadToHeadComparison(
         stats: targetStats,
         rating: targetRating,
       },
-      asEnemies: {
-        wins: asEnemies.wins,
-        losses: asEnemies.losses,
-        matchesPlayed: asEnemies.matchesPlayed,
-        winRate: asEnemies.winRate,
-      },
-      asTeammates: {
-        wins: asTeammates.wins,
-        losses: asTeammates.losses,
-        matchesPlayed: asTeammates.matchesPlayed,
-        winRate: asTeammates.winRate,
-      },
+      asEnemies: buildVersusRecord(enemyOutcomes),
+      asTeammates: buildVersusRecord(teammateOutcomes),
       byFormat,
       firstMetAt,
       mostRecentMatchAt,
@@ -487,7 +447,7 @@ async function buildEmptyComparison(
   currentUser: { id: string; username: string; display_name: string | null; avatar_url: string | null },
   targetUser: { id: string; username: string; display_name: string | null; avatar_url: string | null }
 ): Promise<Result<HeadToHeadComparison>> {
-  const emptyRecord: RelationshipRecord = { wins: 0, losses: 0, matchesPlayed: 0, winRate: 0 }
+  const emptyRecord: VersusRecord = buildVersusRecord([])
 
   return {
     success: true,

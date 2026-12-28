@@ -273,7 +273,7 @@ function ProfileHeader({
 
       {/* Info */}
       <div className="flex-1 text-center sm:text-left">
-        <h1 className="font-display text-3xl font-bold text-text-1 mb-1">
+        <h1 className="font-display text-3xl font-bold text-text-1 mb-1 wrap-anywhere">
           {profile.displayName || profile.username}
         </h1>
         <p className="text-sm text-text-2">@{profile.username}</p>

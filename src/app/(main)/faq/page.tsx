@@ -47,7 +47,10 @@ export default function FaqPage() {
             </div>
 
             <p>
-              Pentagram note: expected score and bracket averaging include all 5 players, not just designated enemies.
+              Two-Headed Dragon: each team plays at its average rating, and both players win or lose against the other teams.
+            </p>
+            <p>
+              Pentagram: expected score includes all 5 players, not just your enemies. Two players who win together share the win, ½ each.
             </p>
           </CardContent>
         </Card>

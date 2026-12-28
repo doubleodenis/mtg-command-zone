@@ -37,7 +37,7 @@ function validateParticipantData(data: unknown): ParticipantData {
     return { format }
   }
 
-  if (format === '2v2' || format === '3v3') {
+  if (format === '2v2' || format === '3v3' || format === '2hd') {
     return {
       format,
       teamId: typeof obj.teamId === 'string' ? obj.teamId : '',

@@ -7,7 +7,7 @@ A NextJS web application for tracking Magic: The Gathering Commander matches wit
 ## Features
 
 - **Public Player Profiles** - Search and view any player's match history and stats
-- **Match Tracking** - Record Free For All, 1v1 and Pentagram Commander matches, with guests and their commanders
+- **Match Tracking** - Record Free For All, 1v1, Two-Headed Dragon and Pentagram Commander matches, with guests and their commanders
 - **Commander Collection** - Track your favorite commanders with Scryfall integration
 - **Friend System** - Add friends via request/accept model
 - **Pods (collections)** - Keep each playgroup's matches and standings together

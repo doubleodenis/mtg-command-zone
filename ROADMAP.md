@@ -1,6 +1,6 @@
 # MTG Commander Tracker — Project Roadmap
 
-> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned, and Two-Headed Giant is parked.
+> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned. Two-Headed Dragon was added in December 2026, after the PRD parked team formats.
 
 > Build order following a UI-first approach. Each phase builds on what's already stable before moving to the next layer. **Complete Phase 3 before touching Supabase** — the mock phase is where the schema gets battle-tested before it costs you a migration.
 
@@ -232,7 +232,7 @@
 
 ## Phase 12 — Future Considerations
 
-- [ ] **2-Headed Giant format** — 4 players, 2 teams of 2, parked (not planned for now, per the PRD). Currently active/supported formats are 1v1, FFA, and Pentagram; `2v2` and `3v3` are sidelined (`is_active = false` in the `formats` table, kept for a possible future return) rather than removed. 2-Headed Giant will be a new, distinct format row, not a rename of the sidelined `2v2`.
+- [x] **Two-Headed Dragon format** — teams of 2, 4 to 8 players, rated by team (migration 042). `2v2` and `3v3` stay sidelined.
 - [ ] Scryfall API integration for commander autocomplete and color identity
 - [ ] Global leaderboards (per format, public and friends-only)
 - [ ] Match disputes (flag incorrect results) -- `disputeMatchParticipation()` in

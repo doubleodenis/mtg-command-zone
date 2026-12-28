@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { createDeck, createPod, createPodInvite, createUser, type TestUser } from "./support/supabase-admin";
-import { isolateExternalServices, logFreeForAllMatch, signIn } from "./support/pages";
+import { isolateExternalServices, logGame, seatRows, signIn } from "./support/pages";
 
 /**
  * Every main page in both of its states: empty (a brand new account) and
@@ -157,6 +157,74 @@ test.describe("page states", () => {
     await visitorPage.context().close();
   });
 
+  test("filled: Two-Headed Dragon and Pentagram games", async ({ browser }, testInfo) => {
+    const owner = await createUser("owner");
+    const partner = await createUser("partner");
+    await createDeck(owner.id, "Atraxa, Praetors' Voice", "Superfriends");
+    await createDeck(partner.id, "Krenko, Mob Boss", "Goblin Horde");
+    const pod = await createPod(owner, [partner]);
+    const page = await signedInPage(browser, owner);
+    const you = { user: owner, deck: "Atraxa", self: true };
+    const them = { user: partner, deck: "Krenko" };
+    const guest = (name: string) => ({ guest: name, commander: "Edgar Markov" });
+    const again = (name: string) => ({ guest: name, fromPod: true });
+    const captureForm = async (name: string) => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await capture(page, testInfo, name);
+    };
+
+    // Together against another pair, and won
+    const duel = await logGame(page, [you, them, guest("Jake"), guest("Mia")], 0, {
+      pod: pod.name,
+      format: "Two-Headed Dragon",
+    });
+    // On different teams, four teams at the table, and the other team won
+    const fourTeams = await logGame(
+      page,
+      [you, again("Jake"), them, again("Mia"), guest("Ana"), guest("Leo"), guest("Sam"), guest("Zoe")],
+      2,
+      {
+        pod: pod.name,
+        format: "Two-Headed Dragon",
+        beforeSave: () => captureForm("log-game-two-headed-dragon"),
+      },
+    );
+    // Pentagram neighbours, who tied: both won
+    const pentagram = await logGame(page, [you, them, again("Jake"), again("Mia"), again("Ana")], 0, {
+      pod: pod.name,
+      format: "Pentagram",
+      beforeSave: async () => {
+        await seatRows(page).nth(1).getByRole("button", { name: / won$/ }).click();
+        await expect(page.getByRole("list", { name: "Seating order" }).getByRole("listitem")).toHaveCount(5);
+        await captureForm("log-game-pentagram");
+      },
+    });
+
+    for (const [id, players, name] of [
+      [duel, 4, "game-two-headed-dragon"],
+      [fourTeams, 8, "game-two-headed-dragon-four-teams"],
+      [pentagram, 5, "game-pentagram"],
+    ] as const) {
+      await visit(page, `/match/${id}`);
+      await expect(page.getByRole("list", { name: "Participants" }).getByRole("listitem")).toHaveCount(players);
+      await capture(page, testInfo, name);
+    }
+
+    await visit(page, "/matches");
+    await capture(page, testInfo, "games-team-formats");
+
+    // Teammates once (the pair). As opponents: one loss, and a tie as Pentagram neighbours
+    await visit(page, `/player/${partner.username}`);
+    const record = (title: string) => page.getByText(title, { exact: true }).locator("../..");
+    await expect(record("As teammates")).toContainText("1W");
+    await expect(record("As teammates")).toContainText("0L");
+    await expect(record("As enemies")).toContainText("0W");
+    await expect(record("As enemies")).toContainText("1L");
+    await expect(record("As enemies")).toContainText("1T");
+    await capture(page, testInfo, "player-comparison-teammates");
+    await page.context().close();
+  });
+
   test("filled: a pod with players, decks and games", async ({ browser }, testInfo) => {
     const owner = await createUser("owner");
     const member = await createUser("member");
@@ -170,7 +238,7 @@ test.describe("page states", () => {
     const ownerPage = await signedInPage(browser, owner);
     const games: string[] = [];
     games.push(
-      await logFreeForAllMatch(
+      await logGame(
         ownerPage,
         [
           { user: owner, deck: "Atraxa", self: true },
@@ -183,7 +251,7 @@ test.describe("page states", () => {
       ),
     );
     games.push(
-      await logFreeForAllMatch(
+      await logGame(
         ownerPage,
         [
           { user: owner, deck: "Goblins", self: true },
@@ -195,7 +263,7 @@ test.describe("page states", () => {
       ),
     );
     games.push(
-      await logFreeForAllMatch(
+      await logGame(
         ownerPage,
         [
           { user: owner, deck: "Atraxa", self: true },
