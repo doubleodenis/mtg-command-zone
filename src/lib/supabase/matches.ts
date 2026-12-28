@@ -17,7 +17,12 @@ import type {
   CreateMatchPayload,
 } from "@/types/match";
 import type { FormatSlug, MatchData, ParticipantData } from "@/types/format";
-import { PENTAGRAM_ADJACENCY_MAP, getPentagramEnemies } from "@/types/format";
+import {
+  PENTAGRAM_ADJACENCY_MAP,
+  getPentagramEnemies,
+  getResultError,
+  getTeamId,
+} from "@/types/format";
 import {
   mapMatchRow,
   mapMatchParticipantRow,
@@ -44,7 +49,7 @@ function validateMatchData(data: unknown): MatchData | null {
     return { format };
   }
 
-  if (format === "2v2" || format === "3v3") {
+  if (format === "2v2" || format === "3v3" || format === "2hd") {
     if (typeof obj.teams === "object" && obj.teams !== null) {
       return { format, teams: obj.teams as Record<string, { name?: string }> };
     }
@@ -87,7 +92,7 @@ function validateParticipantData(data: unknown): ParticipantData {
     return { format };
   }
 
-  if (format === "2v2" || format === "3v3") {
+  if (format === "2v2" || format === "3v3" || format === "2hd") {
     return {
       format,
       teamId: typeof obj.teamId === "string" ? obj.teamId : "",
@@ -436,30 +441,11 @@ export async function createMatch(
   userId: string,
   payload: CreateMatchPayload,
 ): Promise<Result<Match>> {
-  // Validate team format winner consistency
+  // The result has to make sense for the format: full teams, one winning
+  // team, and no two Pentagram enemies both winning.
   const { matchData, participants, winnerIndices } = payload;
-  if (matchData.format === "2v2" || matchData.format === "3v3") {
-    // Group participants by team
-    const teamWinners: Record<string, boolean[]> = {};
-    participants.forEach((p, index) => {
-      const team = p.team;
-      if (team) {
-        if (!teamWinners[team]) teamWinners[team] = [];
-        teamWinners[team].push(winnerIndices.includes(index));
-      }
-    });
-
-    // Check that all members of a team have the same winner status
-    for (const [team, winStatuses] of Object.entries(teamWinners)) {
-      const allSameStatus = winStatuses.every((s) => s === winStatuses[0]);
-      if (!allSameStatus) {
-        return {
-          success: false,
-          error: `Team ${team} has inconsistent winner status. All team members must win or lose together.`,
-        };
-      }
-    }
-  }
+  const resultError = getResultError(matchData.format, participants.length, winnerIndices);
+  if (resultError) return { success: false, error: resultError };
 
   // Create the match
   const { data: match, error: matchError } = await client
@@ -486,7 +472,7 @@ export async function createMatch(
     const baseParticipant = {
       match_id: match.id,
       is_winner: isWinner,
-      team: p.team ?? null,
+      team: getTeamId(matchData.format, index),
       participant_data: getParticipantData(
         payload.matchData,
         index,
@@ -545,10 +531,8 @@ function getParticipantData(
 
     case "2v2":
     case "3v3":
-      // Assign to teams in order (first half team A, second half team B)
-      const playersPerTeam = matchData.format === "2v2" ? 2 : 3;
-      const teamId = index < playersPerTeam ? "A" : "B";
-      return { format: matchData.format, teamId };
+    case "2hd":
+      return { format: matchData.format, teamId: getTeamId(matchData.format, index) ?? "" };
 
     case "pentagram": {
       const seatPosition = index as 0 | 1 | 2 | 3 | 4;
