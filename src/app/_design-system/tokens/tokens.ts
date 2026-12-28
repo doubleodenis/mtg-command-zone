@@ -144,7 +144,6 @@ export const fonts = {
 export const spacing = {
   pip:       9,   // px — mana pip diameter
   topbar:    48,  // px — topbar height
-  nav:       96,  // px — topbar plus the main tabs
   avatar:    28,  // px — user avatar
   wlBadge:   26,  // px — W/L badge
   cmdArt:    56,  // px — commander block art height

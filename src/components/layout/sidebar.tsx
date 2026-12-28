@@ -8,6 +8,8 @@ export type NavItem = {
   label: string;
   href: string;
   icon?: React.ReactNode;
+  /** Other paths that belong to this tab */
+  alsoActiveOn?: string[];
 };
 
 interface SidebarProps {
@@ -78,40 +80,57 @@ interface TabNavProps {
   className?: string;
 }
 
-/**
- * Horizontal tab navigation for sub-sections.
- * Used below the main navbar for dashboard sections.
- */
-export function TabNav({ items, className }: TabNavProps) {
-  const pathname = usePathname();
-
-  // Find the most specific matching item (longest href that matches)
-  const activeHref = items
-    .filter(item => pathname === item.href || pathname.startsWith(item.href + "/"))
+/** The tab for the page you're on, if it has one */
+function activeTab(items: NavItem[], pathname: string): string | undefined {
+  return items
+    .filter((item) =>
+      [item.href, ...(item.alsoActiveOn ?? [])].some(
+        (href) => pathname === href || pathname.startsWith(href + "/"),
+      ),
+    )
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}
 
+function Tabs({ items, className }: TabNavProps) {
+  const activeHref = activeTab(items, usePathname());
   return (
-    <nav className={cn("sticky top-12 z-40 border-b border-card-border bg-bg-surface", className)}>
+    <>
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={item.href === activeHref ? "page" : undefined}
+          className={cn(
+            "text-ui whitespace-nowrap border-b-2 transition-colors",
+            item.href === activeHref
+              ? "text-accent border-accent"
+              : "text-text-2 border-transparent hover:text-text-1 hover:border-card-border-hi",
+            className,
+          )}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </>
+  );
+}
+
+/** The main tabs inside the top bar, on desktop */
+export function InlineTabNav({ items, className }: TabNavProps) {
+  return (
+    <nav aria-label="Main" className={cn("h-full items-stretch gap-5", className)}>
+      <Tabs items={items} className="flex items-center pt-0.5" />
+    </nav>
+  );
+}
+
+/** The main tabs in their own row below the top bar, on smaller screens */
+export function TabNav({ items, className }: TabNavProps) {
+  return (
+    <nav aria-label="Main" className={cn("sticky top-12 z-40 border-b border-card-border bg-bg-surface", className)}>
       <div className="max-w-6xl md:mx-auto px-4">
         <div className="flex gap-6 overflow-x-auto scrollbar-hide">
-          {items.map((item) => {
-            const isActive = item.href === activeHref;
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "text-ui py-3 whitespace-nowrap border-b-2 transition-colors",
-                  isActive
-                    ? "text-accent border-accent"
-                    : "text-text-2 border-transparent hover:text-text-1 hover:border-card-border-hi"
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+          <Tabs items={items} className="py-3" />
         </div>
       </div>
     </nav>

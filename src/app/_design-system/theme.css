@@ -120,7 +120,6 @@
   /* Component-specific sizes */
   --spacing-pip:       9px;   /* mana pip diameter */
   --spacing-topbar:    48px;  /* top navigation height */
-  --spacing-nav:       96px;  /* top navigation plus the main tabs */
   --spacing-avatar:    28px;  /* user avatar */
   --spacing-wl-badge:  26px;  /* W/L result badge */
   --spacing-cmd-art:   56px;  /* commander block art height */

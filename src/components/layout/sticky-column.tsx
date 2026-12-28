@@ -10,7 +10,7 @@ interface StickyColumnProps {
 
 /**
  * A side column that stays in view on desktop while the main column scrolls.
- * One that fits the screen sticks below the nav. A taller one scrolls until
+ * One that fits the screen sticks below the top bar. A taller one scrolls until
  * its end is in view and sticks there, so nothing in it is out of reach.
  */
 export function StickyColumn({ children, className }: StickyColumnProps) {
@@ -30,7 +30,7 @@ export function StickyColumn({ children, className }: StickyColumnProps) {
     <aside
       ref={ref}
       className={cn(
-        "lg:sticky lg:top-[min(var(--spacing-nav)+1.5rem,100dvh-var(--column-height,0px)-1.5rem)]",
+        "lg:sticky lg:top-[min(var(--spacing-topbar)+1.5rem,100dvh-var(--column-height,0px)-1.5rem)]",
         className,
       )}
     >

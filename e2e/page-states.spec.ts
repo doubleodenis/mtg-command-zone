@@ -247,6 +247,9 @@ test.describe("page states", () => {
     await expect(ownerPage.getByRole("list", { name: "Participants" }).getByRole("listitem")).toHaveCount(4);
     // The pod leads the page and links back to it.
     await expect(ownerPage.getByRole("link", { name: pod.name, exact: true }).first()).toBeVisible();
+    await expect(
+      ownerPage.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Games" }),
+    ).toHaveAttribute("aria-current", "page");
     await capture(ownerPage, testInfo, "game-filled");
 
     // The pod's invite link, opened by someone outside it, lists the pod's guests.
@@ -262,6 +265,10 @@ test.describe("page states", () => {
     // Color profile counts decks, not games: 1 of the 2 decks runs red
     await expect(ownerPage.getByText("2 decks", { exact: true })).toBeVisible();
     await expect(ownerPage.getByText("L2", { exact: true })).toBeVisible();
+    // On desktop the main tabs are in the top bar, with your own profile among them
+    const mainTabs = ownerPage.getByRole("navigation", { name: "Main" });
+    await expect(mainTabs).toHaveCount(1);
+    await expect(mainTabs.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
     await capture(ownerPage, testInfo, "player-filled");
 
     await visit(ownerPage, `/player/${member.username}`);

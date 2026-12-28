@@ -162,8 +162,10 @@ test.describe("logging and confirming a game", () => {
     await expect(otherPage.getByRole("button", { name: "New deck" })).toBeVisible();
     await otherPage.getByRole("button", { name: /Vampires/ }).click();
     await otherPage.getByRole("button", { name: "Confirm & Update" }).click();
+    // The button is relabeled while it saves, so wait for the dialog itself to
+    // close: reloading before that cancels the save.
     await expect(
-      otherPage.getByRole("button", { name: "Confirm & Update" }),
+      otherPage.getByRole("button", { name: "Cancel" }),
     ).toHaveCount(0);
 
     // Known issue: the page sometimes keeps showing the old state after
