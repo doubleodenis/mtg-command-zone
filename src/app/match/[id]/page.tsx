@@ -7,13 +7,15 @@ import { Users } from 'lucide-react'
 import { ColorIdentity, RatingDelta } from '@/components/ui'
 import { Card, CardContent } from '@/components/ui/card'
 import { CommanderArt } from '@/components/ui/commander-art'
-import { FORMAT_SHORT, MetaBadge } from '@/components/match/match-preview-card'
+import { FORMAT_SHORT, MetaBadge, TeamBox, groupTeams, orderParticipants } from '@/components/match/match-preview-card'
 import { cn } from '@/lib/utils'
 import { BRACKET_NAMES } from '@/types'
+import { getTeamSize } from '@/types/format'
 import type { Bracket } from '@/types'
 import { AddToCollectionButton } from '@/components/match/add-to-collection-button'
+import { PentagramTable } from '@/components/match/pentagram-table'
 import { ParticipantList } from '@/components/match/participant-list'
-import type { MatchCardData, DeckSummary } from '@/types'
+import type { MatchCardData, DeckSummary, ParticipantDisplayInfo } from '@/types'
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic'
@@ -29,6 +31,54 @@ function getAverageBracket(match: MatchCardData): number | null {
 
 function isBracket(n: number): n is Bracket {
   return n >= 1 && n <= 4
+}
+
+/** A seat's commander art with its player, and their rating and change under it */
+function SeatTile({
+  participant: p,
+  isYou,
+  artClassName = 'h-40 sm:h-64',
+}: {
+  participant: ParticipantDisplayInfo
+  isYou: boolean
+  artClassName?: string
+}) {
+  const commander = p.deck?.commanderName ?? p.guestCommanderName ?? null
+  const colors = p.deck?.colorIdentity ?? []
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <div
+        className={cn(
+          'relative rounded-lg',
+          p.isWinner ? 'ring-2 ring-win' : isYou ? 'ring-2 ring-accent-fill' : 'ring-1 ring-card-border',
+        )}
+      >
+        <CommanderArt commanderName={commander} fallbackName={p.name} className={cn('rounded-lg', artClassName)}>
+          {colors.length > 0 && <ColorIdentity colors={colors} size="sm" className="mb-0.5" />}
+          <p className="truncate text-sm font-semibold text-white drop-shadow">{p.name}</p>
+          <p className="truncate text-xs text-white/75">{commander ?? 'No commander logged'}</p>
+        </CommanderArt>
+        {(p.isWinner || isYou) && (
+          <div className="absolute left-1.5 top-1.5 flex gap-1">
+            {p.isWinner && (
+              <span className="rounded bg-win px-1 text-[10px] font-bold leading-4 text-black">Won</span>
+            )}
+            {isYou && (
+              <span className="rounded bg-accent-fill px-1 text-[10px] font-bold leading-4 text-white">You</span>
+            )}
+          </div>
+        )}
+      </div>
+      {p.ratingDelta && (
+        <div className="flex items-baseline justify-between gap-1 px-0.5">
+          <span className="font-display text-sm font-semibold tabular-nums text-text-1">
+            {p.ratingDelta.after.toLocaleString()}
+          </span>
+          <RatingDelta delta={p.ratingDelta.delta} size="sm" className="font-semibold" />
+        </div>
+      )}
+    </div>
+  )
 }
 
 type PageProps = {
@@ -95,6 +145,17 @@ export default async function MatchDetailsPage({ params }: PageProps) {
   const strip = [...match.participants].sort(
     (a, b) => Number(b.isWinner) - Number(a.isWinner),
   )
+  // Pentagram shows who sits where, since that decides who your enemies are
+  const pentagramSeats = match.formatSlug === 'pentagram' && match.participants.length === 5
+    ? orderParticipants(match)
+    : null
+  const yourSeat = pentagramSeats && user ? pentagramSeats.findIndex((p) => p.userId === user.id) : -1
+  // Games with teams of two or more keep each team together, the winners first
+  const teams = (getTeamSize(match.formatSlug) ?? 1) > 1
+    ? (groupTeams(strip, null)?.sort(
+        (a, b) => Number(b.players.some((p) => p.isWinner)) - Number(a.players.some((p) => p.isWinner)) || a.key.localeCompare(b.key),
+      ) ?? null)
+    : null
 
   return (
     <main className="max-w-4xl md:mx-auto w-full px-4 py-8 flex flex-col gap-5">
@@ -111,50 +172,35 @@ export default async function MatchDetailsPage({ params }: PageProps) {
 
       {/* Commander strip, winners first: tags, pips, name and commander on the
           art, each player's rating and change under it */}
-      <div
-        className="grid grid-cols-[repeat(var(--cols-phone),minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:gap-3"
-        style={{ '--cols': Math.min(strip.length, 6), '--cols-phone': strip.length === 4 ? 2 : Math.min(strip.length, 3) } as React.CSSProperties}
-      >
-        {strip.map((p) => {
-          const commander = p.deck?.commanderName ?? p.guestCommanderName ?? null
-          const colors = p.deck?.colorIdentity ?? []
-          const isYou = Boolean(user && p.userId === user.id)
-          return (
-            <div key={p.id} className="min-w-0 space-y-1.5">
-              <div
-                className={cn(
-                  'relative rounded-lg',
-                  p.isWinner ? 'ring-2 ring-win' : isYou ? 'ring-2 ring-accent-fill' : 'ring-1 ring-card-border',
-                )}
-              >
-                <CommanderArt commanderName={commander} fallbackName={p.name} className="h-40 rounded-lg sm:h-64">
-                  {colors.length > 0 && <ColorIdentity colors={colors} size="sm" className="mb-0.5" />}
-                  <p className="truncate text-sm font-semibold text-white drop-shadow">{p.name}</p>
-                  <p className="truncate text-xs text-white/75">{commander ?? 'No commander logged'}</p>
-                </CommanderArt>
-                {(p.isWinner || isYou) && (
-                  <div className="absolute left-1.5 top-1.5 flex gap-1">
-                    {p.isWinner && (
-                      <span className="rounded bg-win px-1 text-[10px] font-bold leading-4 text-black">Won</span>
-                    )}
-                    {isYou && (
-                      <span className="rounded bg-accent-fill px-1 text-[10px] font-bold leading-4 text-white">You</span>
-                    )}
-                  </div>
-                )}
-              </div>
-              {p.ratingDelta && (
-                <div className="flex items-baseline justify-between gap-1 px-0.5">
-                  <span className="font-display text-sm font-semibold tabular-nums text-text-1">
-                    {p.ratingDelta.after.toLocaleString()}
-                  </span>
-                  <RatingDelta delta={p.ratingDelta.delta} size="sm" className="font-semibold" />
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
+      {pentagramSeats ? (
+        <PentagramTable
+          focusSeat={yourSeat === -1 ? null : yourSeat}
+          className="max-w-xl"
+        >
+          {pentagramSeats.map((p) => (
+            <SeatTile key={p.id} participant={p} isYou={Boolean(user && p.userId === user.id)} artClassName="aspect-[5/6]" />
+          ))}
+        </PentagramTable>
+      ) : teams ? (
+        <div className={cn('grid gap-2 sm:gap-3', teams.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+          {teams.map((team) => (
+            <TeamBox key={team.key} size={team.players.length} isWinner={team.players.some((p) => p.isWinner)}>
+              {team.players.map((p) => (
+                <SeatTile key={p.id} participant={p} isYou={Boolean(user && p.userId === user.id)} />
+              ))}
+            </TeamBox>
+          ))}
+        </div>
+      ) : (
+        <div
+          className="grid grid-cols-[repeat(var(--cols-phone),minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:gap-3"
+          style={{ '--cols': Math.min(strip.length, 6), '--cols-phone': strip.length === 4 ? 2 : Math.min(strip.length, 3) } as React.CSSProperties}
+        >
+          {strip.map((p) => (
+            <SeatTile key={p.id} participant={p} isYou={Boolean(user && p.userId === user.id)} />
+          ))}
+        </div>
+      )}
 
       {/* Winner headline and the game's facts as badges */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -179,7 +225,7 @@ export default async function MatchDetailsPage({ params }: PageProps) {
       <Card>
         <CardContent className="py-1">
           <ParticipantList
-            participants={match.participants.map((p) => ({
+            participants={orderParticipants(match).map((p) => ({
               id: p.id,
               name: p.name,
               username: p.username,

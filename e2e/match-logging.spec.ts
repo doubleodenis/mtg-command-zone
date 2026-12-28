@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createDeck, createPod, createUser } from "./support/supabase-admin";
 import {
-  logFreeForAllMatch,
+  logGame,
   participantList,
   participantRow,
   signIn,
@@ -33,7 +33,7 @@ test.describe("logging and confirming a game", () => {
     const loggerPage = await loggerContext.newPage();
     await signIn(loggerPage, logger);
 
-    await logFreeForAllMatch(
+    await logGame(
       loggerPage,
       [
         { user: logger, deck: "Atraxa", self: true },
@@ -116,7 +116,7 @@ test.describe("logging and confirming a game", () => {
     const loggerPage = await loggerContext.newPage();
     await signIn(loggerPage, logger);
 
-    const matchId = await logFreeForAllMatch(
+    const matchId = await logGame(
       loggerPage,
       [
         { user: logger, deck: "Atraxa", self: true },

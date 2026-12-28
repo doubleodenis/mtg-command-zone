@@ -10,6 +10,7 @@ const formatLabels: Record<FormatSlug, string> = {
   "1v1": "1v1",
   "2v2": "2v2",
   "3v3": "3v3",
+  "2hd": "2HD",
   ffa: "FFA",
   pentagram: "Pentagram",
 };
@@ -18,6 +19,7 @@ const formatDescriptions: Record<FormatSlug, string> = {
   "1v1": "Duel",
   "2v2": "Two-Headed Giant",
   "3v3": "Three vs Three",
+  "2hd": "Two-Headed Dragon",
   ffa: "Free For All",
   pentagram: "Star",
 };

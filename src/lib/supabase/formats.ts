@@ -33,6 +33,8 @@ function validateFormatConfig(data: unknown, slug: string): FormatConfig {
       return { format: '2v2', teamCount: 2, playersPerTeam: 2 }
     case '3v3':
       return { format: '3v3', teamCount: 2, playersPerTeam: 3 }
+    case '2hd':
+      return { format: '2hd', teamCount: null, playersPerTeam: 2, rateBy: 'team' }
     case 'ffa':
       return { format: 'ffa', teamCount: null, playersPerTeam: null }
     case 'pentagram':
@@ -46,6 +48,7 @@ function validateFormatConfig(data: unknown, slug: string): FormatConfig {
           3: [2, 4],
           4: [3, 0],
         },
+        ...(obj.winCredit === 'split' ? { winCredit: 'split' as const } : {}),
       }
     default:
       return getDefaultConfig(slug as FormatSlug)
@@ -63,6 +66,8 @@ function getDefaultConfig(slug: FormatSlug): FormatConfig {
       return { format: '2v2', teamCount: 2, playersPerTeam: 2 }
     case '3v3':
       return { format: '3v3', teamCount: 2, playersPerTeam: 3 }
+    case '2hd':
+      return { format: '2hd', teamCount: null, playersPerTeam: 2, rateBy: 'team' }
     case 'ffa':
       return { format: 'ffa', teamCount: null, playersPerTeam: null }
     case 'pentagram':
@@ -76,6 +81,7 @@ function getDefaultConfig(slug: FormatSlug): FormatConfig {
           3: [2, 4],
           4: [3, 0],
         },
+        winCredit: 'split',
       }
   }
 }

@@ -37,6 +37,15 @@ const FORMAT_CONFIGS: Record<FormatSlug, Omit<Format, 'id' | 'isActive'>> = {
     winConditionType: 'eliminate_team',
     config: { format: '3v3', teamCount: 2, playersPerTeam: 3 },
   },
+  '2hd': {
+    name: 'Two-Headed Dragon',
+    slug: '2hd',
+    minPlayers: 4,
+    maxPlayers: 8,
+    hasTeams: true,
+    winConditionType: 'eliminate_team',
+    config: { format: '2hd', teamCount: null, playersPerTeam: 2, rateBy: 'team' },
+  },
   ffa: {
     name: 'Free For All',
     slug: 'ffa',
@@ -93,7 +102,7 @@ export function createMockFormatSummary(
 }
 
 export function createAllMockFormats(): Format[] {
-  return (['1v1', '2v2', '3v3', 'ffa', 'pentagram'] as FormatSlug[]).map(
+  return (['1v1', '2v2', '3v3', '2hd', 'ffa', 'pentagram'] as FormatSlug[]).map(
     (slug) => createMockFormat(slug)
   )
 }

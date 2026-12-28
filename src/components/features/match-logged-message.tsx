@@ -1,6 +1,5 @@
+import { formatShort } from "@/lib/format-label";
 import type { MatchLoggedData, NotificationWithActor } from "@/types/notification";
-
-const FORMAT_SHORT: Record<string, string> = { ffa: "FFA", "1v1": "1v1", pentagram: "Pentagram" };
 
 function badge(text: string, tone: "plain" | "win" | "loss" = "plain") {
   const tones = {
@@ -40,7 +39,7 @@ export function MatchLoggedMessage({ notification }: { notification: Notificatio
           ? badge("Won", "win")
           : badge(winners.length > 0 ? `${winners.join(", ")} won` : "Loss", "loss")}
         {data.commander_name && badge(data.commander_name)}
-        {data.format_slug && badge(FORMAT_SHORT[data.format_slug] ?? data.format_name ?? data.format_slug)}
+        {data.format_slug && badge(formatShort(data.format_slug, data.format_name ?? data.format_slug))}
       </span>
     </>
   );

@@ -7,7 +7,7 @@ import {
 } from "./support/supabase-admin";
 import {
   isolateExternalServices,
-  logFreeForAllMatch,
+  logGame,
   participantRow,
   addPlayersList,
   openAddPlayers,
@@ -33,7 +33,7 @@ test.describe("guests are pod players, claimed with an invite link", () => {
     const ownerPage = await ownerContext.newPage();
     await signIn(ownerPage, owner);
 
-    const firstMatchId = await logFreeForAllMatch(
+    const firstMatchId = await logGame(
       ownerPage,
       [
         { user: owner, deck: "Atraxa", self: true },
@@ -54,7 +54,7 @@ test.describe("guests are pod players, claimed with an invite link", () => {
     await expect(addPlayersList(ownerPage)).toContainText(member.username);
     await expect(addPlayersList(ownerPage)).toContainText(guestName);
 
-    const secondMatchId = await logFreeForAllMatch(
+    const secondMatchId = await logGame(
       ownerPage,
       [
         { user: owner, deck: "Atraxa", self: true },

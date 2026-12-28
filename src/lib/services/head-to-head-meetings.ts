@@ -7,6 +7,8 @@
  * separates algorithm from data access.
  */
 
+import { areTeammates } from '@/types/format'
+
 export type SharedMatchInfo = {
   matchId: string
   playedAt: string
@@ -33,12 +35,47 @@ export type Meeting = {
   opponentRating: number
 }
 
+/** Your result against one player over some games. A tie is a game you both won as opponents. */
+export type VersusRecord = {
+  wins: number
+  losses: number
+  ties: number
+  matchesPlayed: number
+  /** Share of the games that weren't ties */
+  winRate: number
+}
+
 export type RivalryStreak = { count: number; result: 'W' | 'L' }
 
 export type RatingGapTrend = { current: number; past: number; daysSpan: number }
 
 const MAX_MEETINGS = 12
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
+
+type VersusSeat = { team: string | null; isWinner: boolean }
+
+/**
+ * How one shared game went for you against (or with) the other player. Two
+ * opponents can both win, as Pentagram neighbours do when their enemies fall
+ * together: neither beat the other, so that's a tie.
+ */
+export function getVersusOutcome(you: VersusSeat, them: VersusSeat): 'win' | 'loss' | 'tie' {
+  if (!you.isWinner) return 'loss'
+  return them.isWinner && !areTeammates(you.team, them.team) ? 'tie' : 'win'
+}
+
+export function buildVersusRecord(outcomes: ('win' | 'loss' | 'tie')[]): VersusRecord {
+  const count = (outcome: 'win' | 'loss' | 'tie') => outcomes.filter((o) => o === outcome).length
+  const wins = count('win')
+  const losses = count('loss')
+  return {
+    wins,
+    losses,
+    ties: count('tie'),
+    matchesPlayed: outcomes.length,
+    winRate: wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0,
+  }
+}
 
 /**
  * Build the last (up to 12) shared meetings with confirmed ratings for both

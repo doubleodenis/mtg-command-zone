@@ -24,7 +24,7 @@ is meant to cover.
 format and pod, and are rebuilt by triggers that replay the whole pod whenever
 its matches, seats or approvals change. Each seat keeps the bracket it was logged with (039). Confirmation is a pod
 setting (`collections.require_confirmation`), off by default. Database checks
-for 033 and 034 live in `supabase/tests/*.check.sql`.
+for 033, 034 and 042 live in `supabase/tests/*.check.sql`.
 
 **Actors** — `anon` (logged out), `owner` (match creator / resource owner),
 `participant` (in the match, not the creator), `stranger` (signed in,
@@ -75,7 +75,7 @@ triggers), `pod_ratings`, `pod_rating_history`, `collection_matches`
 
 | ID | Case | Expected |
 |---|---|---|
-| TC-LOG-01 | `[ ]` Log a match in each active format (FFA, 1v1, Pentagram) | `matches` + one `match_participants` row per seat |
+| TC-LOG-01 | `[ ]` Log a match in each active format (FFA, 1v1, Two-Headed Dragon, Pentagram) | `matches` + one `match_participants` row per seat |
 | TC-LOG-02 | `[ ]` Submit with no winner | Rejected before write |
 | TC-LOG-03 | `[ ]` Reporter's own slot | Auto-confirmed: `participant_status='confirmed'`, `confirmed_at` set |
 | TC-LOG-04 | `[verified]` Registered player in a pod that doesn't ask for confirmation | Confirmed at once, rated, no notification (e2e `match-logging.spec.ts`) |
@@ -85,6 +85,7 @@ triggers), `pod_ratings`, `pod_rating_history`, `collection_matches`
 | TC-LOG-08 | `[ ]` Same user seated twice | Blocked by `check_user_not_already_participant` |
 | TC-LOG-09 | `[ ]` `played_at` outside the allowed window | Blocked by `check_played_at_limit` |
 | TC-LOG-10 | `[verified]` Rating written for each rated seat | One `pod_rating_history` row per rated seat with before, after, delta and K (`034_pod_ratings.check.sql`) |
+| TC-LOG-15 | `[verified]` Two-Headed Dragon and shared Pentagram wins | Teams rated as one side; two Pentagram winners share the win (`042_two_headed_dragon.check.sql`) |
 | TC-LOG-11 | `[removed]` Match belonging to N collections | Each match now belongs to one pod and is rated only there |
 | TC-LOG-12 | `[verified]` Replaying a pod twice | Same result; `replay_all_pod_ratings` reports 0 changes on a healthy database |
 | TC-LOG-13 | `[removed]` Reporter rates another participant | Nothing writes ratings at confirm time since 034 |

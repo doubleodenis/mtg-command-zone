@@ -1,6 +1,6 @@
 # CommandZone — CLAUDE.md
 
-> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned, and Two-Headed Giant is parked.
+> **Source of truth:** the [CommandZone PRD](https://app.notion.com/p/438976710cd68143a5b1f80cfe874996) holds the current product decisions (December 2026). This file describes the app as built and may lag behind it; where they disagree, the PRD wins. Groups and sub-pods are not planned. Two-Headed Dragon was added in December 2026, after the PRD parked team formats.
 
 > MTG Commander ELO tracker. Competitive stat-tracking and rating system for Magic: The Gathering's Commander format and variants. Inspired by Leetify and Statlocker.
 
@@ -137,12 +137,13 @@ Never hand-edit this file. All snake_case → camelCase mapping happens in `src/
 
 ## Rating System
 
-Ratings live in pods only. The math is in `src/lib/rating.ts` (pure functions, unit-tested) and is mirrored in SQL by `_replay_pod_ratings` (migration 034); keep the two in step.
+Ratings live in pods only. The math is in `src/lib/rating.ts` (pure functions, unit-tested) and is mirrored in SQL by `_replay_pod_ratings` (latest in migration 042); keep the two in step.
 
 **Formula:** `Δ = round(K × (Actual − Expected))`
 
 - **Expected score** — `factor / sum(all factors)` with `factor = 10^(effective/400)`, the logistic Elo curve extended to N players
 - **Effective rating** — `rating + 100 × (bracket − 2)`, using the seat's bracket (`match_participants.bracket`), locked when the game is logged: the deck's bracket then, or for a seat with no deck (unknown deck, guest) the bracket the logger picks, defaulting to the player's last one in the pod, else 2. Picking the deck later or editing a deck's bracket never changes past ratings (migration 039). Brackets only shift the expected score
+- **Teams and shared wins** — `formats.config` can set `rateBy: 'team'` (Two-Headed Dragon: a team is one side at its average effective rating, and both players win or lose against the other teams) and `winCredit: 'split'` (Pentagram: several winners share one win). See migration 042
 - **K factor** — 32 (0–20 games), 24 (21–50), 16 (51+). Default rating 1000
 
 **Scope** — One rating per pod player per format per pod (`pod_ratings`), for every pod player, guests included. Each player also has a combined pod rating: the games-weighted average of their format ratings (`pod_player_ratings` view). The pod leaderboard leads with the combined rating and can switch to one format. There are no global ratings or global leaderboards; the personal page shows raw stats across pods (games, win rate, best commander) and the player's rating in each pod the viewer can see.
@@ -165,12 +166,14 @@ Formats are config-driven in the `formats` DB table — new formats do not requi
 |---|---|---|---|
 | FFA | 3+ | No | Active |
 | 1v1 | 2 | Yes | Active |
-| Pentagram | 5 | Special (ally/enemy by seat position) | Active |
-| 2-Headed Giant | 4 | Yes (2 teams of 2) | **Parked** — not built and not planned for now; if it returns it will be a distinct format from `2v2` below |
+| Pentagram | 5 | No (enemies by seat position) | Active |
+| Two-Headed Dragon (`2hd`) | 4, 6 or 8 | Yes (teams of 2, usually 1v1 teams, or a free-for-all of 3 or 4 teams) | Active — its own format, not the `2v2` below |
 | 2v2 | 4 | Yes | Sidelined (`is_active = false`) — kept in the schema, currently hidden from match creation, may return as its own format later |
 | 3v3 | 6 | Yes | Sidelined (`is_active = false`) — same as 2v2 |
 
-**Pentagram** — each player's two adjacent players are allies; their two non-adjacent players are enemies. All 5 players' ratings and brackets factor into expected score and bracket modifier calculations.
+**Pentagram** — each player's two non-adjacent players are their enemies, the ones to knock out. Their two neighbours aren't teammates: neighbours can attack and knock each other out. All 5 players' ratings and brackets factor into the expected score. Two neighbours can tie (their enemies fall at once) and then share the win, ½ each; two enemies can't both win. `<PentagramTable>` draws the seating order on the log form and the game page.
+
+**Teammates** — only seats on the same team, in team formats (`areTeammates()` in `src/types/format.ts`). Everyone else is an opponent. When two opponents both win, the player comparison counts a tie, kept out of the win rate (`getVersusOutcome()`).
 
 ---
 

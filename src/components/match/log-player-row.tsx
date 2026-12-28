@@ -48,10 +48,10 @@ interface LogPlayerRowProps {
   onSelectBracket: (bracket: Bracket) => void;
   /** Your row only: a deck made from the picker, added to your list */
   onDeckCreated?: (deck: DeckSummary) => void;
-  /** Pentagram: seat number and the two enemies' names */
+  /** Formats where the order matters: the seat number, and who it puts you with or against */
   seat?: {
     number: number;
-    enemies: [string, string];
+    note: string;
     onUp?: () => void;
     onDown?: () => void;
   };
@@ -87,6 +87,8 @@ export function LogPlayerRow({
       aria-label={name}
       className={cn(
         "flex items-center gap-3 py-2.5",
+        // The seat arrows take room, so phones get tighter rows
+        seat && "max-sm:gap-2",
         slot.isWinner && "bg-win-subtle -mx-2 rounded-lg px-2",
       )}
     >
@@ -131,7 +133,7 @@ export function LogPlayerRow({
             <CommanderArt
               commanderName={commander?.commanderName ?? null}
               fallbackName={name}
-              className="h-[70px] w-24 sm:h-[90px] sm:w-32"
+              className={cn("h-[70px] w-24 sm:h-[90px] sm:w-32", seat && "max-sm:w-20 max-[359px]:w-16")}
             />
           </button>
         </PopoverTrigger>
@@ -218,35 +220,42 @@ export function LogPlayerRow({
           )
         )}
         {seat && (
-          <span className="text-text-3 block truncate text-xs">
-            Enemies: {seat.enemies[0]}, {seat.enemies[1]}
+          <span className="text-text-3 line-clamp-2 text-xs">
+            {seat.note}
           </span>
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onToggleWinner}
-        aria-pressed={slot.isWinner}
-        aria-label={`${name} won`}
+      <div
         className={cn(
-          "shrink-0 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors",
-          slot.isWinner
-            ? "border-win/60 bg-win/15 text-win"
-            : "border-card-border text-text-2 hover:border-card-border-hi hover:text-text-1",
+          "flex shrink-0 items-center gap-3",
+          seat && "max-sm:flex-col-reverse max-sm:gap-1",
         )}
       >
-        Won
-      </button>
+        <button
+          type="button"
+          onClick={onToggleWinner}
+          aria-pressed={slot.isWinner}
+          aria-label={`${name} won`}
+          className={cn(
+            "shrink-0 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors",
+            slot.isWinner
+              ? "border-win/60 bg-win/15 text-win"
+              : "border-card-border text-text-2 hover:border-card-border-hi hover:text-text-1",
+          )}
+        >
+          Won
+        </button>
 
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remove ${name}`}
-        className="text-text-3 hover:bg-bg-overlay hover:text-text-1 shrink-0 rounded-md p-1.5 transition-colors"
-      >
-        <X className="h-4 w-4" />
-      </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove ${name}`}
+          className="text-text-3 hover:bg-bg-overlay hover:text-text-1 shrink-0 rounded-md p-1.5 transition-colors"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
     </li>
   );
 }
