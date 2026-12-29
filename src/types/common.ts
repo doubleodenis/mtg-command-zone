@@ -94,14 +94,15 @@ export const BRACKET_NAMES: Record<Bracket, string> = {
 }
 
 /**
- * What a deck in each bracket looks like, for pickers and tooltips
+ * How many turns a game is expected to last and the Game Changers allowed,
+ * for pickers and tooltips
  */
 export const BRACKET_DESCRIPTIONS: Record<Bracket, string> = {
-  1: 'Theme decks',
-  2: 'Precons',
-  3: 'Up to 3 Game Changers',
-  4: 'Up to 6 Game Changers',
-  5: 'No limits, cEDH',
+  1: '~9 turns, no Game Changers',
+  2: '~8 turns, no Game Changers',
+  3: '~7 turns, up to 3 Game Changers',
+  4: '~5 turns, up to 6 Game Changers',
+  5: 'Any speed, any Game Changers',
 }
 
 /**

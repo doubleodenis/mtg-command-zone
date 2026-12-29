@@ -346,7 +346,7 @@ function BracketPicker({
         align="start"
         aria-label={`${name}'s bracket`}
         collisionPadding={8}
-        className="w-[min(92vw,250px)] p-1.5"
+        className="w-[min(92vw,270px)] p-1.5"
       >
         {BRACKET_OPTIONS.map((option) => {
           const active = set && option.value === bracket;
