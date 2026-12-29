@@ -97,11 +97,11 @@ export const BRACKET_NAMES: Record<Bracket, string> = {
  * What a deck in each bracket looks like, for pickers and tooltips
  */
 export const BRACKET_DESCRIPTIONS: Record<Bracket, string> = {
-  1: 'Theme over power, about 9 turns',
-  2: 'Most precons, no Game Changers, about 8 turns',
-  3: 'Up to 3 Game Changers, no fast mana ones, about 7 turns',
-  4: 'Up to 6 Game Changers, 3 of them fast mana, about 5 turns',
-  5: 'No restrictions, cEDH included',
+  1: 'Theme decks',
+  2: 'Precons',
+  3: 'Up to 3 Game Changers',
+  4: 'Up to 6 Game Changers',
+  5: 'No limits, cEDH',
 }
 
 /**

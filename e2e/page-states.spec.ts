@@ -362,12 +362,12 @@ test.describe("page states", () => {
     await addPlayer(ownerPage, { guest: "Jake", fromPod: true });
     await addPlayer(ownerPage, { guest: "Nia" });
     const seats = seatRows(ownerPage);
-    await expect(seats.nth(1)).toContainText("Deck, last game");
+    await expect(seats.nth(1)).toContainText("Edgar Markov");
     await seats.nth(2).getByRole("button", { name: /deck: .*Change$/ }).click();
     await ownerPage.getByRole("option", { name: /Unknown deck/ }).click();
     await seats.nth(2).getByRole("button", { name: /Change bracket$/ }).click();
     await ownerPage.getByRole("dialog", { name: /bracket$/ }).getByRole("button", { name: "High-Power" }).click();
-    await expect(seats.nth(3)).toContainText("Bracket, last game");
+    await expect(seats.nth(3)).toContainText("Battlecruiser");
     await expect(ownerPage.getByText("Bracket not set").locator("..")).toHaveText("Bracket not set Nia");
     await capture(ownerPage, testInfo, "log-game-filled");
     await ownerPage.getByRole("button", { name: /^Add player/ }).click();

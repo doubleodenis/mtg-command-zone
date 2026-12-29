@@ -44,9 +44,10 @@ describe("LogPlayerRow", () => {
     expect(props.onSelectBracket).toHaveBeenCalledWith(4);
   });
 
-  it("says when a bracket or deck was carried over from the last game", () => {
-    renderRow({ bracketSource: "last-game" });
-    expect(screen.getByText("Bracket, last game")).toBeInTheDocument();
+  it("shows the bracket carried over from the last game instead of asking", () => {
+    renderRow({ bracket: 4, bracketSource: "last-game" });
+    expect(screen.getByText("High-Power")).toBeInTheDocument();
+    expect(screen.queryByText("Set bracket")).not.toBeInTheDocument();
   });
 
   it("opens the deck list from the deck field", () => {
@@ -60,8 +61,7 @@ describe("LogPlayerRow", () => {
     renderRow({
       slot: { type: "registered", userId: "u1", username: "sam", deckId: "d1", deckFromLastGame: true, isWinner: false },
     });
-    expect(screen.getByText("Deck, last game")).toBeInTheDocument();
-    expect(screen.getByText("5 Unlimited")).toBeInTheDocument();
+    expect(screen.getByText("Unlimited")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /bracket/ })).not.toBeInTheDocument();
   });
 });
