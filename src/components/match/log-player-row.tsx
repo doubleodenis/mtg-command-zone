@@ -141,7 +141,7 @@ export function LogPlayerRow({
             <CommanderArt
               commanderName={commander?.commanderName ?? null}
               fallbackName={name}
-              className={cn("h-[70px] w-24 sm:h-[90px] sm:w-32", seat && "max-sm:w-20 max-[359px]:w-16")}
+              className={cn("h-[70px] w-24 max-[359px]:w-16 sm:h-[90px] sm:w-32", seat && "max-sm:w-20 max-[359px]:w-16")}
             />
           </button>
         </PopoverTrigger>
@@ -210,7 +210,7 @@ export function LogPlayerRow({
 
       <div
         className={cn(
-          "col-span-full grid grid-cols-[minmax(0,1fr)_minmax(0,10rem)] gap-2 sm:col-span-1 sm:row-start-2 sm:self-start",
+          "col-span-full grid grid-cols-2 gap-2 max-[359px]:grid-cols-1 sm:col-span-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)] sm:row-start-2 sm:self-start",
           seat ? "sm:col-start-3" : "sm:col-start-2",
         )}
       >
