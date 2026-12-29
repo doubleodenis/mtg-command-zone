@@ -68,9 +68,9 @@ export async function signIn(page: Page, user: TestUser): Promise<void> {
  * A guest seat. `fromPod` picks the guest from the pod's player list (their
  * usual commander comes with them) instead of typing a new guest.
  */
-export type GuestSlot = { guest: string; commander?: string; fromPod?: boolean };
+export type GuestSlot = { guest: string; commander?: string; fromPod?: boolean; bracket?: string };
 /** A player with an account. Without `deck`, their deck stays unknown and they pick it when they confirm. */
-export type PlayerSlot = { user: TestUser; deck?: string; self?: boolean };
+export type PlayerSlot = { user: TestUser; deck?: string; self?: boolean; bracket?: string };
 
 /**
  * Logs a game through the real form (Free For All unless `format` names
@@ -118,6 +118,12 @@ export async function logGame(
         .first()
         .click();
     }
+    // A seat without a deck starts at a default bracket until one is picked
+    if (player.bracket) {
+      await row.getByRole("button", { name: /Change bracket$/ }).click();
+      await page.getByRole("dialog", { name: /bracket$/ }).getByRole("button", { name: player.bracket }).click();
+      await expect(row.getByRole("button", { name: /Change bracket$/ })).toContainText(player.bracket);
+    }
   }
 
   await rows.nth(winner).getByRole("button", { name: / won$/ }).click();
@@ -136,7 +142,7 @@ async function chooseFormat(page: Page, name: string): Promise<void> {
 }
 
 /** Adds one player from the Add players sheet. */
-async function addPlayer(page: Page, player: PlayerSlot | GuestSlot): Promise<void> {
+export async function addPlayer(page: Page, player: PlayerSlot | GuestSlot): Promise<void> {
   await openAddPlayers(page);
   const sheet = page.getByRole("dialog", { name: "Add players" });
   if ("guest" in player) {

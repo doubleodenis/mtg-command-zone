@@ -9,11 +9,8 @@ import { Button } from "@/components/ui/button";
 import { BracketBadge, RatingDelta } from "@/components/ui";
 import { UpdateDeckModal } from "@/components/match/update-deck-modal";
 import { PLACEHOLDER_DECK_NAME } from "@/types/deck";
-import type { Bracket, DeckSummary, RatingDelta as RatingDeltaType } from "@/types";
-
-function isBracket(value: number): value is Bracket {
-  return value === 1 || value === 2 || value === 3 || value === 4;
-}
+import { isBracket } from "@/types";
+import type { DeckSummary, RatingDelta as RatingDeltaType } from "@/types";
 
 type ParticipantInfo = {
   id: string;

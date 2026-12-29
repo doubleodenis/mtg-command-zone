@@ -249,8 +249,8 @@ export function DeckForm({
                   This deck has been used in matches
                 </p>
                 <p className="text-xs text-text-2 mt-1">
-                  Commander, partner, and bracket cannot be changed to preserve match history integrity.
-                  You can still rename the deck or retire it.
+                  Commander and partner are locked to keep match history accurate.
+                  Name and bracket can change. A new bracket counts from your next game.
                 </p>
               </div>
             </div>
@@ -399,7 +399,6 @@ export function DeckForm({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             Power Level
-            {isLocked && <Badge variant="outline">Locked</Badge>}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -412,19 +411,18 @@ export function DeckForm({
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => !isLocked && setBracket(option.value)}
-                  disabled={isLocked}
+                  onClick={() => setBracket(option.value)}
+                  aria-pressed={bracket === option.value}
                   className={cn(
                     "flex items-center gap-4 p-3 rounded-lg border transition-colors text-left",
                     bracket === option.value
                       ? "border-accent bg-accent/5 ring-1 ring-accent"
-                      : "border-card-border hover:border-card-border-hi",
-                    isLocked && "opacity-60 cursor-not-allowed hover:border-card-border"
+                      : "border-card-border hover:border-card-border-hi"
                   )}
                 >
                   <BracketIndicator bracket={option.value} />
                   <div className="flex-1">
-                    <div className="font-medium text-text-1">{option.label}</div>
+                    <div className="font-medium text-text-1">{option.value} {option.label}</div>
                     <div className="text-xs text-text-2">{option.description}</div>
                   </div>
                   {bracket === option.value && (

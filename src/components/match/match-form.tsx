@@ -15,13 +15,14 @@ import { logMatch } from "@/app/actions/match";
 import { formatShort } from "@/lib/format-label";
 import { getPentagramEnemies, getResultError, getTeamId, getTeamSize } from "@/types/format";
 import type { FormatSummary, FormatSlug, MatchData } from "@/types/format";
+import { DEFAULT_BRACKET } from "@/types";
 import type { Bracket, DeckSummary, ParticipantInput, ColorIdentity, PodPlayer } from "@/types";
 
 import { CommanderArt } from "@/components/ui/commander-art";
 import { LogPlayerRow, slotCommander, slotName } from "./log-player-row";
 import { PentagramTable } from "./pentagram-table";
 import { AddPlayersSheet, type AddedPlayer, type Candidate } from "./add-players-sheet";
-import type { ParticipantSlot, PodOption, SearchResult } from "./match-form-types";
+import type { BracketSource, ParticipantSlot, PodOption, SearchResult } from "./match-form-types";
 
 // ============================================
 // Helpers
@@ -201,7 +202,7 @@ export function MatchForm({
         if (p.type !== "registered" || p.deckId || !p.userId) return p;
         const deckId = recent.lastDeckByUser[p.userId];
         const owned = userDecks[p.userId]?.some((d) => d.id === deckId);
-        return deckId && owned ? { ...p, deckId } : p;
+        return deckId && owned ? { ...p, deckId, deckFromLastGame: true } : p;
       }),
     );
   }, [recent, userDecks]);
@@ -220,7 +221,7 @@ export function MatchForm({
         commanderName: d.commander_name,
         partnerName: d.partner_name,
         colorIdentity: d.color_identity as ColorIdentity,
-        bracket: d.bracket as 1 | 2 | 3 | 4,
+        bracket: d.bracket as Bracket,
       }));
       setUserDecks((prev) => ({ ...prev, [userId]: decks }));
       return decks;
@@ -309,6 +310,7 @@ export function MatchForm({
             lastDeck && decks.some((d) => d.id === lastDeck)
               ? lastDeck
               : undefined,
+          deckFromLastGame: !!lastDeck && decks.some((d) => d.id === lastDeck),
           isWinner: false,
         });
       } else {
@@ -330,14 +332,23 @@ export function MatchForm({
   // The bracket a seat without a deck is logged with: the one picked, else the
   // player's bracket from their last game in this pod, else 2. Locked once
   // logged, so filling in the deck later never moves ratings.
-  const seatBracket = (slot: ParticipantSlot): Bracket =>
-    slot.bracket ??
-    (slot.type === "registered" && slot.userId
+  const lastBracket = (slot: ParticipantSlot): Bracket | undefined =>
+    slot.type === "registered" && slot.userId
       ? recent?.lastBracketByUser[slot.userId]
       : slot.placeholderName
         ? recent?.lastBracketByGuest[slot.placeholderName.trim().toLowerCase()]
-        : undefined) ??
-    2;
+        : undefined;
+  const seatBracket = (slot: ParticipantSlot): Bracket => slot.bracket ?? lastBracket(slot) ?? DEFAULT_BRACKET;
+
+  /** Where the bracket shown for a seat came from, so a guess never looks chosen */
+  const bracketSource = (slot: ParticipantSlot): BracketSource =>
+    slot.bracket ? "picked" : lastBracket(slot) ? "last-game" : "default";
+
+  // Seats about to be logged at the default bracket because nobody set one
+  const unsetBrackets = participants.filter(
+    (p) =>
+      !(p.type === "registered" && (p.deckId || p.userId === currentUserId)) && bracketSource(p) === "default",
+  );
 
   const update = (index: number, patch: Partial<ParticipantSlot>) =>
     setParticipants((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
@@ -608,9 +619,10 @@ export function MatchForm({
               decks={slot.type === "registered" && slot.userId ? (userDecks[slot.userId] ?? []) : []}
               onToggleWinner={() => toggleWinner(index)}
               onRemove={() => remove(index)}
-              onSelectDeck={(deckId) => update(index, { deckId })}
+              onSelectDeck={(deckId) => update(index, { deckId, deckFromLastGame: false })}
               onSelectGuestCommander={(name) => update(index, { commanderName: name })}
               bracket={seatBracket(slot)}
+              bracketSource={bracketSource(slot)}
               onSelectBracket={(bracket) => update(index, { bracket })}
               onDeckCreated={
                 slot.type === "registered" && slot.userId === currentUserId
@@ -727,6 +739,12 @@ export function MatchForm({
       {error && (
         <p role="alert" className="rounded-lg border border-loss/50 bg-loss/10 p-3 text-sm text-loss">
           {error}
+        </p>
+      )}
+
+      {unsetBrackets.length > 0 && (
+        <p className="text-sm text-text-2">
+          <span className="font-semibold text-accent">Bracket not set</span> {unsetBrackets.map(slotName).join(", ")}
         </p>
       )}
 

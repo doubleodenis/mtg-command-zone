@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { BRACKET_NAMES, BRACKET_DESCRIPTIONS } from "@/types";
+import { BRACKETS, BRACKET_NAMES, BRACKET_DESCRIPTIONS } from "@/types";
 import type { Bracket } from "@/types";
 
 interface BracketIndicatorProps {
@@ -9,7 +9,7 @@ interface BracketIndicatorProps {
 }
 
 /**
- * Displays the MTG Commander bracket level (1-4).
+ * Displays the MTG Commander bracket level (1-5).
  * Higher brackets are visually indicated with filled segments.
  */
 export function BracketIndicator({ bracket, size = "md", className }: BracketIndicatorProps) {
@@ -30,10 +30,10 @@ export function BracketIndicator({ bracket, size = "md", className }: BracketInd
         sizeClasses[size],
         className
       )}
-      title={BRACKET_DESCRIPTIONS[bracket]}
-      aria-label={`Bracket ${bracket}: ${BRACKET_DESCRIPTIONS[bracket]}`}
+      title={`${BRACKET_NAMES[bracket]}: ${BRACKET_DESCRIPTIONS[bracket]}`}
+      aria-label={`Bracket ${bracket}: ${BRACKET_NAMES[bracket]}`}
     >
-      {[1, 2, 3, 4].map((level) => (
+      {BRACKETS.map((level) => (
         <span
           key={level}
           className={cn(
@@ -62,7 +62,7 @@ export function BracketBadge({ bracket, className }: Omit<BracketIndicatorProps,
         "bg-bg-overlay text-text-2 border border-card-border",
         className
       )}
-      title={BRACKET_DESCRIPTIONS[bracket]}
+      title={`${BRACKET_NAMES[bracket]}: ${BRACKET_DESCRIPTIONS[bracket]}`}
     >
       {BRACKET_NAMES[bracket]}
     </span>

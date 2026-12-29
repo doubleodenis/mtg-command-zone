@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { createDeck, createPod, createPodInvite, createUser, type TestUser } from "./support/supabase-admin";
-import { isolateExternalServices, logGame, seatRows, signIn } from "./support/pages";
+import { addPlayer, isolateExternalServices, logGame, seatRows, signIn } from "./support/pages";
 
 /**
  * Every main page in both of its states: empty (a brand new account) and
@@ -356,6 +356,19 @@ test.describe("page states", () => {
 
     await visit(ownerPage, `/matches/new?pod=${pod.id}`);
     await expect(ownerPage.getByRole("list", { name: "Players" }).getByRole("listitem").first()).toBeVisible();
+    // Decks and brackets carried over from the last game, one nobody has set, and one picked
+    await addPlayer(ownerPage, { user: other });
+    await addPlayer(ownerPage, { user: member });
+    await addPlayer(ownerPage, { guest: "Jake", fromPod: true });
+    await addPlayer(ownerPage, { guest: "Nia" });
+    const seats = seatRows(ownerPage);
+    await expect(seats.nth(1)).toContainText("Deck, last game");
+    await seats.nth(2).getByRole("button", { name: /deck: .*Change$/ }).click();
+    await ownerPage.getByRole("option", { name: /Unknown deck/ }).click();
+    await seats.nth(2).getByRole("button", { name: /Change bracket$/ }).click();
+    await ownerPage.getByRole("dialog", { name: /bracket$/ }).getByRole("button", { name: "High-Power" }).click();
+    await expect(seats.nth(3)).toContainText("Bracket, last game");
+    await expect(ownerPage.getByText("Bracket not set").locator("..")).toHaveText("Bracket not set Nia");
     await capture(ownerPage, testInfo, "log-game-filled");
     await ownerPage.getByRole("button", { name: /^Add player/ }).click();
     await expect(ownerPage.getByRole("dialog", { name: "Add players" })).toBeVisible();

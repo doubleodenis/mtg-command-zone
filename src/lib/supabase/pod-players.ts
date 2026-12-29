@@ -15,6 +15,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
+import { isBracket } from "@/types";
 import type {
   Bracket,
   PodPlayer,
@@ -356,10 +357,6 @@ export async function getPodRecentPlay(
   }
 
   return { success: true, data: recent };
-}
-
-function isBracket(value: number): value is Bracket {
-  return value === 1 || value === 2 || value === 3 || value === 4;
 }
 
 // ============================================

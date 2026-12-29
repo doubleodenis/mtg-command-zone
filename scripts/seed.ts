@@ -164,7 +164,7 @@ async function seedDecks(profileIds: string[]) {
         partner_name: null,
         deck_name: `${commander.name.split(',')[0]} Deck`,
         color_identity: commander.colors,
-        bracket: Math.floor(Math.random() * 4) + 1, // 1-4
+        bracket: Math.floor(Math.random() * 5) + 1, // 1-5
         is_active: true,
       })
     }
