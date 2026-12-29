@@ -64,14 +64,14 @@ describe("ParticipantList — profile links", () => {
 describe("ParticipantList — bracket badge", () => {
   it("shows the deck's bracket name next to the commander", () => {
     renderList([participant()]);
-    expect(screen.getByText("Upgraded")).toBeInTheDocument();
+    expect(screen.getByText("Clash")).toBeInTheDocument();
   });
 
   it("shows the badge for a real deck that has no deck name", () => {
     renderList([
       participant({ deck: { id: "d2", commanderName: "Atraxa", deckName: null, bracket: 3 } }),
     ]);
-    expect(screen.getByText("Upgraded")).toBeInTheDocument();
+    expect(screen.getByText("Clash")).toBeInTheDocument();
   });
 
   it("hides the badge for the Unknown Deck placeholder", () => {
@@ -83,15 +83,15 @@ describe("ParticipantList — bracket badge", () => {
 
   it("hides the badge when the bracket is out of range", () => {
     renderList([
-      participant({ deck: { id: "d1", commanderName: "Atraxa", deckName: "Superfriends", bracket: 5 } }),
+      participant({ deck: { id: "d1", commanderName: "Atraxa", deckName: "Superfriends", bracket: 6 } }),
     ]);
-    for (const name of ["Beginner", "Casual", "Upgraded", "cEDH"]) {
+    for (const name of ["Exhibition", "Battlecruiser", "Clash", "High-Power", "Unlimited"]) {
       expect(screen.queryByText(name)).not.toBeInTheDocument();
     }
   });
 
   it("renders no badge when the participant has no deck", () => {
     renderList([participant({ deck: null })]);
-    expect(screen.queryByText("Upgraded")).not.toBeInTheDocument();
+    expect(screen.queryByText("Clash")).not.toBeInTheDocument();
   });
 });

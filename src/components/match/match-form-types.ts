@@ -1,5 +1,8 @@
 import type { Bracket, FriendshipStatus } from "@/types";
 
+/** Picked here, carried over from the player's last game in the pod, or nobody set it */
+export type BracketSource = "picked" | "last-game" | "default";
+
 export type ParticipantSlot = {
   type: "empty" | "registered" | "placeholder";
   userId?: string;
@@ -7,6 +10,8 @@ export type ParticipantSlot = {
   displayName?: string;
   avatarUrl?: string;
   deckId?: string;
+  /** The deck was filled in from the player's last game in the pod, not picked here */
+  deckFromLastGame?: boolean;
   deckName?: string;
   placeholderName?: string;
   commanderName?: string;

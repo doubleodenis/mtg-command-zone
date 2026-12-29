@@ -9,9 +9,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { CommanderArt } from '@/components/ui/commander-art'
 import { FORMAT_SHORT, MetaBadge, TeamBox, groupTeams, orderParticipants } from '@/components/match/match-preview-card'
 import { cn } from '@/lib/utils'
-import { BRACKET_NAMES } from '@/types'
+import { BRACKET_NAMES, isBracket } from '@/types'
 import { getTeamSize } from '@/types/format'
-import type { Bracket } from '@/types'
 import { AddToCollectionButton } from '@/components/match/add-to-collection-button'
 import { PentagramTable } from '@/components/match/pentagram-table'
 import { ParticipantList } from '@/components/match/participant-list'
@@ -27,10 +26,6 @@ function getAverageBracket(match: MatchCardData): number | null {
   }
   if (brackets.length === 0) return null
   return Math.round(brackets.reduce((a, b) => a + b, 0) / brackets.length)
-}
-
-function isBracket(n: number): n is Bracket {
-  return n >= 1 && n <= 4
 }
 
 /** A seat's commander art with its player, and their rating and change under it */

@@ -95,7 +95,7 @@ export async function createDeck(
   ownerId: string,
   commanderName: string,
   deckName: string,
-  bracket: 1 | 2 | 3 | 4 = 2
+  bracket: 1 | 2 | 3 | 4 | 5 = 2
 ): Promise<string> {
   const { data, error } = await admin()
     .from("decks")

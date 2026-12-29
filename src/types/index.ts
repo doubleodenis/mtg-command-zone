@@ -15,7 +15,14 @@ export type {
   SortParams,
   UUID,
 } from './common'
-export { DEFAULT_BRACKET, BRACKET_NAMES, BRACKET_DESCRIPTIONS, BRACKET_OPTIONS } from './common'
+export {
+  BRACKETS,
+  BRACKET_DESCRIPTIONS,
+  BRACKET_NAMES,
+  BRACKET_OPTIONS,
+  DEFAULT_BRACKET,
+  isBracket,
+} from './common'
 
 // Profile types
 export type {

@@ -13,9 +13,9 @@ import {
 } from "@/components/ui/popover";
 import { NewDeckSheet } from "@/components/deck/new-deck-sheet";
 import { searchCommanders, type ScryfallCard } from "@/lib/scryfall/api";
-import { BRACKET_NAMES } from "@/types";
+import { BRACKET_NAMES, BRACKET_OPTIONS } from "@/types";
 import type { Bracket, DeckSummary } from "@/types";
-import type { ParticipantSlot } from "./match-form-types";
+import type { BracketSource, ParticipantSlot } from "./match-form-types";
 
 export function slotName(slot: ParticipantSlot): string {
   if (slot.type === "registered")
@@ -45,6 +45,7 @@ interface LogPlayerRowProps {
   onSelectGuestCommander: (name: string) => void;
   /** The bracket this seat is logged with when it has no deck */
   bracket: Bracket;
+  bracketSource: BracketSource;
   onSelectBracket: (bracket: Bracket) => void;
   /** Your row only: a deck made from the picker, added to your list */
   onDeckCreated?: (deck: DeckSummary) => void;
@@ -59,8 +60,10 @@ interface LogPlayerRowProps {
 
 /**
  * One player in the log form: large commander art first, then the player
- * and their commander, then a labeled Won button. Tapping the art or the
- * commander line opens the commander picker.
+ * and their deck and bracket pills, then a labeled Won button. Tapping the
+ * art or the deck pill opens the commander picker. A pill nobody has set is
+ * dashed, and one carried over from the last game is outlined in the accent
+ * color, so a default doesn't pass for a choice.
  */
 export function LogPlayerRow({
   slot,
@@ -71,6 +74,7 @@ export function LogPlayerRow({
   onSelectDeck,
   onSelectGuestCommander,
   bracket,
+  bracketSource,
   onSelectBracket,
   onDeckCreated,
   seat,
@@ -81,19 +85,24 @@ export function LogPlayerRow({
   const commander = slotCommander(slot, decks);
   const deck = commander && "id" in commander ? commander : null;
   const isGuest = slot.type === "placeholder";
+  const deckValue =
+    commander?.commanderName ??
+    (isYou ? "Pick your deck" : isGuest ? "Pick a commander" : "Unknown deck");
 
   return (
     <li
       aria-label={name}
       className={cn(
-        "flex items-center gap-3 py-2.5",
-        // The seat arrows take room, so phones get tighter rows
-        seat && "max-sm:gap-2",
+        // Phones put the pills on a line of their own under the player
+        "grid items-center gap-x-3 gap-y-2 py-3",
+        seat
+          ? "grid-cols-[auto_auto_minmax(0,1fr)_auto] max-sm:gap-x-2"
+          : "grid-cols-[auto_minmax(0,1fr)_auto]",
         slot.isWinner && "bg-win-subtle -mx-2 rounded-lg px-2",
       )}
     >
       {seat && (
-        <div className="text-text-3 flex w-6 shrink-0 flex-col items-center">
+        <div className="text-text-3 flex w-6 shrink-0 flex-col items-center sm:row-span-2">
           <button
             type="button"
             onClick={seat.onUp}
@@ -122,7 +131,7 @@ export function LogPlayerRow({
             type="button"
             aria-label={`Pick ${isYou ? "your" : `${name}'s`} commander`}
             className={cn(
-              "focus-visible:ring-accent-ring shrink-0 rounded-md focus-visible:ring-2 focus-visible:outline-none",
+              "focus-visible:ring-accent-ring shrink-0 rounded-md sm:row-span-2 focus-visible:ring-2 focus-visible:outline-none",
               slot.isWinner
                 ? "ring-win ring-2"
                 : isYou
@@ -133,11 +142,11 @@ export function LogPlayerRow({
             <CommanderArt
               commanderName={commander?.commanderName ?? null}
               fallbackName={name}
-              className={cn("h-[70px] w-24 sm:h-[90px] sm:w-32", seat && "max-sm:w-20 max-[359px]:w-16")}
+              className={cn("h-[70px] w-24 max-[359px]:w-16 sm:h-[90px] sm:w-32", seat && "max-sm:w-20 max-[359px]:w-16")}
             />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[min(92vw,340px)] p-0">
+        <PopoverContent align="start" collisionPadding={8} className="w-[min(92vw,340px)] p-0">
           {isGuest ? (
             <GuestCommanderSearch
               onPick={(card) => {
@@ -179,7 +188,7 @@ export function LogPlayerRow({
         />
       )}
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 sm:self-end">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="text-text-1 truncate font-bold">
             {isYou ? "You" : name}
@@ -193,32 +202,6 @@ export function LogPlayerRow({
             <ColorIdentity colors={deck.colorIdentity} className="shrink-0" />
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => setPickerOpen(true)}
-          className={cn(
-            "block max-w-full truncate text-left text-sm",
-            commander || (!isYou && !isGuest)
-              ? "text-text-2 hover:text-text-1"
-              : "text-accent hover:underline",
-          )}
-        >
-          {commander?.commanderName ??
-            (!isYou && !isGuest ? "Unknown deck" : "Pick a commander")}
-        </button>
-        {deck ? (
-          <span className="text-text-3 text-xs">
-            {BRACKET_NAMES[deck.bracket]}
-          </span>
-        ) : (
-          !isYou && (
-            <BracketPicker
-              name={name}
-              bracket={bracket}
-              onPick={onSelectBracket}
-            />
-          )
-        )}
         {seat && (
           <span className="text-text-3 line-clamp-2 text-xs">
             {seat.note}
@@ -228,7 +211,46 @@ export function LogPlayerRow({
 
       <div
         className={cn(
-          "flex shrink-0 items-center gap-3",
+          "col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-span-1 sm:row-start-2 sm:self-start",
+          seat ? "sm:col-start-3" : "sm:col-start-2",
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          aria-label={`${isYou ? "Your" : `${name}'s`} ${isGuest ? "commander" : "deck"}: ${deckValue}. Change`}
+          className={cn(
+            pillClass,
+            !commander
+              ? unsetPillClass
+              : slot.deckFromLastGame && carriedPillClass,
+          )}
+        >
+          <span className="truncate">{deckValue}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
+        </button>
+        {deck ? (
+          // The deck decides its bracket, so there's nothing to pick here
+          <span className="text-text-2 px-1 text-sm">
+            <span className="font-data text-text-1 mr-1.5 font-semibold">{deck.bracket}</span>
+            {BRACKET_NAMES[deck.bracket]}
+          </span>
+        ) : (
+          !isYou && (
+            <BracketPicker
+              name={name}
+              bracket={bracket}
+              source={bracketSource}
+              onPick={onSelectBracket}
+            />
+          )
+        )}
+      </div>
+
+      <div
+        className={cn(
+          "row-start-1 flex shrink-0 items-center gap-3 sm:row-span-2",
+          seat ? "col-start-4" : "col-start-3",
           seat && "max-sm:flex-col-reverse max-sm:gap-1",
         )}
       >
@@ -261,10 +283,23 @@ export function LogPlayerRow({
 }
 
 // ============================================
-// Bracket for a seat with no deck
+// Pills
 // ============================================
 
-const BRACKETS: Bracket[] = [1, 2, 3, 4];
+/** Same pill as the pod and format pickers at the top of the form */
+const pillClass =
+  "border-card-border-hi bg-bg-raised text-text-1 hover:border-text-3 focus-visible:ring-accent-ring inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full border pr-3 pl-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none";
+
+/** Nobody has picked a value yet */
+const unsetPillClass =
+  "border-accent/70 bg-accent-dim border-dashed hover:border-accent";
+
+/** Filled in from the player's last game, not picked here */
+const carriedPillClass = "border-accent/70 hover:border-accent";
+
+// ============================================
+// Bracket for a seat with no deck
+// ============================================
 
 /**
  * The bracket a seat without a deck is logged with. It's locked with the
@@ -273,50 +308,77 @@ const BRACKETS: Bracket[] = [1, 2, 3, 4];
 function BracketPicker({
   name,
   bracket,
+  source,
   onPick,
 }: {
   name: string;
   bracket: Bracket;
+  source: BracketSource;
   onPick: (bracket: Bracket) => void;
 }) {
   const [open, setOpen] = React.useState(false);
+  const set = source !== "default";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           aria-label={`${name}'s bracket: ${bracket} (${BRACKET_NAMES[bracket]}). Change bracket`}
-          className="text-text-3 hover:text-text-1 inline-flex items-center gap-1 text-xs"
+          className={cn(
+            pillClass,
+            !set
+              ? unsetPillClass
+              : source === "last-game" && carriedPillClass,
+          )}
         >
-          {BRACKET_NAMES[bracket]}
-          <ChevronDown className="h-3 w-3" />
+          {set ? (
+            <span className="truncate">
+              <span className="font-data text-text-2 mr-1.5">{bracket}</span>
+              {BRACKET_NAMES[bracket]}
+            </span>
+          ) : (
+            "Set bracket"
+          )}
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         aria-label={`${name}'s bracket`}
-        className="w-56 p-1.5"
+        collisionPadding={8}
+        className="w-[min(92vw,270px)] p-1.5"
       >
-        <p className="text-text-3 px-2 pt-1 pb-1.5 text-xs">
-          Counts for this game&apos;s ratings, even once the deck is known
-        </p>
-        {BRACKETS.map((b) => (
-          <button
-            key={b}
-            type="button"
-            onClick={() => {
-              onPick(b);
-              setOpen(false);
-            }}
-            className={cn(
-              "hover:bg-bg-overlay flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm",
-              b === bracket && "bg-accent-dim",
-            )}
-          >
-            <span className="text-text-1 font-semibold">{BRACKET_NAMES[b]}</span>
-            <span className="text-text-3 font-data text-xs">{b}</span>
-          </button>
-        ))}
+        {BRACKET_OPTIONS.map((option) => {
+          const active = set && option.value === bracket;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                onPick(option.value);
+                setOpen(false);
+              }}
+              className={cn(
+                "flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors",
+                active ? "bg-accent-dim" : "hover:bg-bg-overlay",
+              )}
+            >
+              <span
+                className={cn(
+                  "font-data flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-base font-bold",
+                  active ? "bg-accent-fill text-white" : "bg-bg-overlay text-text-2",
+                )}
+              >
+                {option.value}
+              </span>
+              <span className="min-w-0">
+                <span className="text-text-1 block text-sm leading-5 font-semibold">{option.label}</span>
+                <span className="text-text-2 block text-xs">{option.description}</span>
+              </span>
+            </button>
+          );
+        })}
       </PopoverContent>
     </Popover>
   );

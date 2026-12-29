@@ -165,7 +165,7 @@ Each user maintains a list of their commanders/decks.
 | `partner_name` | string | Optional (partner commanders) |
 | `deck_name` | string | Optional friendly name |
 | `color_identity` | string[] | e.g., `['W','U','B']` |
-| `bracket` | int | Required. MTG bracket 1–4. Used in rating calculations. |
+| `bracket` | int | Required. Commander bracket 1–5. Used in rating calculations. |
 | `is_active` | boolean | Hide retired decks |
 | `created_at` | timestamp | |
 
@@ -488,7 +488,7 @@ Both views show:
 
 ### Deck Manager
 - Add, edit, and retire commanders/decks
-- **Bracket (1–4) is required** when creating a deck — used in rating calculations
+- **Bracket (1–5) is required** when creating a deck — used in rating calculations
 - Per-deck stats: win rate, games played, rating impact
 - Scryfall API autocomplete (future)
 

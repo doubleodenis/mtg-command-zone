@@ -41,12 +41,12 @@ describe("TopCommandersList", () => {
 
   it("shows the bracket badge when every play shared a bracket", () => {
     render(<TopCommandersList commanders={[ranked]} />);
-    expect(screen.getByText("Upgraded")).toBeInTheDocument();
+    expect(screen.getByText("Clash")).toBeInTheDocument();
   });
 
   it("omits the bracket badge entirely when a commander's bracket is mixed", () => {
     const { container } = render(<TopCommandersList commanders={[{ ...ranked, bracket: null }]} />);
-    expect(screen.queryByText("Upgraded")).not.toBeInTheDocument();
+    expect(screen.queryByText("Clash")).not.toBeInTheDocument();
     // No empty pill either: the badge element itself must not render.
     expect(container.querySelector("span.rounded-sm.border")).toBeNull();
   });

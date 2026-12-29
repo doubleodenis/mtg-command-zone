@@ -79,7 +79,7 @@ import { Sidebar, TabNav, PageHeader, type NavItem } from "@/components/layout";
 import { createMockUserMatches, generateMockId } from "@/lib/mock";
 import type { FormatSlug } from "@/types/format";
 import type { ManaColor } from "@/app/_design-system";
-import type { Bracket } from "@/types";
+import { BRACKETS } from "@/types";
 import * as React from "react";
 
 const sampleNavItems: NavItem[] = [
@@ -290,7 +290,7 @@ export default function DesignSystemPage() {
         {/* Bracket Indicator */}
         <Section title="Bracket Indicator">
           <Row label="Visual indicator">
-            {([1, 2, 3, 4] as Bracket[]).map((bracket) => (
+            {BRACKETS.map((bracket) => (
               <div key={bracket} className="flex items-center gap-2">
                 <BracketIndicator bracket={bracket} />
                 <span className="text-mono-xs text-text-2">B{bracket}</span>
@@ -298,12 +298,12 @@ export default function DesignSystemPage() {
             ))}
           </Row>
           <Row label="Compact badge">
-            {([1, 2, 3, 4] as Bracket[]).map((bracket) => (
+            {BRACKETS.map((bracket) => (
               <BracketBadge key={bracket} bracket={bracket} />
             ))}
           </Row>
           <Row label="Small size">
-            {([1, 2, 3, 4] as Bracket[]).map((bracket) => (
+            {BRACKETS.map((bracket) => (
               <BracketIndicator key={bracket} bracket={bracket} size="sm" />
             ))}
           </Row>
