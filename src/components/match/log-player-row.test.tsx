@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { LogPlayerRow } from "./log-player-row";
 import type { DeckSummary } from "@/types";
@@ -63,5 +63,31 @@ describe("LogPlayerRow", () => {
     });
     expect(screen.getByText("Unlimited")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /bracket/ })).not.toBeInTheDocument();
+  });
+
+  describe("a guest's commander search", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function searchFor(query: string) {
+      const props = renderRow({ slot: { type: "placeholder", placeholderName: "Jake", isWinner: false } });
+      fireEvent.click(screen.getByRole("button", { name: "Pick Jake's commander" }));
+      fireEvent.change(screen.getByLabelText("Search commanders"), { target: { value: query } });
+      return props;
+    }
+
+    it("lists what the search finds and picks it", async () => {
+      const commander = { id: "1", name: "Krenko, Mob Boss", type_line: "", color_identity: ["R"] };
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ commanders: [commander] })));
+      const props = await searchFor("krekno");
+      fireEvent.click(await screen.findByRole("button", { name: /^Krenko/ }));
+      expect(props.onSelectGuestCommander).toHaveBeenCalledWith("Krenko, Mob Boss");
+    });
+
+    it("says so when the search fails, not that nothing was found", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 500 })));
+      await searchFor("krenko");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Search isn't working right now");
+      expect(screen.queryByText("No commanders found")).not.toBeInTheDocument();
+    });
   });
 });

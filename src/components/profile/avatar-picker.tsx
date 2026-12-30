@@ -198,6 +198,8 @@ async function preload(src: string | null) {
   await image.decode().catch(() => {});
 }
 
+const neverChanges = () => () => {};
+
 /** One square choice: a picture, or an icon and label over the pick it holds. */
 function Tile({
   label,
@@ -216,6 +218,9 @@ function Tile({
   disabled?: boolean;
   onClick: () => void;
 }) {
+  // The pictures wait for the page's own scripts, so the form works right away
+  const hydrated = React.useSyncExternalStore(neverChanges, () => true, () => false);
+
   return (
     <button
       type="button"
@@ -232,7 +237,7 @@ function Tile({
         selected && "border-accent ring-2 ring-accent hover:border-accent",
       )}
     >
-      {image && (
+      {image && hydrated && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={image}
@@ -261,7 +266,7 @@ function CommanderGrid({
   onPick: (commander: string) => void;
 }) {
   const [query, setQuery] = React.useState("");
-  const [results, setResults] = React.useState<{ query: string; names: string[] } | null>(null);
+  const [results, setResults] = React.useState<{ query: string; names: string[]; failed?: boolean } | null>(null);
   const term = query.trim();
   const searching = term.length >= 2;
 
@@ -269,8 +274,12 @@ function CommanderGrid({
     if (!searching) return;
     let stale = false;
     const timer = setTimeout(async () => {
-      const cards = await searchCommanders(term);
-      if (!stale) setResults({ query: term, names: cards.slice(0, 18).map((card) => card.name) });
+      try {
+        const cards = await searchCommanders(term);
+        if (!stale) setResults({ query: term, names: cards.slice(0, 18).map((card) => card.name) });
+      } catch {
+        if (!stale) setResults({ query: term, names: [], failed: true });
+      }
     }, 300);
     return () => {
       stale = true;
@@ -303,7 +312,11 @@ function CommanderGrid({
             ))}
           </div>
         ) : results.names.length === 0 && !loading ? (
-          <p className="text-sm text-text-2">No commander matches “{term}”.</p>
+          <p className="text-sm text-text-2">
+            {results.failed
+              ? "Search isn't working right now. Try again in a moment."
+              : `No commander matches “${term}”.`}
+          </p>
         ) : (
           // The last results stay, dimmed, until the next ones arrive
           <div className={cn("transition-opacity duration-150", loading && "opacity-50")}>

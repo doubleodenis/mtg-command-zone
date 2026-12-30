@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { searchCommanders, getCardImageUri, type ScryfallCard } from "@/lib/scryfall/api";
+import { buildCommanderImageUrl, searchCommanders, type ScryfallCard } from "@/lib/scryfall/api";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 
@@ -63,7 +63,7 @@ export function CommanderPicker({
   }, [query]);
 
   const handleSelect = (card: ScryfallCard) => {
-    const imageUri = getCardImageUri(card, "normal");
+    const imageUri = buildCommanderImageUrl(card.name, "normal");
     onChange?.({
       scryfall_id: card.id,
       name: card.name,
@@ -103,6 +103,7 @@ export function CommanderPicker({
               src={value.image_uri}
               alt={value.name}
               fill
+              unoptimized
               className="object-cover"
             />
           </div>
@@ -198,7 +199,7 @@ export function CommanderPicker({
           overflowY: "auto",
         }}>
           {results.map((card) => {
-            const imageUri = getCardImageUri(card, "small");
+            const imageUri = buildCommanderImageUrl(card.name, "small");
             return (
               <button
                 key={card.id}
@@ -233,6 +234,7 @@ export function CommanderPicker({
                     src={imageUri}
                     alt={card.name}
                     fill
+                    unoptimized
                     className="object-cover"
                   />
                 </div>
