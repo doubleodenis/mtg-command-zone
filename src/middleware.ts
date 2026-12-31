@@ -130,7 +130,8 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public folder
      * - design-system (dev reference page)
+     * - api/commanders (public card data, no session needed)
      */
-    "/((?!_next/static|_next/image|favicon.ico|design-system|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|design-system|api/commanders|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

@@ -11,6 +11,7 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "commanders:refresh": "tsx scripts/refresh-commanders.ts",
     "ratings:recalculate": "tsx scripts/recalculate-ratings.ts",
     "ratings:recalculate-if-dirty": "tsx scripts/recalculate-ratings.ts --if-dirty"
   },

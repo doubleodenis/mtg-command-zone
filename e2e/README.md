@@ -53,5 +53,5 @@ Find them under `test-results/` after a run, or open the HTML report with
 To test a dev server you already started, set `E2E_BASE_URL=http://127.0.0.1:3001`
 and Playwright won't start one itself.
 
-Scryfall is answered by a stub in `support/pages.ts`, so the tests never call
-the real API.
+Commander search runs on the app's own list (`src/lib/scryfall/commanders.json`),
+so the tests don't call Scryfall's API.

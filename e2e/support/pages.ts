@@ -2,42 +2,19 @@ import { expect, type Page } from "@playwright/test";
 import type { TestUser } from "./supabase-admin";
 
 /**
- * Stops the browser from reaching services outside the local stack:
- * Scryfall's search answers with a fixed commander list (card images still
- * load from Scryfall unless E2E_FAKE_ART is set), and Sentry's tunnel route is
- * blocked so test runs never report errors to the real Sentry project.
+ * Stops the browser from reaching services outside the local stack: Sentry's
+ * tunnel route is blocked so test runs never report errors to the real Sentry
+ * project. Commander search runs for real, on the app's own list. Card art
+ * loads from Scryfall's image host, so page screenshots show what users see;
+ * E2E_FAKE_ART=1 swaps in gradients on machines that can't reach it.
  */
 export async function isolateExternalServices(page: Page): Promise<void> {
-  await page.route("https://api.scryfall.com/**", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.searchParams.get("format") === "image") {
-      // Real card art by default, so page screenshots show what users see.
-      // E2E_FAKE_ART=1 swaps in gradients on machines that can't reach Scryfall.
-      if (!process.env.E2E_FAKE_ART) {
-        await route.continue();
-        return;
-      }
-      await route.fulfill({ status: 200, contentType: "image/svg+xml", body: fakeArt(url.searchParams.get("exact") ?? "") });
-      return;
-    }
-    const query = (url.searchParams.get("q") ?? "").toLowerCase();
-    const cards = FAKE_COMMANDERS.filter((name) =>
-      query.includes(name.split(",")[0].split(" ")[0].toLowerCase())
-    ).map((name, i) => ({
-      id: `e2e-card-${i}`,
-      name,
-      type_line: "Legendary Creature",
-      color_identity: ["B"],
-    }));
-    if (cards.length === 0) {
-      await route.fulfill({ status: 404, json: { object: "error" } });
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      json: { object: "list", total_cards: cards.length, has_more: false, data: cards },
+  if (process.env.E2E_FAKE_ART) {
+    await page.route("**/api/commanders/art?**", async (route) => {
+      const name = new URL(route.request().url()).searchParams.get("name") ?? "";
+      await route.fulfill({ status: 200, contentType: "image/svg+xml", body: fakeArt(name) });
     });
-  });
+  }
   await page.route("**/monitoring**", (route) => route.abort());
 }
 
@@ -53,8 +30,6 @@ function fakeArt(name: string): string {
 <circle cx="440" cy="170" r="120" fill="hsl(${(hue + 30) % 360} 60% 60% / 0.35)"/></svg>`;
 }
 
-export const FAKE_COMMANDERS = ["Edgar Markov", "Krenko, Mob Boss", "Atraxa, Praetors' Voice"];
-
 export async function signIn(page: Page, user: TestUser): Promise<void> {
   await isolateExternalServices(page);
   await page.goto("/login");
@@ -67,8 +42,9 @@ export async function signIn(page: Page, user: TestUser): Promise<void> {
 /**
  * A guest seat. `fromPod` picks the guest from the pod's player list (their
  * usual commander comes with them) instead of typing a new guest.
+ * `commanderSearch` is what gets typed to find the commander, when not its name.
  */
-export type GuestSlot = { guest: string; commander?: string; fromPod?: boolean; bracket?: string };
+export type GuestSlot = { guest: string; commander?: string; commanderSearch?: string; fromPod?: boolean; bracket?: string };
 /** A player with an account. Without `deck`, their deck stays unknown and they pick it when they confirm. */
 export type PlayerSlot = { user: TestUser; deck?: string; self?: boolean; bracket?: string };
 
@@ -112,7 +88,7 @@ export async function logGame(
     } else if ("guest" in player && player.commander && !player.fromPod) {
       await row.getByRole("button", { name: /^Pick (your|.+'s) commander$/ }).click();
       const picker = page.getByRole("dialog").filter({ has: page.getByLabel("Search commanders") });
-      await picker.getByLabel("Search commanders").fill(player.commander);
+      await picker.getByLabel("Search commanders").fill(player.commanderSearch ?? player.commander);
       await picker
         .getByRole("button", { name: new RegExp(`^${escapeRegExp(player.commander)}`) })
         .first()

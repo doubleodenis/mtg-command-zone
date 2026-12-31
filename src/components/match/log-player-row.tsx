@@ -506,19 +506,33 @@ function GuestCommanderSearch({ onPick }: { onPick: (name: string) => void }) {
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<ScryfallCard[]>([]);
   const [loading, setLoading] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
 
   React.useEffect(() => {
+    setFailed(false);
     if (query.trim().length < 2) {
       setResults([]);
+      setLoading(false);
       return;
     }
+    // Set before the wait, so "No commanders found" never shows for a name not searched yet
+    setLoading(true);
+    let stale = false;
     const timeout = setTimeout(async () => {
-      setLoading(true);
-      const cards = await searchCommanders(query.trim());
-      setResults(cards.slice(0, 8));
-      setLoading(false);
+      try {
+        const cards = await searchCommanders(query);
+        if (!stale) setResults(cards.slice(0, 8));
+      } catch {
+        if (stale) return;
+        setResults([]);
+        setFailed(true);
+      }
+      if (!stale) setLoading(false);
     }, 250);
-    return () => clearTimeout(timeout);
+    return () => {
+      stale = true;
+      clearTimeout(timeout);
+    };
   }, [query]);
 
   return (
@@ -532,8 +546,15 @@ function GuestCommanderSearch({ onPick }: { onPick: (name: string) => void }) {
         className="border-card-border bg-bg-raised text-text-1 placeholder:text-text-3 focus:border-accent-ring w-full rounded-md border px-3 py-2 text-sm focus:outline-none"
       />
       <div className="mt-1.5 max-h-72 overflow-y-auto">
-        {loading && <p className="text-text-3 px-2 py-3 text-sm">Searching…</p>}
-        {!loading && query.trim().length >= 2 && results.length === 0 && (
+        {loading && results.length === 0 && (
+          <p className="text-text-3 px-2 py-3 text-sm">Searching…</p>
+        )}
+        {failed && (
+          <p role="alert" className="text-text-2 px-2 py-3 text-sm">
+            Search isn&apos;t working right now. Try again in a moment.
+          </p>
+        )}
+        {!loading && !failed && query.trim().length >= 2 && results.length === 0 && (
           <p className="text-text-3 px-2 py-3 text-sm">No commanders found</p>
         )}
         {results.map((card) => (

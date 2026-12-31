@@ -10,7 +10,7 @@ describe('avatars', () => {
     expect(resolveAvatarSrc('avatars/u1/f.jpg')).toBe(
       'https://project.supabase.co/storage/v1/object/public/avatars/u1/f.jpg'
     )
-    expect(resolveAvatarSrc(commanderAvatar('Krenko, Mob Boss'))).toContain('exact=Krenko%2C%20Mob%20Boss')
+    expect(resolveAvatarSrc(commanderAvatar('Krenko, Mob Boss'))).toContain('name=Krenko%2C%20Mob%20Boss')
     expect(avatarCommander(commanderAvatar('Krenko, Mob Boss'))).toBe('Krenko, Mob Boss')
   })
 

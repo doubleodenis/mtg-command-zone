@@ -39,7 +39,7 @@ test.describe("logging and confirming a game", () => {
         { user: logger, deck: "Atraxa", self: true },
         { user: member, deck: "Krenko" },
         { user: other, deck: "Edgar" },
-        { guest: "Jake", commander: "Edgar Markov", bracket: "High-Power" },
+        { guest: "Jake", commander: "Edgar Markov", commanderSearch: "edgar markof", bracket: "High-Power" },
       ],
       0,
       { pod: pod.name },
